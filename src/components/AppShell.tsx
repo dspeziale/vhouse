@@ -53,6 +53,7 @@ const NAV_GROUPS = [
     items: [
       { href: '/alert', label: 'Alert', icon: Bell },
       { href: '/fonti', label: 'Fonti dati', icon: Database },
+      { href: '/monitoraggio-fonti', label: 'Monitoraggio Fonti', icon: Radar },
       { href: '/impostazioni', label: 'Impostazioni', icon: Settings },
     ],
   },

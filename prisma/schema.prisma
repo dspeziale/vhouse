@@ -579,3 +579,98 @@ model AuditLog {
   @@index([entityType, createdAt])
   @@map("audit_logs")
 }
+
+// 8. SOURCE MONITOR MODULE
+enum MonitorSourceState {
+  ATTIVA
+  DA_VERIFICARE
+  NON_DISPONIBILE
+  A_PAGAMENTO
+  INTEGRATA
+}
+
+model DataSource {
+  id                 String             @id @default(cuid())
+  code               String             @unique
+  name               String
+  category           String
+  url                String
+  docsUrl            String?            @map("docs_url")
+  description        String             @db.Text
+  geoCoverage        String             @default("Roma e Provincia") @map("geo_coverage")
+  dataType           String             @map("data_type")
+  accessMethod       String             @map("access_method")
+  updateFrequency    String             @default("Settimanale") @map("update_frequency")
+  state              MonitorSourceState @default(DA_VERIFICARE)
+  isApprovedByAdmin  Boolean            @default(false) @map("is_approved_by_admin")
+  isNew              Boolean            @default(true) @map("is_new")
+  hasRecentChanges   Boolean            @default(false) @map("has_recent_changes")
+  lastCheckedAt      DateTime?          @map("last_checked_at")
+  lastHttpStatus     Int?               @map("last_http_status")
+  lastContentHash    String?            @map("last_content_hash")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  history           SourceMonitoringHistory[]
+  license           SourceLicense?
+  integrationStatus SourceIntegrationStatus?
+
+  @@map("data_sources")
+}
+
+model SourceMonitoringHistory {
+  id             String     @id @default(cuid())
+  dataSourceId   String     @map("data_source_id")
+  dataSource     DataSource @relation(fields: [dataSourceId], references: [id], onDelete: Cascade)
+  httpStatus     Int?       @map("http_status")
+  robotsAllowed  Boolean?   @map("robots_allowed")
+  contentHash    String?    @map("content_hash")
+  changeDetected Boolean    @default(false) @map("change_detected")
+  changeSummary  String?    @map("change_summary")
+  checkedAt      DateTime   @default(now()) @map("checked_at")
+
+  @@index([dataSourceId, checkedAt])
+  @@map("source_monitoring_history")
+}
+
+model SourceLicense {
+  id               String     @id @default(cuid())
+  dataSourceId     String     @unique @map("data_source_id")
+  dataSource       DataSource @relation(fields: [dataSourceId], references: [id], onDelete: Cascade)
+  licenseType      String     @map("license_type")
+  costModel        String     @map("cost_model")
+  termsSummary     String     @map("terms_summary") @db.Text
+  requiresContract Boolean    @default(false) @map("requires_contract")
+
+  @@map("source_licenses")
+}
+
+model SourceIntegrationStatus {
+  id                 String     @id @default(cuid())
+  dataSourceId       String     @unique @map("data_source_id")
+  dataSource         DataSource @relation(fields: [dataSourceId], references: [id], onDelete: Cascade)
+  priority           String     @default("MEDIA") // ALTA, MEDIA, BASSA
+  isIntegrated       Boolean    @default(false) @map("is_integrated")
+  missingRequirements String?   @map("missing_requirements") @db.Text
+  connectorCode      String?    @map("connector_code")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  @@map("source_integration_status")
+}
+
+model SourceMonitoringReport {
+  id                 String   @id @default(cuid())
+  triggerType        String   @default("MANUAL") // MANUAL, SCHEDULED_CRON
+  totalSources       Int      @map("total_sources")
+  activeOrIntegrated Int      @map("active_or_integrated")
+  newSourcesCount    Int      @map("new_sources_count")
+  changedSourcesCount Int     @map("changed_sources_count")
+  paidSourcesCount   Int      @map("paid_sources_count")
+  toVerifyCount      Int      @map("to_verify_count")
+  manualActionNeeded String[] @default([]) @map("manual_action_needed")
+  summary            String   @db.Text
+  nextRunAt          DateTime @map("next_run_at")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  @@map("source_monitoring_reports")
+}
