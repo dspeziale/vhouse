@@ -22,23 +22,40 @@ import {
   Building2,
   Contact,
   Layers,
+  Sparkles,
+  Plus,
 } from 'lucide-react';
 import AiAssistantDrawer from './AiAssistantDrawer';
 
-const NAV_ITEMS = [
-  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/ricerca', label: 'Ricerca immobili', icon: Search },
-  { href: '/prospecting', label: 'Prospecting & Dialer', icon: Layers },
-  { href: '/opportunita', label: 'Opportunity Radar', icon: Radar },
-  { href: '/mappa', label: 'Mappa', icon: MapIcon },
-  { href: '/analisi', label: 'Market Intelligence', icon: BarChart3 },
-  { href: '/crm/venditori', label: 'CRM Venditori', icon: Briefcase },
-  { href: '/crm/acquirenti', label: 'CRM Acquirenti', icon: Users },
-  { href: '/contatti', label: 'Contatti', icon: Contact },
-  { href: '/agenda', label: 'Agenda', icon: Calendar },
-  { href: '/alert', label: 'Alert', icon: Bell },
-  { href: '/fonti', label: 'Fonti dati', icon: Database },
-  { href: '/impostazioni', label: 'Impostazioni', icon: Settings },
+const NAV_GROUPS = [
+  {
+    label: 'Intelligence & Ricerca',
+    items: [
+      { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/ricerca', label: 'Ricerca immobili', icon: Search },
+      { href: '/prospecting', label: 'Prospecting & Dialer', icon: Layers },
+      { href: '/opportunita', label: 'Opportunity Radar', icon: Radar },
+      { href: '/mappa', label: 'Mappa Roma', icon: MapIcon },
+      { href: '/analisi', label: 'Market Intelligence', icon: BarChart3 },
+    ],
+  },
+  {
+    label: 'CRM & Acquisizione',
+    items: [
+      { href: '/crm/venditori', label: 'CRM Venditori', icon: Briefcase },
+      { href: '/crm/acquirenti', label: 'CRM Acquirenti', icon: Users },
+      { href: '/contatti', label: 'Contatti', icon: Contact },
+      { href: '/agenda', label: 'Agenda', icon: Calendar },
+    ],
+  },
+  {
+    label: 'Automazioni & Sistema',
+    items: [
+      { href: '/alert', label: 'Alert', icon: Bell },
+      { href: '/fonti', label: 'Fonti dati', icon: Database },
+      { href: '/impostazioni', label: 'Impostazioni', icon: Settings },
+    ],
+  },
 ];
 
 export default function AppShell({
@@ -79,96 +96,115 @@ export default function AppShell({
   }
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex bg-[#F4F7FA] text-slate-900">
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-slate-950/50 lg:hidden"
+          className="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Sidebar */}
+      {/* Obsidian Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#0B192C] text-white flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#060D1A] text-white flex flex-col border-r border-white/5 transition-transform duration-200 lg:static lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between px-5 py-5 border-b border-white/10">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-600 shadow-sm">
+        <div className="relative flex items-center justify-between px-5 py-5 border-b border-white/10 overflow-hidden">
+          <div className="pointer-events-none absolute -top-10 -left-10 h-28 w-28 rounded-full bg-teal-500/20 blur-2xl" />
+          <Link href="/" className="relative flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 shadow-lg shadow-teal-500/25">
               <Building2 className="h-5 w-5 text-white" />
             </div>
             <div className="leading-tight">
-              <span className="block text-xs font-bold tracking-wider text-teal-400">
-                ROMA
+              <span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-teal-400">
+                vHouse
               </span>
-              <span className="block text-xs font-semibold tracking-wide text-white">
-                REAL ESTATE INTEL
+              <span className="block text-xs font-bold tracking-wide text-white">
+                ROMA INTELLIGENCE
               </span>
             </div>
           </Link>
           <button
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden text-slate-300 hover:text-white"
+            className="lg:hidden text-slate-400 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const active =
-              item.href === '/'
-                ? pathname === '/'
-                : pathname.startsWith(item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                  active
-                    ? 'bg-teal-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {item.label}
-                </span>
-                {item.href === '/alert' && unreadCount > 0 && (
-                  <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
-                    {unreadCount}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label}>
+              <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                {group.label}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active =
+                    item.href === '/'
+                      ? pathname === '/'
+                      : pathname.startsWith(item.href);
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setSidebarOpen(false)}
+                      className={`group flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-all ${
+                        active
+                          ? 'bg-gradient-to-r from-teal-500/20 to-teal-600/10 text-teal-300 border border-teal-500/30 shadow-sm'
+                          : 'text-slate-400 hover:bg-white/5 hover:text-white border border-transparent'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon
+                          className={`h-4 w-4 shrink-0 transition-colors ${
+                            active ? 'text-teal-400' : 'text-slate-500 group-hover:text-slate-300'
+                          }`}
+                        />
+                        {item.label}
+                      </span>
+                      {item.href === '/alert' && unreadCount > 0 && (
+                        <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                          {unreadCount}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        <div className="border-t border-white/10 p-3 space-y-2">
+        <div className="border-t border-white/10 p-3 space-y-2.5 bg-[#040913]">
           <button
             onClick={() => setAiOpen(true)}
-            className="w-full flex items-center justify-center gap-2 rounded-lg bg-teal-600/20 border border-teal-500/40 px-3 py-2.5 text-xs font-semibold text-teal-300 hover:bg-teal-600 hover:text-white transition"
+            className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow-lg shadow-teal-500/20 hover:brightness-110 transition"
           >
-            <Bot className="h-4 w-4" />
+            <Sparkles className="h-3.5 w-3.5" />
             AI Assistant Roma
           </button>
 
           {user && (
-            <div className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2">
-              <div className="min-w-0">
-                <p className="truncate text-xs font-medium text-white">{user.name}</p>
-                <p className="truncate text-[10px] text-slate-400">{user.role}</p>
+            <div className="flex items-center justify-between rounded-xl bg-white/5 border border-white/5 px-3 py-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-500/20 text-[11px] font-bold text-teal-300">
+                  {user.name.slice(0, 1).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-white">{user.name}</p>
+                  <p className="truncate text-[10px] text-slate-400">{user.role}</p>
+                </div>
               </div>
               <button
                 onClick={handleLogout}
                 title="Disconnetti"
-                className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
@@ -177,36 +213,47 @@ export default function AppShell({
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-3.5 lg:px-8">
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-white/80 backdrop-blur-md px-4 py-3.5 lg:px-8">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 lg:hidden"
+              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div>
-              {title && <h1 className="text-lg font-bold text-[#0B192C]">{title}</h1>}
+              {title && (
+                <h1 className="text-lg font-extrabold tracking-tight text-[#0B192C]">
+                  {title}
+                </h1>
+              )}
               {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
+            <Link
+              href="/ricerca"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-xl bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#132844] transition"
+            >
+              <Plus className="h-3.5 w-3.5 text-teal-400" />
+              Carica Immobili
+            </Link>
             <button
               onClick={() => setAiOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-teal-600/30 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100 transition"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-teal-500/30 bg-teal-50/80 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition"
             >
-              <Bot className="h-3.5 w-3.5" />
+              <Bot className="h-3.5 w-3.5 text-teal-600" />
               Chiedi all&apos;AI
             </button>
             <Link
               href="/alert"
-              className="relative rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"
+              className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 transition"
               title="Notifiche e Alert"
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-teal-600 text-[10px] font-bold text-white">
+                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-teal-600 text-[10px] font-bold text-white shadow-xs">
                   {unreadCount}
                 </span>
               )}
