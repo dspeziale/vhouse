@@ -1,0 +1,291 @@
+import { prisma } from '@/lib/prisma';
+import { buildDedupFingerprint, computeDedupConfidence } from '@/lib/dedup';
+import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
+import type { NormalizedPropertyInput } from './types';
+
+export interface ImportSummary {
+  fetched: number;
+  created: number;
+  updated: number;
+  merged: number;
+  errors: number;
+}
+
+export async function ingestPropertiesForSource(
+  sourceCode: string,
+  items: NormalizedPropertyInput[],
+  notifyUserId?: string
+): Promise<ImportSummary> {
+  const source = await prisma.source.findUnique({ where: { code: sourceCode } });
+  if (!source) {
+    throw new Error(`Fonte "${sourceCode}" non trovata`);
+  }
+
+  const syncLog = await prisma.sourceSyncLog.create({
+    data: {
+      sourceId: source.id,
+      status: 'RUNNING',
+      itemsFetched: items.length,
+    },
+  });
+
+  let created = 0;
+  let updated = 0;
+  let merged = 0;
+  let errors = 0;
+
+  for (const item of items) {
+    try {
+      const pricePerSqm = Math.round(item.price / Math.max(item.surfaceSqm, 1));
+      const fingerprint = buildDedupFingerprint({
+        comune: item.comune,
+        quartiere: item.quartiere,
+        address: item.address,
+        surfaceSqm: item.surfaceSqm,
+        price: item.price,
+        rooms: item.rooms,
+        description: item.description,
+      });
+
+      // 1. Check if this exact source listing already exists
+      const existingListing = await prisma.propertyListing.findUnique({
+        where: {
+          sourceId_externalId: {
+            sourceId: source.id,
+            externalId: item.externalId,
+          },
+        },
+        include: { property: true },
+      });
+
+      if (existingListing) {
+        const oldPrice = existingListing.property.price;
+        const priceChanged = oldPrice !== item.price;
+
+        await prisma.propertyListing.update({
+          where: { id: existingListing.id },
+          data: {
+            rawPrice: item.price,
+            rawTitle: item.title,
+            lastSeenAt: new Date(),
+            isActive: true,
+          },
+        });
+
+        await prisma.property.update({
+          where: { id: existingListing.propertyId },
+          data: {
+            price: item.price,
+            pricePerSqm,
+            lastVerifiedAt: new Date(),
+            status: priceChanged && item.price < oldPrice ? 'PRICE_REDUCED' : existingListing.property.status,
+          },
+        });
+
+        if (priceChanged) {
+          const changePct = Number((((item.price - oldPrice) / oldPrice) * 100).toFixed(1));
+          await prisma.propertyPriceHistory.create({
+            data: {
+              propertyId: existingListing.propertyId,
+              price: item.price,
+              pricePerSqm,
+              changePct,
+              note: changePct < 0 ? 'Ribasso rilevato durante sincronizzazione' : 'Variazione prezzo rilevata',
+            },
+          });
+
+          if (changePct < 0 && notifyUserId) {
+            await prisma.notification.create({
+              data: {
+                userId: notifyUserId,
+                type: 'RIBASSO_PREZZO',
+                title: `Ribasso di prezzo (${changePct}%)`,
+                message: `${item.title} (${item.quartiere || item.comune}) è sceso a €${item.price.toLocaleString('it-IT')}`,
+                linkUrl: `/immobili/${existingListing.propertyId}`,
+              },
+            });
+          }
+        }
+        updated++;
+        continue;
+      }
+
+      // 2. Check for cross-portal duplicate by fingerprint
+      const candidates = await prisma.property.findMany({
+        where: { dedupFingerprint: fingerprint },
+        take: 5,
+      });
+
+      let matchedPropertyId: string | null = null;
+      let matchConfidence = 1.0;
+      let needsReview = false;
+
+      for (const candidate of candidates) {
+        const res = computeDedupConfidence(
+          {
+            comune: item.comune,
+            quartiere: item.quartiere,
+            address: item.address,
+            surfaceSqm: item.surfaceSqm,
+            price: item.price,
+            rooms: item.rooms,
+            description: item.description,
+          },
+          {
+            comune: candidate.comune,
+            quartiere: candidate.quartiere,
+            address: candidate.address,
+            surfaceSqm: candidate.surfaceSqm,
+            price: candidate.price,
+            rooms: candidate.rooms,
+            description: candidate.description,
+          }
+        );
+        if (res.confidence >= 0.65) {
+          matchedPropertyId = candidate.id;
+          matchConfidence = res.confidence;
+          needsReview = res.needsReview;
+          break;
+        }
+      }
+
+      if (matchedPropertyId) {
+        await prisma.propertyListing.create({
+          data: {
+            propertyId: matchedPropertyId,
+            sourceId: source.id,
+            externalId: item.externalId,
+            originalUrl: item.originalUrl,
+            rawTitle: item.title,
+            rawPrice: item.price,
+            dedupConfidence: matchConfidence,
+            needsDedupReview: needsReview,
+            publishedAt: item.publishedAt ?? new Date(),
+          },
+        });
+        merged++;
+        continue;
+      }
+
+      // 3. Match Location only if verified/exact quartiere name exists in DB
+      let locationId: string | null = null;
+      if (item.quartiere && item.isAddressVerified !== false) {
+        const loc = await prisma.location.findFirst({
+          where: {
+            name: { equals: item.quartiere, mode: 'insensitive' },
+          },
+        });
+        if (loc) locationId = loc.id;
+      }
+
+      const daysOnMarket = item.publishedAt
+        ? Math.max(0, Math.floor((Date.now() - item.publishedAt.getTime()) / (1000 * 60 * 60 * 24)))
+        : 0;
+
+      const createdProperty = await prisma.property.create({
+        data: {
+          title: item.title,
+          propertyType: item.propertyType,
+          price: item.price,
+          surfaceSqm: item.surfaceSqm,
+          pricePerSqm,
+          rooms: item.rooms,
+          bedrooms: item.bedrooms,
+          bathrooms: item.bathrooms,
+          floor: item.floor,
+          condition: item.condition ?? 'BUONO',
+          energyClass: item.energyClass,
+          address: item.isAddressVerified ? item.address : null,
+          isAddressVerified: Boolean(item.isAddressVerified),
+          locationId,
+          comune: item.comune,
+          municipio: item.municipio,
+          quartiere: item.isAddressVerified !== false ? item.quartiere : null,
+          zona: item.zona,
+          latitude: item.latitude,
+          longitude: item.longitude,
+          description: item.description,
+          images: item.images ?? [],
+          publishedAt: item.publishedAt ?? new Date(),
+          daysOnMarket,
+          dedupFingerprint: fingerprint,
+          isDemoData: Boolean(item.isDemoData),
+          features: {
+            create: {
+              hasElevator: Boolean(item.hasElevator),
+              hasBalcony: Boolean(item.hasBalcony),
+              hasTerrace: Boolean(item.hasTerrace),
+              hasGarden: Boolean(item.hasGarden),
+              hasGarage: Boolean(item.hasGarage),
+              hasParking: Boolean(item.hasParking),
+            },
+          },
+          listings: {
+            create: {
+              sourceId: source.id,
+              externalId: item.externalId,
+              originalUrl: item.originalUrl,
+              rawTitle: item.title,
+              rawPrice: item.price,
+              publishedAt: item.publishedAt ?? new Date(),
+            },
+          },
+          priceHistory: {
+            create: {
+              price: item.price,
+              pricePerSqm,
+              note: 'Prezzo iniziale rilevato',
+            },
+          },
+        },
+      });
+
+      const analysis = await analyzePropertyOpportunity(createdProperty.id);
+
+      if (notifyUserId && analysis.opportunityScore >= 75) {
+        await prisma.notification.create({
+          data: {
+            userId: notifyUserId,
+            type: 'NUOVA_OPPORTUNITA',
+            title: `Nuova opportunità (Score ${analysis.opportunityScore}/100)`,
+            message: `${createdProperty.title} in ${createdProperty.quartiere || createdProperty.comune} a €${createdProperty.price.toLocaleString('it-IT')}`,
+            linkUrl: `/immobili/${createdProperty.id}`,
+          },
+        });
+      }
+
+      created++;
+    } catch (err) {
+      console.error('Import item error:', err);
+      errors++;
+    }
+  }
+
+  await prisma.sourceSyncLog.update({
+    where: { id: syncLog.id },
+    data: {
+      status: errors > 0 ? 'PARTIAL' : 'SUCCESS',
+      itemsCreated: created,
+      itemsUpdated: updated,
+      itemsMerged: merged,
+      finishedAt: new Date(),
+    },
+  });
+
+  await prisma.source.update({
+    where: { id: source.id },
+    data: {
+      lastSyncAt: new Date(),
+      importedCount: { increment: created + merged },
+      errorCount: { increment: errors },
+    },
+  });
+
+  return {
+    fetched: items.length,
+    created,
+    updated,
+    merged,
+    errors,
+  };
+}

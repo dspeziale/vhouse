@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: re_intelligence_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rei_user
+      POSTGRES_PASSWORD: rei_secure_password_2026
+      POSTGRES_DB: real_estate_intelligence
+    ports:
+      - "5435:5432"
+    volumes:
+      - rei_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rei_user -d real_estate_intelligence"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  rei_pgdata:

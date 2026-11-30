@@ -1,0 +1,138 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
+
+export async function GET() {
+  try {
+    await requireAuth();
+
+    const [properties, sellerContacts, stages] = await Promise.all([
+      prisma.property.findMany({
+        where: { status: { not: 'ARCHIVED' } },
+        include: {
+          aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 },
+          priceHistory: { orderBy: { recordedAt: 'desc' } },
+          features: true,
+        },
+      }),
+      prisma.contact.findMany({
+        where: {
+          category: { in: ['PROPRIETARIO', 'POTENZIALE_VENDITORE'] },
+        },
+        include: {
+          sellerProfile: true,
+          deals: {
+            where: { pipelineType: 'VENDITORI' },
+            include: { stage: true },
+          },
+          interactions: { orderBy: { occurredAt: 'desc' }, take: 3 },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      prisma.dealStage.findMany({
+        where: { pipelineType: 'VENDITORI' },
+        orderBy: { sortOrder: 'asc' },
+      }),
+    ]);
+
+    const stackedProperties = properties
+      .map((p) => {
+        const ai = p.aiAnalyses[0];
+        const signals: string[] = [];
+        if (p.status === 'PRICE_REDUCED') signals.push('RIBASSO_PREZZO');
+        if (p.daysOnMarket >= 90) signals.push('ONLINE_90GG');
+        if ((ai?.deviationPct ?? 0) <= -5) signals.push('SOTTO_MEDIA_ZONA');
+        if (p.condition === 'DA_RISTRUTTURARE') signals.push('DA_RISTRUTTURARE');
+        if ((ai?.opportunityScore ?? 0) >= 75) signals.push('SCORE_ALTO');
+
+        return {
+          id: p.id,
+          title: p.title,
+          quartiere: p.quartiere || p.comune,
+          price: p.price,
+          surfaceSqm: p.surfaceSqm,
+          pricePerSqm: p.pricePerSqm,
+          daysOnMarket: p.daysOnMarket,
+          condition: p.condition,
+          status: p.status,
+          isDemoData: p.isDemoData,
+          opportunityScore: ai?.opportunityScore ?? 0,
+          deviationPct: ai?.deviationPct ?? 0,
+          signals,
+          stackCount: signals.length,
+        };
+      })
+      .sort((a, b) => b.stackCount - a.stackCount || b.opportunityScore - a.opportunityScore);
+
+    return NextResponse.json({
+      stackedProperties,
+      dialerQueue: sellerContacts,
+      sellerStages: stages,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const session = await requireAuth();
+    const { contactId, outcome, notes, stageCode } = await req.json();
+
+    if (!contactId || !outcome) {
+      return NextResponse.json({ error: 'Contatto ed esito obbligatori' }, { status: 400 });
+    }
+
+    await prisma.contactInteraction.create({
+      data: {
+        contactId,
+        userId: session.userId,
+        channel: 'TELEFONO',
+        summary: `[Power Dialer] Esito: ${outcome}${notes ? ` — ${notes}` : ''}`,
+        outcome,
+      },
+    });
+
+    if (outcome === 'RICHIAMARE') {
+      await prisma.contact.update({
+        where: { id: contactId },
+        data: { nextActivityAt: new Date(Date.now() + 2 * 86400000) },
+      });
+    }
+
+    if (stageCode) {
+      const stage = await prisma.dealStage.findUnique({ where: { code: stageCode } });
+      if (stage) {
+        const existingDeal = await prisma.deal.findFirst({
+          where: { contactId, pipelineType: 'VENDITORI' },
+        });
+        if (existingDeal) {
+          await prisma.deal.update({
+            where: { id: existingDeal.id },
+            data: { stageId: stage.id, lastActivity: new Date() },
+          });
+        } else {
+          const contact = await prisma.contact.findUnique({ where: { id: contactId } });
+          await prisma.deal.create({
+            data: {
+              title: `Acquisizione ${contact?.firstName || ''} ${contact?.lastName || ''}`.trim(),
+              pipelineType: 'VENDITORI',
+              stageId: stage.id,
+              contactId,
+              userId: session.userId,
+              notes: notes || null,
+            },
+          });
+        }
+      }
+    }
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    return NextResponse.json({ error: 'Errore registrazione chiamata' }, { status: 500 });
+  }
+}

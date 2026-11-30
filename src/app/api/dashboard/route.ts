@@ -1,0 +1,121 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
+
+export async function GET() {
+  try {
+    const session = await requireAuth();
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const [
+      totalProperties,
+      newToday,
+      priceReducedCount,
+      favoritesCount,
+      opportunitiesCount,
+      sellerContactsCount,
+      buyerContactsCount,
+      upcomingAppointments,
+      acquiredMandatesCount,
+      pendingTasksCount,
+      recentProperties,
+      topOpportunities,
+      marketStats,
+      dealsByPipeline,
+    ] = await Promise.all([
+      prisma.property.count({ where: { status: { not: 'ARCHIVED' } } }),
+      prisma.property.count({ where: { createdAt: { gte: todayStart } } }),
+      prisma.property.count({ where: { status: 'PRICE_REDUCED' } }),
+      prisma.favorite.count({ where: { userId: session.userId } }),
+      prisma.aiAnalysis.count({ where: { opportunityScore: { gte: 75 } } }),
+      prisma.contact.count({ where: { category: { in: ['PROPRIETARIO', 'POTENZIALE_VENDITORE'] } } }),
+      prisma.contact.count({ where: { category: { in: ['ACQUIRENTE', 'INVESTITORE'] } } }),
+      prisma.appointment.count({
+        where: { startsAt: { gte: new Date() }, status: 'PROGRAMMATO' },
+      }),
+      prisma.deal.count({
+        where: {
+          pipelineType: 'VENDITORI',
+          stage: { code: 'VEND_8_INCARICO' },
+        },
+      }),
+      prisma.task.count({ where: { isCompleted: false } }),
+      prisma.property.findMany({
+        orderBy: { publishedAt: 'desc' },
+        take: 5,
+        include: {
+          aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 },
+        },
+      }),
+      prisma.property.findMany({
+        where: { aiAnalyses: { some: { opportunityScore: { gte: 75 } } } },
+        take: 5,
+        include: {
+          aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 },
+        },
+      }),
+      prisma.marketStatistic.findMany({
+        include: { location: { select: { name: true } } },
+        orderBy: { period: 'asc' },
+      }),
+      prisma.deal.groupBy({
+        by: ['pipelineType'],
+        _count: { id: true },
+        _sum: { estimatedFee: true, dealValue: true },
+      }),
+    ]);
+
+    // Aggregate average asking price/sqm by zone
+    const zonePrices = await prisma.property.groupBy({
+      by: ['quartiere'],
+      where: { quartiere: { not: null }, status: { not: 'ARCHIVED' } },
+      _avg: { pricePerSqm: true },
+      _count: { id: true },
+    });
+
+    const periodMap = new Map<string, { sum: number; count: number }>();
+    for (const st of marketStats) {
+      const cur = periodMap.get(st.period) ?? { sum: 0, count: 0 };
+      cur.sum += st.avgAskingPriceSqm;
+      cur.count += 1;
+      periodMap.set(st.period, cur);
+    }
+
+    const priceTrend = Array.from(periodMap.entries()).map(([period, v]) => ({
+      period,
+      avgAskingSqm: Math.round(v.sum / v.count),
+    }));
+
+    return NextResponse.json({
+      kpis: {
+        totalProperties,
+        newToday,
+        priceReducedCount,
+        favoritesCount,
+        opportunitiesCount,
+        sellerContactsCount,
+        buyerContactsCount,
+        upcomingAppointments,
+        acquiredMandatesCount,
+        pendingTasksCount,
+      },
+      zoneChart: zonePrices
+        .map((z) => ({
+          quartiere: z.quartiere || 'Altro',
+          avgPriceSqm: Math.round(z._avg.pricePerSqm ?? 0),
+          count: z._count.id,
+        }))
+        .sort((a, b) => b.avgPriceSqm - a.avgPriceSqm),
+      priceTrend,
+      dealsByPipeline,
+      recentProperties,
+      topOpportunities,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    console.error('Dashboard error:', err);
+    return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
+  }
+}

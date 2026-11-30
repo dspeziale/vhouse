@@ -1,0 +1,44 @@
+import type { PropertyCondition, PropertyType } from '@prisma/client';
+
+export interface NormalizedPropertyInput {
+  externalId: string;
+  originalUrl?: string;
+  title: string;
+  propertyType: PropertyType;
+  price: number;
+  surfaceSqm: number;
+  rooms?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  floor?: string;
+  condition?: PropertyCondition;
+  energyClass?: string;
+  address?: string;
+  isAddressVerified?: boolean;
+  comune: string;
+  municipio?: string;
+  quartiere?: string;
+  zona?: string;
+  latitude?: number;
+  longitude?: number;
+  description: string;
+  images?: string[];
+  publishedAt?: Date;
+  hasElevator?: boolean;
+  hasBalcony?: boolean;
+  hasTerrace?: boolean;
+  hasGarden?: boolean;
+  hasGarage?: boolean;
+  hasParking?: boolean;
+  isDemoData?: boolean;
+}
+
+export interface ConnectorDefinition {
+  code: string;
+  name: string;
+  type: 'OFFICIAL_API' | 'AUTHORIZED_FEED' | 'CSV_IMPORT' | 'MANUAL' | 'OPEN_DATA' | 'PARTNER_PORTAL';
+  defaultStatus: 'ACTIVE' | 'DISABLED' | 'REQUIRES_AUTH';
+  authorizationStatus: string;
+  authRequirements: string;
+  envKeyRequired?: string;
+}

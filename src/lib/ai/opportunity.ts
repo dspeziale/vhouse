@@ -1,0 +1,219 @@
+import { prisma } from '@/lib/prisma';
+
+export interface OpportunityScoringWeights {
+  priceDeviationWeight: number; // default 40
+  priceReductionWeight: number; // default 20
+  daysOnMarketWeight: number; // default 15
+  featuresConditionWeight: number; // default 15
+  zoneDemandWeight: number; // default 10
+}
+
+export const DEFAULT_SCORING_WEIGHTS: OpportunityScoringWeights = {
+  priceDeviationWeight: 40,
+  priceReductionWeight: 20,
+  daysOnMarketWeight: 15,
+  featuresConditionWeight: 15,
+  zoneDemandWeight: 10,
+};
+
+export async function analyzePropertyOpportunity(
+  propertyId: string,
+  weights: OpportunityScoringWeights = DEFAULT_SCORING_WEIGHTS
+) {
+  const property = await prisma.property.findUnique({
+    where: { id: propertyId },
+    include: {
+      features: true,
+      priceHistory: { orderBy: { recordedAt: 'desc' } },
+      location: true,
+    },
+  });
+
+  if (!property) {
+    throw new Error('Immobile non trovato');
+  }
+
+  // Compute comparable average asking price/sqm in the same quartiere (or comune if quartiere is null)
+  const comparables = await prisma.property.findMany({
+    where: {
+      id: { not: property.id },
+      status: { in: ['ACTIVE', 'PRICE_REDUCED'] },
+      comune: property.comune,
+      ...(property.quartiere ? { quartiere: property.quartiere } : {}),
+    },
+    select: { pricePerSqm: true },
+  });
+
+  let zoneAvgAskingSqm = property.pricePerSqm;
+  let confidenceLevel: 'ALTA' | 'MEDIA' | 'BASSA' = 'BASSA';
+
+  if (comparables.length >= 3) {
+    zoneAvgAskingSqm =
+      comparables.reduce((acc, c) => acc + c.pricePerSqm, 0) / comparables.length;
+    confidenceLevel = 'ALTA';
+  } else if (comparables.length > 0) {
+    zoneAvgAskingSqm =
+      comparables.reduce((acc, c) => acc + c.pricePerSqm, 0) / comparables.length;
+    confidenceLevel = 'MEDIA';
+  } else if (property.location?.omiMinSqm && property.location?.omiMaxSqm) {
+    zoneAvgAskingSqm = (property.location.omiMinSqm + property.location.omiMaxSqm) / 2;
+    confidenceLevel = 'MEDIA';
+  }
+
+  const deviationPct = Number(
+    (((property.pricePerSqm - zoneAvgAskingSqm) / Math.max(zoneAvgAskingSqm, 1)) * 100).toFixed(1)
+  );
+
+  // 1. Price deviation score (0..40) - negative deviation = cheaper asking price than zone comparables
+  let priceScore = weights.priceDeviationWeight * 0.4;
+  if (deviationPct <= -15) priceScore = weights.priceDeviationWeight;
+  else if (deviationPct <= -8) priceScore = weights.priceDeviationWeight * 0.85;
+  else if (deviationPct <= -3) priceScore = weights.priceDeviationWeight * 0.65;
+  else if (deviationPct <= 3) priceScore = weights.priceDeviationWeight * 0.45;
+  else if (deviationPct <= 10) priceScore = weights.priceDeviationWeight * 0.25;
+  else priceScore = weights.priceDeviationWeight * 0.1;
+
+  // 2. Price reduction score (0..20)
+  const reductions = property.priceHistory.filter((h) => (h.changePct ?? 0) < 0);
+  const totalDropPct = reductions.reduce((acc, r) => acc + Math.abs(r.changePct ?? 0), 0);
+  let reductionScore = 0;
+  if (totalDropPct >= 10) reductionScore = weights.priceReductionWeight;
+  else if (totalDropPct >= 5) reductionScore = weights.priceReductionWeight * 0.75;
+  else if (reductions.length > 0) reductionScore = weights.priceReductionWeight * 0.5;
+
+  // 3. Days on market (0..15) -> longer permanence may indicate negotiation margin
+  let domScore = weights.daysOnMarketWeight * 0.3;
+  if (property.daysOnMarket >= 120) domScore = weights.daysOnMarketWeight;
+  else if (property.daysOnMarket >= 60) domScore = weights.daysOnMarketWeight * 0.75;
+  else if (property.daysOnMarket >= 30) domScore = weights.daysOnMarketWeight * 0.5;
+
+  // 4. Features & Condition (0..15)
+  let featScore = 0;
+  if (property.features?.hasTerrace) featScore += 4;
+  if (property.features?.hasElevator) featScore += 3;
+  if (property.features?.hasBalcony) featScore += 2;
+  if (property.features?.hasGarage || property.features?.hasParking) featScore += 3;
+  if (property.condition === 'DA_RISTRUTTURARE') featScore += 3; // value-add potential
+  else if (property.condition === 'RISTRUTTURATO' || property.condition === 'NUOVA_COSTRUZIONE') featScore += 2;
+  featScore = Math.min(weights.featuresConditionWeight, featScore);
+
+  // 5. Zone demand / OMI alignment (0..10)
+  const zoneScore = property.location?.isMonitored ? weights.zoneDemandWeight * 0.8 : weights.zoneDemandWeight * 0.5;
+
+  const opportunityScore = Math.min(
+    100,
+    Math.max(0, Math.round(priceScore + reductionScore + domScore + featScore + zoneScore))
+  );
+
+  // Strengths & Risks
+  const strengths: string[] = [];
+  const risks: string[] = [];
+
+  if (deviationPct <= -5) {
+    strengths.push(`Prezzo richiesto inferiore del ${Math.abs(deviationPct)}% rispetto alla media dei comparabili in zona`);
+  }
+  if (reductions.length > 0) {
+    strengths.push(`Prezzo già ribassato (${totalDropPct.toFixed(1)}% complessivo), possibile disponibilità alla trattativa`);
+  }
+  if (property.features?.hasTerrace) strengths.push('Presenza di terrazzo, elemento molto richiesto sul mercato romano');
+  if (property.features?.hasElevator) strengths.push('Stabile dotato di ascensore');
+  if (property.features?.hasGarage || property.features?.hasParking) strengths.push('Pertinenza auto (box o posto auto)');
+  if (property.daysOnMarket >= 90) {
+    strengths.push(`Permanenza online di ${property.daysOnMarket} giorni: potenziale margine negoziale`);
+  }
+
+  if (deviationPct > 8) {
+    risks.push(`Prezzo richiesto superiore del ${deviationPct}% rispetto ai comparabili rilevati`);
+  }
+  if (property.condition === 'DA_RISTRUTTURARE') {
+    risks.push('Richiede interventi di ristrutturazione: stimare capex prima della proposta');
+  }
+  if (!property.isAddressVerified) {
+    risks.push('Localizzazione esatta non ancora verificata: confermare via e contesto condominiale');
+  }
+  if (!property.features?.hasElevator && property.floor && !['T', '0', '1', 'Piano Terra'].includes(property.floor)) {
+    risks.push(`Piano ${property.floor} senza ascensore: possibile impatto sulla rivendibilità`);
+  }
+  if (confidenceLevel === 'BASSA') {
+    risks.push('Numero ridotto di comparabili in zona nel database: attendibilità statistica parziale');
+  }
+
+  const estimatedNegotiation =
+    property.daysOnMarket >= 90 || reductions.length > 0
+      ? '8% - 14% sul prezzo richiesto (stima indicativa)'
+      : '4% - 8% sul prezzo richiesto (stima indicativa)';
+
+  let summary = `Immobile in ${property.quartiere || property.comune} proposto a ${property.price.toLocaleString('it-IT')} € (${property.pricePerSqm.toLocaleString('it-IT')} €/mq richiesti) contro una media di zona rilevata di ${Math.round(zoneAvgAskingSqm).toLocaleString('it-IT')} €/mq richiesti (scostamento ${deviationPct > 0 ? '+' : ''}${deviationPct}%). `;
+  if (opportunityScore >= 75) {
+    summary += 'Profilo ad alta attrattività commerciale: consigliata verifica documentale e contatto prioritario.';
+  } else if (opportunityScore >= 55) {
+    summary += 'Profilo interessante da monitorare, soprattutto in ottica di trattativa mirata o per acquirenti in target.';
+  } else {
+    summary += 'Prezzo richiesto allineato o superiore alla media di zona; valutare solo in presenza di caratteristiche specifiche richieste dal cliente.';
+  }
+
+  let modelUsed = 'deterministic-v1';
+
+  // Optional Gemini enhancement if GEMINI_API_KEY is configured
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const prompt = `Sei un analista immobiliare esperto del mercato di Roma. Scrivi una sintesi professionale di massimo 3 frasi in italiano per un agente immobiliare.
+Dati:
+- Immobile: ${property.title} (${property.quartiere || property.comune})
+- Prezzo richiesto: €${property.price} (€${property.pricePerSqm}/mq), Superficie: ${property.surfaceSqm} mq
+- Media prezzo richiesto comparabili in zona: €${Math.round(zoneAvgAskingSqm)}/mq (scostamento: ${deviationPct}%)
+- Stato: ${property.condition}, Giorni online: ${property.daysOnMarket}, Opportunity Score: ${opportunityScore}/100
+- Punti di forza: ${strengths.join('; ')}
+- Criticità: ${risks.join('; ')}
+IMPORTANTE: Distingui sempre tra "prezzo richiesto" e "prezzo effettivo di compravendita" e non presentare mai questa analisi come una perizia ufficiale.`;
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+          }),
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text && typeof text === 'string') {
+          summary = text.trim();
+          modelUsed = 'gemini-2.5-flash';
+        }
+      }
+    } catch {
+      // Fallback gracefully to deterministic summary
+    }
+  }
+
+  const scoringBreakdown = {
+    priceScore: Math.round(priceScore),
+    reductionScore: Math.round(reductionScore),
+    domScore: Math.round(domScore),
+    featScore: Math.round(featScore),
+    zoneScore: Math.round(zoneScore),
+    comparablesCount: comparables.length,
+  };
+
+  const analysis = await prisma.aiAnalysis.create({
+    data: {
+      propertyId: property.id,
+      opportunityScore,
+      zoneAvgAskingSqm: Math.round(zoneAvgAskingSqm),
+      deviationPct,
+      estimatedNegotiation,
+      strengths,
+      risks,
+      summary,
+      scoringBreakdown,
+      confidenceLevel,
+      modelUsed,
+    },
+  });
+
+  return analysis;
+}

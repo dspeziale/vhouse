@@ -1,0 +1,581 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. USERS & AUTH
+enum UserRole {
+  ADMIN
+  AGENT
+  ANALYST
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String    @map("password_hash")
+  role         UserRole  @default(AGENT)
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  savedSearches  SavedSearch[]
+  favorites      Favorite[]
+  opportunities  Opportunity[]
+  interactions   ContactInteraction[]
+  appointments   Appointment[]
+  deals          Deal[]
+  tasks          Task[]
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+
+  @@map("users")
+}
+
+// 2. LOCATIONS (Roma, Municipi, Quartieri, Comuni Città Metropolitana)
+enum LocationType {
+  COMUNE
+  MUNICIPIO
+  QUARTIERE
+  ZONA_URBANISTICA
+}
+
+model Location {
+  id           String       @id @default(cuid())
+  name         String
+  slug         String       @unique
+  type         LocationType
+  parentId     String?      @map("parent_id")
+  parent       Location?    @relation("LocationHierarchy", fields: [parentId], references: [id])
+  children     Location[]   @relation("LocationHierarchy")
+  municipality String       @default("Roma")
+  municipio    String?
+  cap          String?
+  latitude     Float?
+  longitude    Float?
+  isMonitored  Boolean      @default(true) @map("is_monitored")
+  omiMinSqm    Float?       @map("omi_min_sqm")
+  omiMaxSqm    Float?       @map("omi_max_sqm")
+  omiSemester  String?      @map("omi_semester")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  properties       Property[]
+  marketStatistics MarketStatistic[]
+
+  @@index([type, municipality])
+  @@map("locations")
+}
+
+// 3. DATA SOURCES & SYNC LOGS
+enum SourceType {
+  OFFICIAL_API
+  AUTHORIZED_FEED
+  CSV_IMPORT
+  MANUAL
+  OPEN_DATA
+  PARTNER_PORTAL
+}
+
+enum SourceStatus {
+  ACTIVE
+  DISABLED
+  REQUIRES_AUTH
+  ERROR
+}
+
+model Source {
+  id                  String       @id @default(cuid())
+  code                String       @unique
+  name                String
+  type                SourceType
+  status              SourceStatus @default(DISABLED)
+  authorizationStatus String       @map("authorization_status")
+  authRequirements    String?      @map("auth_requirements")
+  endpointUrl         String?      @map("endpoint_url")
+  syncFrequencyMins   Int          @default(1440) @map("sync_frequency_mins")
+  lastSyncAt          DateTime?    @map("last_sync_at")
+  importedCount       Int          @default(0) @map("imported_count")
+  errorCount          Int          @default(0) @map("error_count")
+  lastError           String?      @map("last_error")
+  isDemo              Boolean      @default(false) @map("is_demo")
+  createdAt           DateTime     @default(now()) @map("created_at")
+  updatedAt           DateTime     @updatedAt @map("updated_at")
+
+  listings PropertyListing[]
+  syncLogs SourceSyncLog[]
+
+  @@map("sources")
+}
+
+model SourceSyncLog {
+  id            String   @id @default(cuid())
+  sourceId      String   @map("source_id")
+  source        Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  status        String   // SUCCESS, PARTIAL, FAILED, SKIPPED
+  itemsFetched  Int      @default(0) @map("items_fetched")
+  itemsCreated  Int      @default(0) @map("items_created")
+  itemsUpdated  Int      @default(0) @map("items_updated")
+  itemsMerged   Int      @default(0) @map("items_merged")
+  errorMessage  String?  @map("error_message")
+  startedAt     DateTime @default(now()) @map("started_at")
+  finishedAt    DateTime? @map("finished_at")
+
+  @@index([sourceId, startedAt])
+  @@map("source_sync_logs")
+}
+
+// 4. PROPERTIES (Canonical deduplicated entity) & LISTINGS (Portal records)
+enum PropertyType {
+  APPARTAMENTO
+  ATTICO
+  VILLA
+  VILLINO
+  LOFT
+  UFFICIO
+  NEGOZIO
+  STABILE
+  TERRENO
+  ALTRO
+}
+
+enum PropertyCondition {
+  NUOVA_COSTRUZIONE
+  RISTRUTTURATO
+  OTTIMO
+  BUONO
+  ABITABILE
+  DA_RISTRUTTURARE
+}
+
+enum PropertyStatus {
+  ACTIVE
+  PRICE_REDUCED
+  UNDER_OFFER
+  REMOVED
+  ARCHIVED
+}
+
+model Property {
+  id                   String            @id @default(cuid())
+  title                String
+  propertyType         PropertyType      @default(APPARTAMENTO) @map("property_type")
+  price                Int               // Asking price in EUR
+  surfaceSqm           Int               @map("surface_sqm")
+  pricePerSqm          Int               @map("price_per_sqm")
+  rooms                Int?
+  bedrooms             Int?
+  bathrooms            Int?
+  floor                String?
+  condition            PropertyCondition @default(BUONO)
+  energyClass          String?           @map("energy_class")
+  address              String?           // Only stored if legitimately public
+  isAddressVerified    Boolean           @default(false) @map("is_address_verified")
+  locationId           String?           @map("location_id")
+  location             Location?         @relation(fields: [locationId], references: [id])
+  comune               String            @default("Roma")
+  municipio            String?
+  quartiere            String?
+  zona                 String?
+  latitude             Float?
+  longitude            Float?
+  description          String            @db.Text
+  images               String[]          @default([])
+  status               PropertyStatus    @default(ACTIVE)
+  publishedAt          DateTime          @default(now()) @map("published_at")
+  lastVerifiedAt       DateTime          @default(now()) @map("last_verified_at")
+  daysOnMarket         Int               @default(0) @map("days_on_market")
+  privateNotes         String?           @map("private_notes") @db.Text
+  dedupFingerprint     String?           @map("dedup_fingerprint")
+  isDemoData           Boolean           @default(false) @map("is_demo_data")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  features      PropertyFeature?
+  listings      PropertyListing[]
+  priceHistory  PropertyPriceHistory[]
+  favorites     Favorite[]
+  opportunities Opportunity[]
+  aiAnalyses    AiAnalysis[]
+  appointments  Appointment[]
+  deals         Deal[]
+  buyerMatches  BuyerPropertyProposal[]
+
+  @@index([comune, quartiere, status])
+  @@index([price, surfaceSqm])
+  @@index([dedupFingerprint])
+  @@map("properties")
+}
+
+model PropertyFeature {
+  id          String   @id @default(cuid())
+  propertyId  String   @unique @map("property_id")
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  hasElevator Boolean  @default(false) @map("has_elevator")
+  hasBalcony  Boolean  @default(false) @map("has_balcony")
+  hasTerrace  Boolean  @default(false) @map("has_terrace")
+  hasGarden   Boolean  @default(false) @map("has_garden")
+  hasGarage   Boolean  @default(false) @map("has_garage")
+  hasParking  Boolean  @default(false) @map("has_parking")
+  hasCellar   Boolean  @default(false) @map("has_cellar")
+  heatingType String?  @map("heating_type")
+  exposure    String?
+
+  @@map("property_features")
+}
+
+model PropertyListing {
+  id                   String   @id @default(cuid())
+  propertyId           String   @map("property_id")
+  property             Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  sourceId             String   @map("source_id")
+  source               Source   @relation(fields: [sourceId], references: [id])
+  externalId           String?  @map("external_id")
+  originalUrl          String?  @map("original_url")
+  rawTitle             String   @map("raw_title")
+  rawPrice             Int      @map("raw_price")
+  dedupConfidence      Float    @default(1.0) @map("dedup_confidence")
+  needsDedupReview     Boolean  @default(false) @map("needs_dedup_review")
+  isActive             Boolean  @default(true) @map("is_active")
+  publishedAt          DateTime @default(now()) @map("published_at")
+  lastSeenAt           DateTime @default(now()) @map("last_seen_at")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  @@unique([sourceId, externalId])
+  @@index([propertyId])
+  @@map("property_listings")
+}
+
+model PropertyPriceHistory {
+  id          String   @id @default(cuid())
+  propertyId  String   @map("property_id")
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  price       Int
+  pricePerSqm Int      @map("price_per_sqm")
+  changePct   Float?   @map("change_pct")
+  recordedAt  DateTime @default(now()) @map("recorded_at")
+  note        String?
+
+  @@index([propertyId, recordedAt])
+  @@map("property_price_history")
+}
+
+// 5. MARKET STATISTICS & AI ANALYSES & OPPORTUNITIES
+model MarketStatistic {
+  id                 String        @id @default(cuid())
+  locationId         String        @map("location_id")
+  location           Location      @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  period             String        // e.g. "2026-11" or "2026-S1"
+  propertyType       PropertyType? @map("property_type")
+  avgAskingPriceSqm  Float         @map("avg_asking_price_sqm")
+  medianAskingSqm    Float?        @map("median_asking_sqm")
+  activeListings     Int           @default(0) @map("active_listings")
+  newListings        Int           @default(0) @map("new_listings")
+  priceReductions    Int           @default(0) @map("price_reductions")
+  omiReferenceMin    Float?        @map("omi_reference_min")
+  omiReferenceMax    Float?        @map("omi_reference_max")
+  dataSourceLabel    String        @default("DATABASE_INTERNAL") @map("data_source_label")
+  isDemoData         Boolean       @default(false) @map("is_demo_data")
+  createdAt          DateTime      @default(now()) @map("created_at")
+
+  @@unique([locationId, period, propertyType])
+  @@map("market_statistics")
+}
+
+model AiAnalysis {
+  id                   String   @id @default(cuid())
+  propertyId           String   @map("property_id")
+  property             Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  opportunityScore     Int      @map("opportunity_score") // 0-100
+  zoneAvgAskingSqm     Float    @map("zone_avg_asking_sqm")
+  deviationPct         Float    @map("deviation_pct") // negative = below zone avg asking
+  estimatedNegotiation String?  @map("estimated_negotiation")
+  strengths            String[] @default([])
+  risks                String[] @default([])
+  summary              String   @db.Text
+  scoringBreakdown     Json     @map("scoring_breakdown")
+  confidenceLevel      String   @default("MEDIA") @map("confidence_level") // ALTA, MEDIA, BASSA
+  modelUsed            String   @default("deterministic-v1") @map("model_used")
+  disclaimer           String   @default("Analisi basata su prezzi richiesti e comparabili presenti nel database. Non costituisce perizia o valutazione ufficiale di compravendita.")
+  analyzedAt           DateTime @default(now()) @map("analyzed_at")
+
+  @@index([propertyId, analyzedAt])
+  @@map("ai_analyses")
+}
+
+enum OpportunityStatus {
+  NEW
+  ANALYZING
+  CONTACTED
+  IN_PROGRESS
+  ACQUIRED
+  DISCARDED
+}
+
+model Opportunity {
+  id          String            @id @default(cuid())
+  propertyId  String            @map("property_id")
+  property    Property          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  userId      String            @map("user_id")
+  user        User              @relation(fields: [userId], references: [id])
+  score       Int               @default(0)
+  status      OpportunityStatus @default(NEW)
+  notes       String?           @db.Text
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  @@unique([propertyId, userId])
+  @@map("opportunities")
+}
+
+model SavedSearch {
+  id           String   @id @default(cuid())
+  userId       String   @map("user_id")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  filters      Json
+  alertEnabled Boolean  @default(true) @map("alert_enabled")
+  frequency    String   @default("DAILY") // REALTIME, DAILY, WEEKLY
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("saved_searches")
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  propertyId String   @map("property_id")
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, propertyId])
+  @@map("favorites")
+}
+
+// 6. CRM — CONTACTS, BUYERS, SELLERS, INTERACTIONS, PIPELINES, APPOINTMENTS, TASKS
+enum ContactCategory {
+  PROPRIETARIO
+  POTENZIALE_VENDITORE
+  ACQUIRENTE
+  INVESTITORE
+  COLLABORATORE
+  AGENZIA
+}
+
+model Contact {
+  id                 String          @id @default(cuid())
+  firstName          String          @map("first_name")
+  lastName           String          @map("last_name")
+  phone              String?
+  email              String?
+  category           ContactCategory @default(POTENZIALE_VENDITORE)
+  zoneOfInterest     String?         @map("zone_of_interest")
+  propertyType       String?         @map("property_type")
+  budgetOrPrice      Int?            @map("budget_or_price")
+  leadSource         String?         @map("lead_source")
+  legalBasis         String          @default("Legittimo interesse / Contatto diretto") @map("legal_basis")
+  contactPreferences String?         @map("contact_preferences")
+  gdprConsentAt      DateTime?       @map("gdpr_consent_at")
+  commercialStatus   String          @default("ATTIVO") @map("commercial_status")
+  nextActivityAt     DateTime?       @map("next_activity_at")
+  notes              String?         @db.Text
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+
+  buyerProfile  Buyer?
+  sellerProfile Seller?
+  interactions  ContactInteraction[]
+  appointments  Appointment[]
+  deals         Deal[]
+  tasks         Task[]
+
+  @@index([category, commercialStatus])
+  @@map("contacts")
+}
+
+model Buyer {
+  id              String                  @id @default(cuid())
+  contactId       String                  @unique @map("contact_id")
+  contact         Contact                 @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  minBudget       Int?                    @map("min_budget")
+  maxBudget       Int?                    @map("max_budget")
+  minSurfaceSqm   Int?                    @map("min_surface_sqm")
+  minRooms        Int?                    @map("min_rooms")
+  preferredZones  String[]                @default([]) @map("preferred_zones")
+  mustHave        String[]                @default([]) @map("must_have")
+  isInvestor      Boolean                 @default(false) @map("is_investor")
+  proposals       BuyerPropertyProposal[]
+
+  @@map("buyers")
+}
+
+model BuyerPropertyProposal {
+  id         String   @id @default(cuid())
+  buyerId    String   @map("buyer_id")
+  buyer      Buyer    @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  propertyId String   @map("property_id")
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  status     String   @default("PROPOSTO") // PROPOSTO, VISITATO, INTERESSATO, SCARTATO
+  notes      String?
+  proposedAt DateTime @default(now()) @map("proposed_at")
+
+  @@unique([buyerId, propertyId])
+  @@map("buyer_property_proposals")
+}
+
+model Seller {
+  id                String   @id @default(cuid())
+  contactId         String   @unique @map("contact_id")
+  contact           Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  propertyAddress   String?  @map("property_address")
+  propertyZone      String?  @map("property_zone")
+  estimatedValue    Int?     @map("estimated_value")
+  askingExpectation Int?     @map("asking_expectation")
+  mandateType       String?  @map("mandate_type") // ESCLUSIVA, NON_ESCLUSIVA, IN_VALUTAZIONE
+  motivation        String?
+
+  @@map("sellers")
+}
+
+model ContactInteraction {
+  id          String   @id @default(cuid())
+  contactId   String   @map("contact_id")
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  userId      String   @map("user_id")
+  user        User     @relation(fields: [userId], references: [id])
+  channel     String   // TELEFONO, EMAIL, WHATSAPP, INCONTRO, SOPRALLUOGO
+  summary     String   @db.Text
+  outcome     String?
+  occurredAt  DateTime @default(now()) @map("occurred_at")
+
+  @@index([contactId, occurredAt])
+  @@map("contact_interactions")
+}
+
+enum PipelineType {
+  VENDITORI
+  ACQUIRENTI
+}
+
+model DealStage {
+  id           String       @id @default(cuid())
+  pipelineType PipelineType @map("pipeline_type")
+  code         String       @unique
+  name         String
+  sortOrder    Int          @map("sort_order")
+  color        String       @default("#0F766E")
+  deals        Deal[]
+
+  @@index([pipelineType, sortOrder])
+  @@map("deal_stages")
+}
+
+model Deal {
+  id           String       @id @default(cuid())
+  title        String
+  pipelineType PipelineType @map("pipeline_type")
+  stageId      String       @map("stage_id")
+  stage        DealStage    @relation(fields: [stageId], references: [id])
+  contactId    String       @map("contact_id")
+  contact      Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  propertyId   String?      @map("property_id")
+  property     Property?    @relation(fields: [propertyId], references: [id])
+  userId       String       @map("user_id")
+  user         User         @relation(fields: [userId], references: [id])
+  estimatedFee Int?         @map("estimated_fee")
+  dealValue    Int?         @map("deal_value")
+  notes        String?      @db.Text
+  lastActivity DateTime     @default(now()) @map("last_activity")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  @@index([pipelineType, stageId])
+  @@map("deals")
+}
+
+model Appointment {
+  id          String    @id @default(cuid())
+  title       String
+  type        String    // VISITA_IMMOBILE, VALUTAZIONE, ACQUISIZIONE, ROGITO, TELEFONATA
+  startsAt    DateTime  @map("starts_at")
+  endsAt      DateTime? @map("ends_at")
+  location    String?
+  status      String    @default("PROGRAMMATO") // PROGRAMMATO, COMPLETATO, ANNULLATO
+  notes       String?   @db.Text
+  contactId   String?   @map("contact_id")
+  contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  propertyId  String?   @map("property_id")
+  property    Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  userId      String    @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([startsAt, status])
+  @@map("appointments")
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  dueDate     DateTime? @map("due_date")
+  priority    String    @default("MEDIA") // ALTA, MEDIA, BASSA
+  isCompleted Boolean   @default(false) @map("is_completed")
+  contactId   String?   @map("contact_id")
+  contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  userId      String    @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("tasks")
+}
+
+// 7. NOTIFICATIONS & AUDIT LOGS
+enum NotificationType {
+  NUOVO_ANNUNCIO
+  RIBASSO_PREZZO
+  NUOVA_OPPORTUNITA
+  ANNUNCIO_RIMOSSO
+  NUOVO_CONTATTO
+  APPUNTAMENTO_IMMINENTE
+  RICONTATTO
+  TRATTATIVA_FERMA
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  linkUrl   String?          @map("link_url")
+  isRead    Boolean          @default(false) @map("is_read")
+  emailSent Boolean          @default(false) @map("email_sent")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?  @map("user_id")
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  details    Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, createdAt])
+  @@map("audit_logs")
+}

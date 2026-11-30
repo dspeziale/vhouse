@@ -1,0 +1,136 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
+import { logAudit } from '@/lib/audit';
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await requireAuth();
+    const { id } = await context.params;
+
+    const property = await prisma.property.findUnique({
+      where: { id },
+      include: {
+        features: true,
+        location: true,
+        listings: {
+          include: { source: { select: { name: true, code: true, type: true } } },
+        },
+        priceHistory: { orderBy: { recordedAt: 'desc' } },
+        aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 },
+        favorites: { where: { userId: session.userId }, select: { id: true } },
+        opportunities: { where: { userId: session.userId } },
+      },
+    });
+
+    if (!property) {
+      return NextResponse.json({ error: 'Immobile non trovato' }, { status: 404 });
+    }
+
+    const comparables = await prisma.property.findMany({
+      where: {
+        id: { not: property.id },
+        comune: property.comune,
+        ...(property.quartiere ? { quartiere: property.quartiere } : {}),
+        status: { in: ['ACTIVE', 'PRICE_REDUCED'] },
+      },
+      include: {
+        aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 },
+      },
+      take: 4,
+    });
+
+    return NextResponse.json({ property, comparables });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
+  }
+}
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await requireAuth();
+    const { id } = await context.params;
+    const body = await req.json();
+
+    const existing = await prisma.property.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: 'Immobile non trovato' }, { status: 404 });
+    }
+
+    const updateData: Record<string, unknown> = {};
+    if (typeof body.privateNotes === 'string') updateData.privateNotes = body.privateNotes;
+    if (typeof body.status === 'string') updateData.status = body.status;
+    if (typeof body.quartiere === 'string') updateData.quartiere = body.quartiere;
+    if (typeof body.isAddressVerified === 'boolean') updateData.isAddressVerified = body.isAddressVerified;
+
+    if (typeof body.price === 'number' && body.price > 0 && body.price !== existing.price) {
+      const pricePerSqm = Math.round(body.price / Math.max(existing.surfaceSqm, 1));
+      const changePct = Number((((body.price - existing.price) / existing.price) * 100).toFixed(1));
+      updateData.price = body.price;
+      updateData.pricePerSqm = pricePerSqm;
+      if (changePct < 0) updateData.status = 'PRICE_REDUCED';
+
+      await prisma.propertyPriceHistory.create({
+        data: {
+          propertyId: id,
+          price: body.price,
+          pricePerSqm,
+          changePct,
+          note: 'Aggiornamento manuale prezzo',
+        },
+      });
+    }
+
+    const updated = await prisma.property.update({
+      where: { id },
+      data: updateData,
+    });
+
+    await logAudit({
+      userId: session.userId,
+      action: 'UPDATE_PROPERTY',
+      entityType: 'PROPERTY',
+      entityId: id,
+      details: updateData as Record<string, string | number | boolean>,
+    });
+
+    return NextResponse.json({ property: updated });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await requireAuth(['ADMIN', 'AGENT']);
+    const { id } = await context.params;
+    await prisma.property.delete({ where: { id } });
+
+    await logAudit({
+      userId: session.userId,
+      action: 'DELETE_PROPERTY',
+      entityType: 'PROPERTY',
+      entityId: id,
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
+    return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
+  }
+}

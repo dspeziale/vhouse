@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ROMA REAL ESTATE INTELLIGENCE
 
-## Getting Started
+Piattaforma privata di intelligence immobiliare, Opportunity Radar, Market Intelligence, Mappa interattiva e doppio CRM (Venditori & Acquirenti) per agenti immobiliari indipendenti a Roma e provincia.
 
-First, run the development server:
+## Avvio rapido in locale
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. **Avvia PostgreSQL 16 (Docker)**:
+   ```bash
+   docker compose up -d
+   ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. **Configura le variabili d'ambiente**:
+   Copia `.env.example` in `.env` (già predisposto per l'ambiente locale su porta `5435`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+3. **Sincronizza lo schema Prisma e carica i dati iniziali (Demo + Zone di Roma)**:
+   ```bash
+   npx prisma db push
+   npm run db:seed
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+4. **Avvia l'applicazione**:
+   ```bash
+   npm run dev
+   ```
+   Apri `http://localhost:3000`.
 
-## Learn More
+### Credenziali iniziali (Demo)
+- **Admin**: `admin@romarealestate.it` / `RomaAdmin2026!`
+- **Agente**: `agente@romarealestate.it` / `RomaAgente2026!`
 
-To learn more about Next.js, take a look at the following resources:
+## Moduli Principali
+- **Dashboard (`/`)**: KPI separati per Ricerca Acquirenti e Acquisizione Incarichi, grafici Recharts.
+- **Ricerca Avanzata (`/ricerca`)**: Filtri combinabili, salvataggio ricerche/alert, inserimento manuale e importazione CSV con deduplicazione.
+- **Opportunity Radar (`/opportunita`)**: Opportunity Score 0–100 trasparente con scostamento dai comparabili in zona.
+- **Mappa (`/mappa`)**: Mappa interattiva di Roma e provincia con Leaflet & OpenStreetMap.
+- **Market Intelligence (`/analisi`)**: Distribuzioni e confronto prezzi richiesti vs riferimenti OMI indicativi.
+- **CRM Venditori (`/crm/venditori`) & CRM Acquirenti (`/crm/acquirenti`)**: Pipeline Kanban a 10 e 9 fasi.
+- **Contatti (`/contatti`) & Agenda (`/agenda`)**: Schede clienti, proposte immobiliari, interazioni, appuntamenti e conformità GDPR.
+- **Fonti Dati (`/fonti`)**: Gestione connettori autorizzati (CSV, Feed XML/JSON, Manuale, OMI) e stato integrazioni portali terzi (`DISABLED` senza API ufficiali).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Attivazione Integrazioni Reali
+- `GEMINI_API_KEY`: Abilita la sintesi AI generativa su schede immobile e AI Assistant (senza chiave usa il motore deterministico locale).
+- `FEED_XML_URL`: Collega un feed JSON/XML autorizzato di agenzie o costruttori.
+- `IMMOBILIARE_API_KEY`, `IDEALISTA_API_KEY`, `CASA_IT_API_KEY`, `WIKICASA_API_KEY`: Richiedono accordi B2B/API ufficiali.
