@@ -89,6 +89,34 @@ export default function FontiDatiPage() {
     setCrawlItems([]);
     setCrawlPages([]);
     try {
+      if (!dryRun) {
+        // Importazione in background: evita i timeout dei proxy su crawl lunghi
+        const res = await fetch('/api/sources/crawl', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: crawlUrl.trim(), maxPages: crawlMaxPages, async: true }),
+        });
+        const started = await res.json();
+        if (!res.ok) {
+          setFeedback(started.error || 'Impossibile avviare il crawling');
+          return;
+        }
+        const startedAt = started.job?.startedAt;
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 5000));
+          const st = await fetch('/api/sources/crawl').then((r) => r.json());
+          const done = (st.recentJobs || []).find(
+            (j: { startedAt: string; url: string }) => j.startedAt === startedAt && j.url === crawlUrl.trim()
+          );
+          if (done) {
+            setFeedback(done.message || (done.status === 'FAILED' ? 'Crawling fallito' : 'Crawling completato'));
+            break;
+          }
+          setFeedback(`Crawling in corso su ${crawlUrl.trim()}... (avviato alle ${new Date(startedAt).toLocaleTimeString('it-IT')})`);
+        }
+        load();
+        return;
+      }
       const res = await fetch('/api/sources/crawl', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -98,7 +126,6 @@ export default function FontiDatiPage() {
       setFeedback(data.message || data.error || 'Operazione completata');
       setCrawlItems(data.items || []);
       setCrawlPages(data.pages || []);
-      if (!dryRun) load();
     } catch {
       setFeedback('Errore di rete durante il crawling.');
     } finally {
