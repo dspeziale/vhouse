@@ -20,6 +20,7 @@ export default function MappaPage() {
 
   useEffect(() => {
     const params = new URLSearchParams();
+    params.set('limit', '1000');
     if (maxPrice) params.set('maxPrice', maxPrice);
     if (propertyType) params.set('propertyType', propertyType);
     if (onlyOpps) params.set('onlyAiOpportunities', 'true');

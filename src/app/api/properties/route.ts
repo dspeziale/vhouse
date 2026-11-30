@@ -174,7 +174,8 @@ export async function GET(req: Request) {
           include: { source: { select: { name: true, code: true } } },
         },
       },
-      take: 100,
+      // default 100; la mappa chiede più risultati (max 1000)
+      take: Math.min(Math.max(Number(searchParams.get('limit')) || 100, 1), 1000),
     });
 
     const sorted =
