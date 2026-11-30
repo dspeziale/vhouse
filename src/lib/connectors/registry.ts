@@ -29,6 +29,18 @@ export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
     envKeyRequired: 'FEED_XML_URL',
   },
   {
+    code: 'web-crawler',
+    name: 'Web Crawler Siti Agenzie & Costruttori',
+    type: 'AUTHORIZED_FEED',
+    defaultStatus: process.env.SCRAPER_ALLOWED_DOMAINS ? 'ACTIVE' : 'REQUIRES_AUTH',
+    authorizationStatus: process.env.SCRAPER_ALLOWED_DOMAINS
+      ? `Attivo su: ${process.env.SCRAPER_ALLOWED_DOMAINS}`
+      : 'Da attivare — configurare SCRAPER_ALLOWED_DOMAINS',
+    authRequirements:
+      'Crawler conforme a robots.txt (Crawl-delay, max 100 pagine) limitato ai domini approvati in SCRAPER_ALLOWED_DOMAINS. Si ferma su CAPTCHA/anti-bot, esclude i grandi portali e non scarica foto.',
+    envKeyRequired: 'SCRAPER_ALLOWED_DOMAINS',
+  },
+  {
     code: 'omi-open-data',
     name: 'OMI Agenzia delle Entrate (CSV Ufficiale)',
     type: 'OPEN_DATA',

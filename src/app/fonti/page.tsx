@@ -2,7 +2,24 @@
 
 import { useEffect, useState } from 'react';
 import AppShell from '@/components/AppShell';
-import { Database, RefreshCw, ShieldAlert, CheckCircle2, Lock } from 'lucide-react';
+import { Database, RefreshCw, ShieldAlert, CheckCircle2, Lock, Globe } from 'lucide-react';
+
+interface CrawlPreviewItem {
+  externalId: string;
+  title: string;
+  price: number;
+  surfaceSqm: number;
+  quartiere?: string;
+  comune: string;
+  originalUrl?: string;
+}
+
+interface CrawlPageLog {
+  url: string;
+  status: number | null;
+  itemsFound: number;
+  note?: string;
+}
 
 interface SourceItem {
   id: string;
@@ -37,6 +54,12 @@ export default function FontiDatiPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedUrl, setFeedUrl] = useState('');
   const [parsingUrl, setParsingUrl] = useState(false);
+  const [crawlUrl, setCrawlUrl] = useState('');
+  const [crawlMaxPages, setCrawlMaxPages] = useState(25);
+  const [crawling, setCrawling] = useState(false);
+  const [allowedDomains, setAllowedDomains] = useState<string[]>([]);
+  const [crawlItems, setCrawlItems] = useState<CrawlPreviewItem[]>([]);
+  const [crawlPages, setCrawlPages] = useState<CrawlPageLog[]>([]);
 
   async function load() {
     const res = await fetch('/api/sources');
@@ -49,7 +72,39 @@ export default function FontiDatiPage() {
 
   useEffect(() => {
     load();
+    fetch('/api/sources/crawl')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setAllowedDomains(d.allowedDomains || []))
+      .catch(() => {});
   }, []);
+
+  async function runCrawl(dryRun: boolean) {
+    if (!crawlUrl.trim()) return;
+    setCrawling(true);
+    setFeedback(
+      dryRun
+        ? 'Crawling in corso (anteprima)... può richiedere qualche minuto per rispettare il Crawl-delay.'
+        : 'Crawling e importazione in corso... può richiedere qualche minuto.'
+    );
+    setCrawlItems([]);
+    setCrawlPages([]);
+    try {
+      const res = await fetch('/api/sources/crawl', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: crawlUrl.trim(), maxPages: crawlMaxPages, dryRun }),
+      });
+      const data = await res.json();
+      setFeedback(data.message || data.error || 'Operazione completata');
+      setCrawlItems(data.items || []);
+      setCrawlPages(data.pages || []);
+      if (!dryRun) load();
+    } catch {
+      setFeedback('Errore di rete durante il crawling.');
+    } finally {
+      setCrawling(false);
+    }
+  }
 
   async function importFromUrl(e: React.FormEvent) {
     e.preventDefault();
@@ -122,6 +177,124 @@ export default function FontiDatiPage() {
             </button>
           </div>
         </form>
+
+        <div className="card-elevated rounded-2xl p-5 space-y-3">
+          <div>
+            <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0B192C]">
+              <Globe className="h-4 w-4 text-teal-600" />
+              Web Crawler — Siti Agenzie &amp; Costruttori
+            </h3>
+            <p className="text-xs text-slate-500">
+              Esplora sitemap e pagine annuncio di un sito approvato, estrae prezzo/mq/zona e
+              alimenta il database con deduplicazione. Rispetta robots.txt e Crawl-delay, si
+              ferma su CAPTCHA/blocchi, non scarica foto.
+            </p>
+            <p className="mt-1 text-[11px] text-slate-600">
+              Domini approvati:{' '}
+              {allowedDomains.length ? (
+                <strong>{allowedDomains.join(', ')}</strong>
+              ) : (
+                <span className="text-amber-700">
+                  nessuno — configura <code>SCRAPER_ALLOWED_DOMAINS</code> nel file .env e riavvia
+                </span>
+              )}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="url"
+              value={crawlUrl}
+              onChange={(e) => setCrawlUrl(e.target.value)}
+              placeholder="https://agenzia-approvata.it/immobili-in-vendita/"
+              className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            />
+            <label className="flex items-center gap-1.5 text-xs text-slate-600">
+              Max pagine
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={crawlMaxPages}
+                onChange={(e) => setCrawlMaxPages(Number(e.target.value) || 1)}
+                className="w-16 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={crawling || !crawlUrl.trim()}
+              onClick={() => runCrawl(true)}
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition"
+            >
+              Anteprima
+            </button>
+            <button
+              type="button"
+              disabled={crawling || !crawlUrl.trim()}
+              onClick={() => runCrawl(false)}
+              className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50 transition"
+            >
+              {crawling ? 'Crawling...' : 'Crawl e Importa'}
+            </button>
+          </div>
+          {crawlItems.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-left text-slate-500">
+                    <th className="py-2">Titolo</th>
+                    <th className="py-2">Zona</th>
+                    <th className="py-2 text-right">Prezzo</th>
+                    <th className="py-2 text-right">Mq</th>
+                    <th className="py-2 text-right">€/mq</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {crawlItems.map((it) => (
+                    <tr key={it.externalId}>
+                      <td className="py-2 pr-2">
+                        {it.originalUrl ? (
+                          <a
+                            href={it.originalUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-teal-700 hover:underline"
+                          >
+                            {it.title}
+                          </a>
+                        ) : (
+                          it.title
+                        )}
+                      </td>
+                      <td className="py-2">{it.quartiere || it.comune}</td>
+                      <td className="py-2 text-right">€{it.price.toLocaleString('it-IT')}</td>
+                      <td className="py-2 text-right">{it.surfaceSqm}</td>
+                      <td className="py-2 text-right">
+                        {Math.round(it.price / Math.max(it.surfaceSqm, 1)).toLocaleString('it-IT')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {crawlPages.length > 0 && (
+            <details className="text-[11px] text-slate-600">
+              <summary className="cursor-pointer font-semibold">
+                Pagine visitate ({crawlPages.length})
+              </summary>
+              <ul className="mt-2 space-y-0.5 max-h-48 overflow-y-auto">
+                {crawlPages.map((p, i) => (
+                  <li key={i} className="truncate">
+                    <span className="font-mono">{p.status ?? 'ERR'}</span> · {p.itemsFound} imm. ·{' '}
+                    {p.url}
+                    {p.note ? ` (${p.note})` : ''}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+
         <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700">
           <ShieldAlert className="h-4 w-4 text-teal-600 shrink-0 mt-0.5" />
           <p>

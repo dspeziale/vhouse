@@ -31,6 +31,8 @@ export interface NormalizedPropertyInput {
   hasGarage?: boolean;
   hasParking?: boolean;
   isDemoData?: boolean;
+  /** false se il comune non è stato riconosciuto nella Città Metropolitana di Roma */
+  areaDetected?: boolean;
 }
 
 export interface ConnectorDefinition {

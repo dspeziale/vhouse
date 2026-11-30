@@ -1,10 +1,25 @@
 import type { NormalizedPropertyInput } from './types';
 import type { PropertyType } from '@prisma/client';
+import crypto from 'crypto';
+import {
+  decodeEntities,
+  detectGeo,
+  detectPropertyType,
+  extractListingFromHtml,
+  isRentalUrlOrTitle,
+} from './listing-extract';
 
-const PRIVATE_HOST_REGEX =
+/** Motivo per cui l'ultima pagina HTML non ha prodotto una scheda (diagnostica crawler). */
+export let lastExtractionNote: string | undefined;
+
+function stableId(prefix: string, value: string): string {
+  return `${prefix}-${crypto.createHash('sha1').update(value).digest('hex').slice(0, 16)}`;
+}
+
+export const PRIVATE_HOST_REGEX =
   /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.0\.0\.0|\[::1\])/i;
 
-const ANTI_BOT_MARKERS = [
+export const ANTI_BOT_MARKERS = [
   'cf-turnstile',
   'cf-challenge',
   'g-recaptcha',
@@ -165,7 +180,16 @@ export async function parseAuthorizedUrl(rawUrl: string): Promise<UrlParseResult
     };
   }
 
+  return { items: extractPropertiesFromBody(body, contentType, parsed) };
+}
+
+export function extractPropertiesFromBody(
+  body: string,
+  contentType: string,
+  parsed: URL
+): NormalizedPropertyInput[] {
   const items: NormalizedPropertyInput[] = [];
+  lastExtractionNote = undefined;
 
   // 1. JSON feed
   if (contentType.includes('application/json') || body.trim().startsWith('{') || body.trim().startsWith('[')) {
@@ -179,7 +203,7 @@ export async function parseAuthorizedUrl(rawUrl: string): Promise<UrlParseResult
         const title = String(it.title || it.titolo || '').trim();
         if (title && price > 0 && surfaceSqm > 0) {
           items.push({
-            externalId: String(it.id || it.externalId || `${parsed.hostname}-${i}-${Date.now()}`),
+            externalId: String(it.id || it.externalId || stableId(parsed.hostname, `${parsed.toString()}#${i}`)),
             originalUrl: it.url || it.originalUrl || parsed.toString(),
             title,
             propertyType: (String(it.propertyType || 'APPARTAMENTO').toUpperCase() as PropertyType) || 'APPARTAMENTO',
@@ -193,7 +217,7 @@ export async function parseAuthorizedUrl(rawUrl: string): Promise<UrlParseResult
           });
         }
       }
-      return { items };
+      return items;
     } catch {
       // fall through
     }
@@ -213,18 +237,20 @@ export async function parseAuthorizedUrl(rawUrl: string): Promise<UrlParseResult
           const offerPrice = Number(node.offers?.price || node.price || extractPrice(`${title} ${desc}`) || 0);
           const floorSize = Number(node.floorSize?.value || extractSurface(`${title} ${desc}`) || 0);
           if (title && offerPrice > 0 && floorSize > 0) {
+            const geo = detectGeo(`${title} ${String(node.url || parsed.pathname)}`, desc);
             items.push({
-              externalId: String(node.sku || node.url || `${parsed.hostname}-${items.length}-${Date.now()}`),
+              externalId: String(node.sku || node.url || stableId(parsed.hostname, `${parsed.toString()}#${items.length}`)),
               originalUrl: node.url || parsed.toString(),
               title,
-              propertyType: 'APPARTAMENTO',
+              propertyType: detectPropertyType(title),
               price: offerPrice,
               surfaceSqm: floorSize,
-              comune: 'Roma',
-              quartiere: detectQuartiere(`${title} ${desc}`),
+              comune: geo.comune || 'Roma',
+              quartiere: geo.quartiere || detectQuartiere(`${title} ${desc}`),
               isAddressVerified: false,
               description: desc,
               isDemoData: false,
+              areaDetected: geo.inRomaProvince,
             });
           }
         }
@@ -234,37 +260,64 @@ export async function parseAuthorizedUrl(rawUrl: string): Promise<UrlParseResult
     }
   }
 
-  // 3. OpenGraph / Meta fallback for a single authorized listing page
-  if (items.length === 0) {
-    const ogTitle =
-      body.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
-      body.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ||
-      '';
-    const ogDesc =
-      body.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
-      body.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
-      '';
-
-    const combined = `${ogTitle} ${ogDesc}`;
-    const price = extractPrice(combined) || extractPrice(body.slice(0, 15000));
-    const surfaceSqm = extractSurface(combined) || extractSurface(body.slice(0, 15000));
-
-    if (ogTitle.trim() && price && surfaceSqm) {
+  // 3. Scheda HTML senza dati strutturati: estrazione euristica dal testo
+  if (items.length === 0 && /<h1|og:title/i.test(body)) {
+    const res = extractListingFromHtml(body, parsed);
+    if (res.ok) {
+      const l = res.listing;
       items.push({
-        externalId: `URL-${Buffer.from(parsed.toString()).toString('base64').slice(0, 20)}`,
+        externalId: stableId('URL', parsed.toString()),
+        originalUrl: parsed.toString(),
+        title: l.title,
+        propertyType: l.propertyType,
+        price: l.price,
+        surfaceSqm: l.surfaceSqm,
+        rooms: l.rooms,
+        bathrooms: l.bathrooms,
+        comune: l.comune || 'Roma',
+        quartiere: l.quartiere,
+        isAddressVerified: false,
+        description: l.description,
+        isDemoData: false,
+        areaDetected: l.inRomaProvince,
+      });
+    } else {
+      lastExtractionNote = res.reason;
+    }
+  }
+
+  // 4. OpenGraph / Meta fallback (solo se titolo+descrizione contengono prezzo e mq)
+  if (items.length === 0) {
+    const ogTitle = decodeEntities(
+      body.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)?.[1] || ''
+    );
+    const ogDesc = decodeEntities(
+      body.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
+        body.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
+        ''
+    );
+    const combined = `${ogTitle} ${ogDesc}`;
+    const price = extractPrice(combined);
+    const surfaceSqm = extractSurface(combined);
+
+    if (ogTitle.trim() && price && surfaceSqm && !isRentalUrlOrTitle(`${parsed.pathname} ${combined}`)) {
+      const geo = detectGeo(`${ogTitle} ${decodeURIComponent(parsed.pathname)}`, ogDesc);
+      items.push({
+        externalId: stableId('URL', parsed.toString()),
         originalUrl: parsed.toString(),
         title: ogTitle.trim().slice(0, 140),
-        propertyType: 'APPARTAMENTO',
+        propertyType: detectPropertyType(ogTitle),
         price,
         surfaceSqm,
-        comune: 'Roma',
-        quartiere: detectQuartiere(combined),
+        comune: geo.comune || 'Roma',
+        quartiere: geo.quartiere,
         isAddressVerified: false,
         description: ogDesc.trim() || ogTitle.trim(),
         isDemoData: false,
+        areaDetected: geo.inRomaProvince,
       });
     }
   }
 
-  return { items };
+  return items;
 }
