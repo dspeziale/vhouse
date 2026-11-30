@@ -121,7 +121,13 @@ export async function analyzePropertyOpportunity(
   const knownMax = parts.filter((p) => p.known).reduce((a, p) => a + p.max, 0);
   const knownScore = parts.filter((p) => p.known).reduce((a, p) => a + p.score, 0);
   const totalMax = parts.reduce((a, p) => a + p.max, 0);
-  const normalized = knownMax > 0 ? (knownScore / knownMax) * totalMax : 0;
+  // Con dati parziali il punteggio normalizzato viene avvicinato al valore neutro (50) in proporzione
+  // ai dati mancanti: evita che poche componenti note producano score estremi (es. con solo prezzo e
+  // zona note, ≥75 solo per immobili almeno ~15% sotto la media di zona).
+  const knownFraction = knownMax / totalMax;
+  const rawNormalized = knownMax > 0 ? (knownScore / knownMax) * totalMax : 0;
+  const shrink = 0.5 + 0.5 * knownFraction;
+  const normalized = totalMax / 2 + (rawNormalized - totalMax / 2) * shrink;
   const missingData = parts.filter((p) => !p.known).length > 0;
 
   const opportunityScore = Math.min(100, Math.max(0, Math.round(normalized)));
