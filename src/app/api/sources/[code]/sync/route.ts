@@ -54,7 +54,83 @@ export async function POST(
       return NextResponse.json({ summary });
     }
 
-    // For manual / csv-import / omi-open-data we log a clean verification check
+    if (code === 'omi-open-data') {
+      const zoneUrl =
+        'https://raw.githubusercontent.com/ondata/quotazioni-immobiliari-agenzia-entrate/master/data/QI_294585_1_20181_ZONE_utf8.csv';
+      const valUrl =
+        'https://raw.githubusercontent.com/ondata/quotazioni-immobiliari-agenzia-entrate/master/data/QI_294585_1_20181_VALORI_utf8.csv';
+
+      const [zRes, vRes] = await Promise.all([fetch(zoneUrl), fetch(valUrl)]);
+      if (!zRes.ok || !vRes.ok) {
+        return NextResponse.json({ error: 'Impossibile scaricare i CSV OMI Open Data.' }, { status: 502 });
+      }
+
+      const [zText, vText] = await Promise.all([zRes.text(), vRes.text()]);
+
+      // Map LinkZona -> Zona_Descr for ROMA
+      const zonaDescMap = new Map<string, string>();
+      for (const line of zText.split(/\r?\n/)) {
+        if (!line.includes(',ROMA,')) continue;
+        const cols = line.split(',');
+        if (cols.length >= 12) {
+          const linkZona = cols[11]?.trim();
+          const descr = cols[9]?.replace(/'/g, '').trim();
+          if (linkZona && descr) zonaDescMap.set(linkZona, descr);
+        }
+      }
+
+      // Map LinkZona -> { min, max } for Abitazioni civili (NORMALE) in ROMA
+      const locations = await prisma.location.findMany();
+      let updatedCount = 0;
+
+      for (const line of vText.split(/\r?\n/)) {
+        if (!line.includes(',ROMA,') || !line.includes('Abitazioni civili')) continue;
+        const cols = line.split(',');
+        if (cols.length < 17) continue;
+        const linkZona = cols[10]?.trim();
+        const stato = cols[13]?.trim();
+        const minVal = Number(cols[15]);
+        const maxVal = Number(cols[16]);
+        if (!linkZona || stato !== 'NORMALE' || !minVal || !maxVal) continue;
+
+        const descr = (zonaDescMap.get(linkZona) || '').toLowerCase();
+        if (!descr) continue;
+
+        for (const loc of locations) {
+          if (descr.includes(loc.name.toLowerCase())) {
+            await prisma.location.update({
+              where: { id: loc.id },
+              data: {
+                omiMinSqm: minVal,
+                omiMaxSqm: maxVal,
+                omiSemester: '2018-S1 (Open Data AdE / onData)',
+              },
+            });
+            updatedCount++;
+          }
+        }
+      }
+
+      await prisma.sourceSyncLog.create({
+        data: {
+          sourceId: source.id,
+          status: 'SUCCESS',
+          itemsFetched: zonaDescMap.size,
+          itemsUpdated: updatedCount,
+          finishedAt: new Date(),
+        },
+      });
+      await prisma.source.update({
+        where: { id: source.id },
+        data: { lastSyncAt: new Date(), importedCount: updatedCount },
+      });
+
+      return NextResponse.json({
+        message: `Sincronizzazione OMI completata: aggiornati ${updatedCount} quartieri/zone di Roma da Open Data Agenzia delle Entrate (onData).`,
+      });
+    }
+
+    // For manual / csv-import we log a clean verification check
     await prisma.sourceSyncLog.create({
       data: {
         sourceId: source.id,
