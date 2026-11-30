@@ -1,6 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { CONNECTOR_DEFINITIONS } from '../src/lib/connectors/registry';
+import { approximateCoordinates } from '../src/lib/connectors/geo-fallback';
+import { detectGeo } from '../src/lib/connectors/listing-extract';
 
 const prisma = new PrismaClient();
 
@@ -140,6 +142,28 @@ async function main() {
       update: { name: st.name, sortOrder: st.sortOrder, color: st.color },
       create: { pipelineType: 'ACQUIRENTI', ...st },
     });
+  }
+
+  // Immobili importati senza coordinate: centroide approssimativo di zona/comune per la mappa
+  const missingCoords = await prisma.property.findMany({
+    where: { OR: [{ latitude: null }, { longitude: null }] },
+    select: { id: true, comune: true, quartiere: true, title: true, description: true },
+  });
+  let geoFilled = 0;
+  for (const p of missingCoords) {
+    // zona persa nelle importazioni precedenti: si ricostruisce da titolo/descrizione
+    let quartiere = p.quartiere;
+    if (!quartiere) {
+      const geo = detectGeo(p.title, p.description.slice(0, 1500));
+      if (geo.quartiere && (geo.comune ?? p.comune) === p.comune) quartiere = geo.quartiere;
+    }
+    const c = approximateCoordinates(p.comune, quartiere, p.id);
+    if (!c) continue;
+    await prisma.property.update({ where: { id: p.id }, data: { ...c, ...(quartiere ? { quartiere } : {}) } });
+    geoFilled++;
+  }
+  if (missingCoords.length) {
+    console.log(`Coordinate approssimative assegnate a ${geoFilled}/${missingCoords.length} immobili.`);
   }
 
   console.log('Structural seed completed (no demo properties).');

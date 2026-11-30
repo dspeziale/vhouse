@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { buildDedupFingerprint, computeDedupConfidence } from '@/lib/dedup';
 import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import type { NormalizedPropertyInput } from './types';
+import { approximateCoordinates } from './geo-fallback';
 
 export interface ImportSummary {
   fetched: number;
@@ -178,6 +179,12 @@ export async function ingestPropertiesForSource(
         if (loc) locationId = loc.id;
       }
 
+      // Senza coordinate dalla fonte: centroide approssimativo di zona/comune (per la mappa)
+      const coords =
+        item.latitude != null && item.longitude != null
+          ? { latitude: item.latitude, longitude: item.longitude }
+          : approximateCoordinates(item.comune, item.quartiere, `${sourceCode}:${item.externalId}`);
+
       const daysOnMarket = item.publishedAt
         ? Math.max(0, Math.floor((Date.now() - item.publishedAt.getTime()) / (1000 * 60 * 60 * 24)))
         : 0;
@@ -200,10 +207,11 @@ export async function ingestPropertiesForSource(
           locationId,
           comune: item.comune,
           municipio: item.municipio,
-          quartiere: item.isAddressVerified !== false ? item.quartiere : null,
+          // la zona (quartiere) non è un indirizzo: si conserva anche se l'indirizzo non è verificato
+          quartiere: item.quartiere ?? null,
           zona: item.zona,
-          latitude: item.latitude,
-          longitude: item.longitude,
+          latitude: coords?.latitude ?? null,
+          longitude: coords?.longitude ?? null,
           description: item.description,
           images: item.images ?? [],
           publishedAt: item.publishedAt ?? new Date(),
