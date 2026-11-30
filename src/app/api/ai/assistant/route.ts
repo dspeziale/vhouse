@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     // Query real database context relevant to the question
     const [properties, contacts, appointments, opportunities] = await Promise.all([
       prisma.property.findMany({
-        where: { status: { not: 'ARCHIVED' } },
+        where: { status: { notIn: ['ARCHIVED', 'REMOVED'] } },
         include: { aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 } },
       }),
       prisma.contact.findMany({

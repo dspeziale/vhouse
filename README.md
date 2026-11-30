@@ -46,4 +46,20 @@ Piattaforma privata di intelligence immobiliare, Opportunity Radar, Market Intel
   - **Aste**: titolo con prefisso `[ASTA]`, descrizione con prezzo base, offerta minima, tribunale, procedura e data; scartate quote parziali, nuda proprietà, usufrutto e diritto di superficie.
   - **Contatti**: delegati, custodi, curatori e agenti (nome, telefono, email) vengono riportati nella riga `Contatti:` della descrizione; i nomi di debitori/esecutati non vengono salvati.
   - Scartati automaticamente: affitti, annunci venduti, pagine elenco/agenzia/blog, immobili fuori dalla Città Metropolitana di Roma, dati incoerenti (€/mq < 200 o > 25.000).
+- **Aggiornamento automatico immobili** (pannello in `/fonti`, API `GET/POST /api/admin/refresh`). Di default in produzione gira ogni giorno alle 03:00, ora di Roma. Ogni esecuzione fa tre cose:
+  1. ri-scansiona le fonti verificate, quindi trova nuovi annunci e variazioni di prezzo; i ribassi ricalcolano lo score e attivano gli abbinamenti;
+  2. ricontrolla gli annunci non incontrati nel giro: quelli rimossi (404, redirect) o venduti passano a `REMOVED` ed escono dalle viste, e se tornano online vengono riattivati;
+  3. aggiorna i giorni online e manda una notifica di riepilogo ad admin e agenti.
+
+  Lo storico delle esecuzioni è in `refresh_runs`. Se il server era spento all'orario previsto, l'esecuzione parte appena possibile, entro 6 ore. Le esecuzioni interrotte da un riavvio restano segnate come `INTERRUPTED`.
+
+  Variabili d'ambiente:
+  - `REFRESH_ENABLED`: attiva o disattiva la pianificazione;
+  - `REFRESH_TIME`: orario (default `03:00`);
+  - `REFRESH_DAYS`: `daily` (default) oppure i giorni, es. `mon,thu`;
+  - `REFRESH_MAX_PAGES`: pagine per fonte (default 100);
+  - `REFRESH_CHECK_LIMIT`: annunci ricontrollati per esecuzione (default 200);
+  - `REFRESH_SEEDS`: elenco delle fonti; di default le fonti verificate, filtrate su `SCRAPER_ALLOWED_DOMAINS`.
+
+  Nelle ricerche `includeRemoved=true` mostra anche gli annunci ritirati.
 - `IMMOBILIARE_API_KEY`, `IDEALISTA_API_KEY`, `CASA_IT_API_KEY`, `WIKICASA_API_KEY`: Richiedono accordi B2B/API ufficiali.

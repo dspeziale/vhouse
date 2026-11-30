@@ -71,6 +71,7 @@ export async function ingestPropertiesForSource(
             rawPrice: item.price,
             rawTitle: item.title,
             lastSeenAt: new Date(),
+            lastCheckedAt: new Date(),
             isActive: true,
           },
         });
@@ -81,7 +82,12 @@ export async function ingestPropertiesForSource(
             price: item.price,
             pricePerSqm,
             lastVerifiedAt: new Date(),
-            status: priceChanged && item.price < oldPrice ? 'PRICE_REDUCED' : existingListing.property.status,
+            status:
+              priceChanged && item.price < oldPrice
+                ? 'PRICE_REDUCED'
+                : existingListing.property.status === 'REMOVED'
+                  ? 'ACTIVE' // annuncio tornato online
+                  : existingListing.property.status,
           },
         });
 

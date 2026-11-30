@@ -24,11 +24,11 @@ export async function GET() {
       marketStats,
       dealsByPipeline,
     ] = await Promise.all([
-      prisma.property.count({ where: { status: { not: 'ARCHIVED' } } }),
+      prisma.property.count({ where: { status: { notIn: ['ARCHIVED', 'REMOVED'] } } }),
       prisma.property.count({ where: { createdAt: { gte: todayStart } } }),
       prisma.property.count({ where: { status: 'PRICE_REDUCED' } }),
       prisma.favorite.count({ where: { userId: session.userId } }),
-      prisma.property.count({ where: { status: { not: 'ARCHIVED' }, latestScore: { gte: 75 } } }),
+      prisma.property.count({ where: { status: { notIn: ['ARCHIVED', 'REMOVED'] }, latestScore: { gte: 75 } } }),
       prisma.contact.count({ where: { category: { in: ['PROPRIETARIO', 'POTENZIALE_VENDITORE'] } } }),
       prisma.contact.count({ where: { category: { in: ['ACQUIRENTE', 'INVESTITORE'] } } }),
       prisma.appointment.count({
@@ -50,7 +50,7 @@ export async function GET() {
       }),
       prisma.property.findMany({
         // migliori opportunità per score attuale (ordinate nel database)
-        where: { status: { not: 'ARCHIVED' }, latestScore: { gte: 60 } },
+        where: { status: { notIn: ['ARCHIVED', 'REMOVED'] }, latestScore: { gte: 60 } },
         orderBy: [{ latestScore: 'desc' }, { publishedAt: 'desc' }],
         take: 5,
         include: {
@@ -71,7 +71,7 @@ export async function GET() {
     // Aggregate average asking price/sqm by zone
     const zonePrices = await prisma.property.groupBy({
       by: ['quartiere'],
-      where: { quartiere: { not: null }, status: { not: 'ARCHIVED' } },
+      where: { quartiere: { not: null }, status: { notIn: ['ARCHIVED', 'REMOVED'] } },
       _avg: { pricePerSqm: true },
       _count: { id: true },
     });

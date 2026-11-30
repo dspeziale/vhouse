@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import AppShell from '@/components/AppShell';
+import RefreshPanel from './RefreshPanel';
 import { Database, RefreshCw, ShieldAlert, CheckCircle2, Lock, Globe } from 'lucide-react';
 
 interface CrawlPreviewItem {
@@ -204,6 +205,8 @@ export default function FontiDatiPage() {
             </button>
           </div>
         </form>
+
+        <RefreshPanel />
 
         <div className="card-elevated rounded-2xl p-5 space-y-3">
           <div>

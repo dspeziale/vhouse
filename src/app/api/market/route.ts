@@ -12,7 +12,7 @@ export async function GET(req: Request) {
     const condition = searchParams.get('condition')?.trim();
 
     const where: Prisma.PropertyWhereInput = {
-      status: { not: 'ARCHIVED' },
+      status: { notIn: ['ARCHIVED', 'REMOVED'] },
       ...(quartiere ? { quartiere: { equals: quartiere, mode: 'insensitive' as const } } : {}),
       ...(propertyType ? { propertyType: propertyType as Prisma.EnumPropertyTypeFilter } : {}),
       ...(condition ? { condition: condition as Prisma.EnumPropertyConditionFilter } : {}),

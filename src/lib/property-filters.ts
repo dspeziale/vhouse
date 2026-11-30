@@ -36,7 +36,10 @@ export function buildPropertyWhere(
   const minBathrooms = num('minBathrooms');
   const minScore = num('minScore');
 
-  const where: Prisma.PropertyWhereInput = { status: { not: 'ARCHIVED' } };
+  // gli annunci ritirati (REMOVED, rilevati dall'aggiornamento periodico) si vedono solo su richiesta
+  const where: Prisma.PropertyWhereInput = {
+    status: flag('includeRemoved') ? { not: 'ARCHIVED' } : { notIn: ['ARCHIVED', 'REMOVED'] },
+  };
   const and: Prisma.PropertyWhereInput[] = [];
 
   if (q) {

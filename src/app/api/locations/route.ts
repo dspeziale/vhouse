@@ -27,12 +27,12 @@ export async function GET() {
       // zone e comuni effettivamente presenti negli immobili (anche se non in anagrafica)
       prisma.property.groupBy({
         by: ['quartiere'],
-        where: { status: { not: 'ARCHIVED' }, quartiere: { not: null } },
+        where: { status: { notIn: ['ARCHIVED', 'REMOVED'] }, quartiere: { not: null } },
         _count: { id: true },
       }),
       prisma.property.groupBy({
         by: ['comune'],
-        where: { status: { not: 'ARCHIVED' } },
+        where: { status: { notIn: ['ARCHIVED', 'REMOVED'] } },
         _count: { id: true },
       }),
     ]);

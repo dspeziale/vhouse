@@ -93,7 +93,7 @@ export interface CrawlResult {
   pages: CrawlPageLog[];
 }
 
-function hostMatches(host: string, domain: string): boolean {
+export function hostMatches(host: string, domain: string): boolean {
   const h = host.toLowerCase().replace(/^www\./, '');
   const d = domain.toLowerCase().trim().replace(/^www\./, '');
   return h === d || h.endsWith(`.${d}`);
@@ -106,13 +106,13 @@ export function getAllowedDomains(): string[] {
     .filter(Boolean);
 }
 
-interface RobotsRules {
+export interface RobotsRules {
   rules: { allow: boolean; path: string }[];
   crawlDelayMs: number;
   sitemaps: string[];
 }
 
-function parseRobots(text: string): RobotsRules {
+export function parseRobots(text: string): RobotsRules {
   const groups: { agents: string[]; lines: string[] }[] = [];
   const sitemaps: string[] = [];
   let current: { agents: string[]; lines: string[] } | null = null;
@@ -172,7 +172,7 @@ function robotsPatternMatches(pattern: string, path: string): boolean {
   return regex.test(path);
 }
 
-function isPathAllowed(rules: RobotsRules['rules'], url: URL): boolean {
+export function isPathAllowed(rules: RobotsRules['rules'], url: URL): boolean {
   const path = url.pathname + url.search;
   let best: { allow: boolean; path: string } | null = null;
   for (const r of rules) {
@@ -212,7 +212,7 @@ export function isBotChallengePage(body: string): boolean {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function politeFetch(url: string, accept: string, timeoutMs = 15000) {
+export async function politeFetch(url: string, accept: string, timeoutMs = 15000) {
   return fetch(url, {
     headers: { 'User-Agent': CRAWLER_USER_AGENT, Accept: accept },
     signal: AbortSignal.timeout(timeoutMs),

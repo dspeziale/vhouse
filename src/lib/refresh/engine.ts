@@ -1,0 +1,284 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { logAudit } from '@/lib/audit';
+import { jobs, runCrawl, type CrawlJob } from '@/lib/connectors/crawl-runner';
+import { ListingChecker } from '@/lib/connectors/listing-check';
+import { ingestPropertiesForSource } from '@/lib/connectors/importer';
+import { getAllowedDomains, hostMatches } from '@/lib/connectors/web-crawler';
+
+/**
+ * Aggiornamento periodico degli immobili:
+ *  1. ri-scansione delle fonti verificate (nuovi annunci, variazioni di prezzo → score e abbinamenti)
+ *  2. verifica puntuale degli annunci non incontrati nel giro: ritirati/venduti → REMOVED
+ *  3. aggiornamento dei giorni online
+ */
+
+// Fonti verificate (robots.txt e condizioni d'uso controllati): sovrascrivibili con REFRESH_SEEDS
+export const DEFAULT_REFRESH_SEEDS = [
+  'https://www.astegiudiziarie.it/',
+  'https://www.fallcoaste.it/',
+  'https://www.asteannunci.it/',
+  'https://www.casearomare.it/properties',
+  'https://www.casediromaimmobiliare.it/',
+  'https://www.romagruppoimmobiliare.it/',
+  'https://roma-immobiliare.it/',
+  'https://caseromaimmobili.com/',
+  'https://imparatocase.it/case-in-vendita-roma/',
+  'https://www.linkimmobiliare.it/',
+  'https://www.immobiliareangiolini.com/',
+  'https://www.italcasaroma.com/',
+  'https://www.residenze.com/nuove-costruzioni/',
+  'https://www.tecnocasa.it/',
+  'https://www.remax.it/vendita-appartamenti/roma',
+  'https://www.engelvoelkers.com/it/it/proprieta/res/vendita/immobili/lazio/roma',
+];
+
+const envInt = (key: string, def: number, min: number, max: number) => {
+  const n = Number(process.env[key]);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.max(Math.round(n), min), max) : def;
+};
+
+export function getRefreshConfig() {
+  const seedsEnv = (process.env.REFRESH_SEEDS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allowed = getAllowedDomains();
+  const seeds = (seedsEnv.length ? seedsEnv : DEFAULT_REFRESH_SEEDS).filter((s) => {
+    try {
+      const host = new URL(s).hostname;
+      return allowed.some((d) => hostMatches(host, d));
+    } catch {
+      return false;
+    }
+  });
+  const time = /^\d{1,2}:\d{2}$/.test(process.env.REFRESH_TIME || '') ? process.env.REFRESH_TIME! : '03:00';
+  const days = (process.env.REFRESH_DAYS || 'daily').toLowerCase();
+  return {
+    // attivo di default solo in produzione (in sviluppo: REFRESH_ENABLED=true)
+    enabled: process.env.REFRESH_ENABLED ? process.env.REFRESH_ENABLED === 'true' : process.env.NODE_ENV === 'production',
+    time, // ora di Roma
+    days, // 'daily' oppure es. 'mon,thu'
+    maxPages: envInt('REFRESH_MAX_PAGES', 100, 1, 100),
+    checkLimit: envInt('REFRESH_CHECK_LIMIT', 200, 1, 2000),
+    seeds,
+  };
+}
+
+export interface RefreshSummary {
+  sites: { url: string; created: number; updated: number; merged: number; pages: number; message?: string; error?: string }[];
+  created: number;
+  updated: number;
+  merged: number;
+  checked: number;
+  stillOnline: number;
+  removed: number;
+  unknown: number;
+  daysUpdated: number;
+}
+
+export function isRefreshRunning() {
+  return jobs.current?.kind === 'refresh';
+}
+
+/** Avvia l'aggiornamento in background. Restituisce l'id dell'esecuzione o il motivo per cui non è partito. */
+export async function startPropertyRefresh(
+  trigger: 'SCHEDULED' | 'MANUAL',
+  userId?: string
+): Promise<{ started: true; runId: string } | { started: false; reason: string }> {
+  if (jobs.current) {
+    return {
+      started: false,
+      reason: jobs.current.kind === 'refresh' ? 'Aggiornamento già in corso' : `Crawling manuale in corso su ${jobs.current.url}`,
+    };
+  }
+  const config = getRefreshConfig();
+  if (config.seeds.length === 0) {
+    return { started: false, reason: 'Nessuna fonte consentita: controllare SCRAPER_ALLOWED_DOMAINS / REFRESH_SEEDS' };
+  }
+
+  const job: CrawlJob = { url: 'aggiornamento periodico', kind: 'refresh', status: 'RUNNING', startedAt: new Date().toISOString() };
+  jobs.current = job; // blocca i crawl manuali finché l'aggiornamento è in corso
+  const run = await prisma.refreshRun.create({ data: { trigger, status: 'RUNNING', progress: 'avvio' } });
+
+  void executeRefresh(run.id, job, config, userId)
+    .then(async (summary) => {
+      job.status = 'DONE';
+      job.message = `Aggiornamento: ${summary.created} nuovi, ${summary.updated} aggiornati, ${summary.removed} ritirati`;
+      await prisma.refreshRun.update({
+        where: { id: run.id },
+        data: { status: 'DONE', progress: null, finishedAt: new Date(), summary: summary as unknown as Prisma.InputJsonValue },
+      });
+      await logAudit({
+        userId: userId ?? null,
+        action: 'PROPERTY_REFRESH',
+        entityType: 'PROPERTY',
+        details: { trigger, ...summary, sites: summary.sites.length },
+      });
+    })
+    .catch(async (err) => {
+      console.error('[PropertyRefresh] errore:', err);
+      job.status = 'FAILED';
+      job.message = err instanceof Error ? err.message : String(err);
+      await prisma.refreshRun
+        .update({ where: { id: run.id }, data: { status: 'FAILED', error: job.message.slice(0, 500), finishedAt: new Date() } })
+        .catch(() => undefined);
+    })
+    .finally(() => {
+      job.finishedAt = new Date().toISOString();
+      jobs.history.unshift(job);
+      jobs.history.length = Math.min(jobs.history.length, 50);
+      jobs.current = null;
+    });
+
+  return { started: true, runId: run.id };
+}
+
+async function executeRefresh(
+  runId: string,
+  job: CrawlJob,
+  config: ReturnType<typeof getRefreshConfig>,
+  userId?: string
+): Promise<RefreshSummary> {
+  const startedAt = new Date();
+  const summary: RefreshSummary = {
+    sites: [],
+    created: 0,
+    updated: 0,
+    merged: 0,
+    checked: 0,
+    stillOnline: 0,
+    removed: 0,
+    unknown: 0,
+    daysUpdated: 0,
+  };
+  const progress = (text: string) =>
+    prisma.refreshRun.update({ where: { id: runId }, data: { progress: text } }).catch(() => undefined);
+
+  // destinatario delle notifiche di ribasso: chi l'ha avviato, altrimenti il primo amministratore
+  const notifyUserId =
+    userId ?? (await prisma.user.findFirst({ where: { role: 'ADMIN', isActive: true }, select: { id: true } }))?.id;
+
+  // 1. Ri-scansione delle fonti
+  for (const [i, seed] of config.seeds.entries()) {
+    job.url = seed;
+    await progress(`fonte ${i + 1}/${config.seeds.length}: ${new URL(seed).hostname}`);
+    try {
+      const r = await runCrawl(seed, config.maxPages, false, notifyUserId);
+      const s = 'summary' in r ? r.summary : undefined;
+      summary.sites.push({
+        url: seed,
+        created: s?.created ?? 0,
+        updated: s?.updated ?? 0,
+        merged: s?.merged ?? 0,
+        pages: r.pagesVisited,
+        ...(s ? {} : { message: r.message.slice(0, 200) }),
+      });
+      summary.created += s?.created ?? 0;
+      summary.updated += s?.updated ?? 0;
+      summary.merged += s?.merged ?? 0;
+    } catch (err) {
+      summary.sites.push({ url: seed, created: 0, updated: 0, merged: 0, pages: 0, error: String(err).slice(0, 200) });
+    }
+  }
+
+  // 2. Verifica degli annunci non incontrati in questo giro (prima i meno controllati di recente)
+  job.url = 'verifica annunci';
+  const recheckBefore = new Date(Date.now() - 3 * 86400000);
+  const stale = await prisma.propertyListing.findMany({
+    where: {
+      isActive: true,
+      originalUrl: { not: null },
+      lastSeenAt: { lt: startedAt },
+      source: { code: 'web-crawler' },
+      property: { isDemoData: false },
+      OR: [{ lastCheckedAt: null }, { lastCheckedAt: { lt: recheckBefore } }],
+    },
+    orderBy: [{ lastCheckedAt: { sort: 'asc', nulls: 'first' } }, { lastSeenAt: 'asc' }],
+    take: config.checkLimit,
+    select: { id: true, propertyId: true, externalId: true, originalUrl: true },
+  });
+
+  const checker = new ListingChecker();
+  const removedTitles: string[] = [];
+  for (const [i, l] of stale.entries()) {
+    if (i % 10 === 0) await progress(`verifica annunci ${i + 1}/${stale.length}`);
+    const r = await checker.check(l.originalUrl!);
+    summary.checked++;
+    const now = new Date();
+
+    if (r.status === 'ACTIVE') {
+      summary.stillOnline++;
+      const same = (r.items || []).filter((it) => it.externalId === l.externalId && it.areaDetected !== false);
+      if (same.length) {
+        // reimporto: aggiorna prezzo, storico, score
+        await ingestPropertiesForSource('web-crawler', same, notifyUserId).catch(() => undefined);
+      } else {
+        await prisma.propertyListing.update({ where: { id: l.id }, data: { lastSeenAt: now, lastCheckedAt: now } });
+      }
+      continue;
+    }
+
+    await prisma.propertyListing.update({
+      where: { id: l.id },
+      data: { lastCheckedAt: now, ...(r.status === 'GONE' || r.status === 'SOLD' ? { isActive: false } : {}) },
+    });
+    if (r.status === 'UNKNOWN') {
+      summary.unknown++;
+      continue;
+    }
+
+    // ritirato/venduto: l'immobile esce dalle viste se non resta online su altre fonti
+    const otherActive = await prisma.propertyListing.count({ where: { propertyId: l.propertyId, isActive: true } });
+    if (otherActive > 0) continue;
+    const p = await prisma.property.updateMany({
+      where: { id: l.propertyId, status: { in: ['ACTIVE', 'PRICE_REDUCED', 'UNDER_OFFER'] } },
+      data: { status: 'REMOVED', lastVerifiedAt: now },
+    });
+    if (p.count) {
+      summary.removed++;
+      const prop = await prisma.property.findUnique({ where: { id: l.propertyId }, select: { title: true } });
+      if (prop) removedTitles.push(prop.title);
+    }
+  }
+
+  // 3. Giorni online
+  await progress('aggiornamento giorni online');
+  const updated = await prisma.$executeRaw`
+    UPDATE properties
+    SET days_on_market = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - published_at)) / 86400))::int
+    WHERE status NOT IN ('ARCHIVED', 'REMOVED')`;
+  summary.daysUpdated = Number(updated);
+
+  // Riepilogo agli amministratori/agenti (una sola notifica per persona)
+  if (summary.created || summary.removed) {
+    const users = await prisma.user.findMany({ where: { isActive: true, role: { in: ['ADMIN', 'AGENT'] } }, select: { id: true } });
+    const parts = [
+      `${summary.created} nuovi immobili`,
+      `${summary.updated} aggiornati`,
+      `${summary.removed} annunci ritirati`,
+    ];
+    const removedText = removedTitles.length
+      ? ` Ritirati: ${removedTitles.slice(0, 5).join('; ')}${removedTitles.length > 5 ? '…' : ''}`
+      : '';
+    await prisma.notification.createMany({
+      data: users.map((u) => ({
+        userId: u.id,
+        type: summary.removed && !summary.created ? ('ANNUNCIO_RIMOSSO' as const) : ('NUOVO_ANNUNCIO' as const),
+        title: 'Aggiornamento immobili completato',
+        message: `${parts.join(', ')}.${removedText}`.slice(0, 1000),
+        linkUrl: '/ricerca',
+      })),
+    });
+  }
+
+  return summary;
+}
+
+/** Al riavvio del server le esecuzioni rimaste "RUNNING" sono state interrotte. */
+export async function markInterruptedRuns() {
+  await prisma.refreshRun.updateMany({
+    where: { status: 'RUNNING' },
+    data: { status: 'INTERRUPTED', finishedAt: new Date(), progress: null, error: 'Server riavviato durante l’esecuzione' },
+  });
+}

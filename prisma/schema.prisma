@@ -247,6 +247,7 @@ model PropertyListing {
   isActive             Boolean  @default(true) @map("is_active")
   publishedAt          DateTime @default(now()) @map("published_at")
   lastSeenAt           DateTime @default(now()) @map("last_seen_at")
+  lastCheckedAt        DateTime? @map("last_checked_at")
   createdAt            DateTime @default(now()) @map("created_at")
 
   @@unique([sourceId, externalId])
@@ -675,4 +676,19 @@ model SourceMonitoringReport {
   createdAt          DateTime @default(now()) @map("created_at")
 
   @@map("source_monitoring_reports")
+}
+
+// Esecuzioni dell'aggiornamento periodico degli immobili (crawl delle fonti + verifica annunci ritirati)
+model RefreshRun {
+  id         String    @id @default(cuid())
+  trigger    String    // SCHEDULED, MANUAL
+  status     String    // RUNNING, DONE, FAILED, INTERRUPTED
+  progress   String?
+  summary    Json?
+  error      String?
+  startedAt  DateTime  @default(now()) @map("started_at")
+  finishedAt DateTime? @map("finished_at")
+
+  @@index([startedAt])
+  @@map("refresh_runs")
 }
