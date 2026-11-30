@@ -1,4 +1,20 @@
 import { prisma } from '@/lib/prisma';
+import type { PropertyType } from '@prisma/client';
+
+// Tipologie confrontabili tra loro per il prezzo al mq
+const PROPERTY_TYPE_GROUPS: PropertyType[][] = [
+  ['APPARTAMENTO', 'ATTICO', 'LOFT'],
+  ['VILLA', 'VILLINO', 'STABILE'],
+  ['NEGOZIO', 'UFFICIO'],
+  ['TERRENO'],
+  ['ALTRO'],
+];
+
+function median(values: number[]): number {
+  const s = [...values].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
 
 export interface OpportunityScoringWeights {
   priceDeviationWeight: number; // default 40
@@ -33,45 +49,59 @@ export async function analyzePropertyOpportunity(
     throw new Error('Immobile non trovato');
   }
 
-  // Compute comparable average asking price/sqm in the same quartiere (or comune if quartiere is null)
-  const comparables = await prisma.property.findMany({
+  // Comparabili: stessa tipologia omogenea e stesso comune; riferimento = MEDIANA €/mq
+  // (robusta rispetto a immobili di lusso o fuori scala). Prima la zona, poi il comune.
+  const sameGroupTypes = PROPERTY_TYPE_GROUPS.find((g) => g.includes(property.propertyType)) ?? [property.propertyType];
+  const comuneComparables = await prisma.property.findMany({
     where: {
       id: { not: property.id },
       status: { in: ['ACTIVE', 'PRICE_REDUCED'] },
       isDemoData: false,
+      propertyType: { in: sameGroupTypes },
       comune: { equals: property.comune, mode: 'insensitive' },
-      ...(property.quartiere ? { quartiere: { equals: property.quartiere, mode: 'insensitive' } } : {}),
     },
-    select: { pricePerSqm: true },
+    select: { pricePerSqm: true, quartiere: true },
   });
+  const zoneComparables = property.quartiere
+    ? comuneComparables.filter((c) => (c.quartiere || '').toLowerCase() === property.quartiere!.toLowerCase())
+    : [];
 
+  let comparables = zoneComparables;
   let zoneAvgAskingSqm = property.pricePerSqm;
   let confidenceLevel: 'ALTA' | 'MEDIA' | 'BASSA' = 'BASSA';
+  // fattore di attenuazione dello scostamento quando il riferimento non è la zona
+  let deviationFactor = 1;
 
-  if (comparables.length >= 3) {
-    zoneAvgAskingSqm =
-      comparables.reduce((acc, c) => acc + c.pricePerSqm, 0) / comparables.length;
-    confidenceLevel = 'ALTA';
-  } else if (comparables.length > 0) {
-    zoneAvgAskingSqm =
-      comparables.reduce((acc, c) => acc + c.pricePerSqm, 0) / comparables.length;
-    confidenceLevel = 'MEDIA';
+  if (zoneComparables.length >= 3) {
+    zoneAvgAskingSqm = median(zoneComparables.map((c) => c.pricePerSqm));
+    confidenceLevel = zoneComparables.length >= 6 ? 'ALTA' : 'MEDIA';
   } else if (property.location?.omiMinSqm && property.location?.omiMaxSqm) {
     zoneAvgAskingSqm = (property.location.omiMinSqm + property.location.omiMaxSqm) / 2;
     confidenceLevel = 'MEDIA';
+  } else if (comuneComparables.length >= 3) {
+    // riferimento comunale: troppo eterogeneo (es. tutta Roma) per un segnale pieno
+    comparables = comuneComparables;
+    zoneAvgAskingSqm = median(comuneComparables.map((c) => c.pricePerSqm));
+    confidenceLevel = 'BASSA';
+    deviationFactor = 0.35;
+  } else if (comuneComparables.length > 0) {
+    comparables = comuneComparables;
+    zoneAvgAskingSqm = median(comuneComparables.map((c) => c.pricePerSqm));
+    deviationFactor = 0.35;
   }
 
-  const deviationPct = Number(
-    (((property.pricePerSqm - zoneAvgAskingSqm) / Math.max(zoneAvgAskingSqm, 1)) * 100).toFixed(1)
-  );
+  const rawDeviationPct = ((property.pricePerSqm - zoneAvgAskingSqm) / Math.max(zoneAvgAskingSqm, 1)) * 100;
+  // scostamento mostrato: quello reale; per il punteggio si usa quello attenuato
+  const deviationPct = Number(rawDeviationPct.toFixed(1));
+  const scoringDeviation = rawDeviationPct * deviationFactor;
 
   // 1. Price deviation score (0..40) - negative deviation = cheaper asking price than zone comparables
   let priceScore = weights.priceDeviationWeight * 0.4;
-  if (deviationPct <= -15) priceScore = weights.priceDeviationWeight;
-  else if (deviationPct <= -8) priceScore = weights.priceDeviationWeight * 0.85;
-  else if (deviationPct <= -3) priceScore = weights.priceDeviationWeight * 0.65;
-  else if (deviationPct <= 3) priceScore = weights.priceDeviationWeight * 0.45;
-  else if (deviationPct <= 10) priceScore = weights.priceDeviationWeight * 0.25;
+  if (scoringDeviation <= -15) priceScore = weights.priceDeviationWeight;
+  else if (scoringDeviation <= -8) priceScore = weights.priceDeviationWeight * 0.85;
+  else if (scoringDeviation <= -3) priceScore = weights.priceDeviationWeight * 0.65;
+  else if (scoringDeviation <= 3) priceScore = weights.priceDeviationWeight * 0.45;
+  else if (scoringDeviation <= 10) priceScore = weights.priceDeviationWeight * 0.25;
   else priceScore = weights.priceDeviationWeight * 0.1;
 
   // 2. Price reduction score (0..20)
@@ -137,7 +167,11 @@ export async function analyzePropertyOpportunity(
   const risks: string[] = [];
 
   if (deviationPct <= -5) {
-    strengths.push(`Prezzo richiesto inferiore del ${Math.abs(deviationPct)}% rispetto alla media dei comparabili in zona`);
+    strengths.push(
+      `Prezzo richiesto inferiore del ${Math.abs(deviationPct)}% rispetto alla mediana dei comparabili ${
+        deviationFactor < 1 ? `del comune di ${property.comune} (zona non disponibile: segnale attenuato)` : 'in zona'
+      }`
+    );
   }
   if (reductions.length > 0) {
     strengths.push(`Prezzo già ribassato (${totalDropPct.toFixed(1)}% complessivo), possibile disponibilità alla trattativa`);
