@@ -35,6 +35,8 @@ export default function FontiDatiPage() {
   const [sources, setSources] = useState<SourceItem[]>([]);
   const [logs, setLogs] = useState<SyncLogItem[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedUrl, setFeedUrl] = useState('');
+  const [parsingUrl, setParsingUrl] = useState(false);
 
   async function load() {
     const res = await fetch('/api/sources');
@@ -48,6 +50,27 @@ export default function FontiDatiPage() {
   useEffect(() => {
     load();
   }, []);
+
+  async function importFromUrl(e: React.FormEvent) {
+    e.preventDefault();
+    if (!feedUrl.trim()) return;
+    setParsingUrl(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/sources/parse-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: feedUrl.trim(), dryRun: false }),
+      });
+      const data = await res.json();
+      setFeedback(data.message || data.error || 'Operazione completata');
+      if (!data.blocked) load();
+    } catch {
+      setFeedback('Errore di rete durante la lettura URL.');
+    } finally {
+      setParsingUrl(false);
+    }
+  }
 
   async function triggerSync(code: string) {
     setFeedback(null);
@@ -64,9 +87,41 @@ export default function FontiDatiPage() {
   return (
     <AppShell
       title="Fonti Dati & Connettori Autorizzati"
-      subtitle="Gestione modulare delle sorgenti, stato autorizzazioni e log di sincronizzazione"
+      subtitle="Gestione modulare delle sorgenti, parser feed autorizzati e log di sincronizzazione"
     >
       <div className="space-y-6">
+        <form
+          onSubmit={importFromUrl}
+          className="card-elevated rounded-2xl p-5 space-y-3"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[#0B192C]">
+                Importa da URL / Feed Autorizzato (Schema.org, JSON, Siti Agenzie)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Inserisci l&apos;URL pubblico di un feed JSON o di una pagina immobile di un&apos;agenzia/costruttore autorizzato (rispetta robots.txt e si ferma in caso di CAPTCHA).
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="url"
+              required
+              value={feedUrl}
+              onChange={(e) => setFeedUrl(e.target.value)}
+              placeholder="https://sito-agenzia-autorizzata.it/annuncio-o-feed.json"
+              className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={parsingUrl}
+              className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50 transition"
+            >
+              {parsingUrl ? 'Analisi in corso...' : 'Leggi e Importa'}
+            </button>
+          </div>
+        </form>
         <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700">
           <ShieldAlert className="h-4 w-4 text-teal-600 shrink-0 mt-0.5" />
           <p>
