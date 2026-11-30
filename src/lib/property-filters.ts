@@ -1,0 +1,93 @@
+import type { Prisma } from '@prisma/client';
+
+/**
+ * Costruisce il filtro Prisma degli immobili a partire dai parametri di ricerca.
+ * Condiviso da GET /api/properties e dalla verifica delle ricerche salvate dopo ogni import.
+ */
+export function buildPropertyWhere(
+  input: URLSearchParams | Record<string, unknown>,
+  userId?: string
+): Prisma.PropertyWhereInput {
+  const get = (k: string): string | undefined => {
+    const v = input instanceof URLSearchParams ? input.get(k) : input[k];
+    if (v === undefined || v === null || v === false) return undefined;
+    const s = String(v).trim();
+    return s ? s : undefined;
+  };
+  const num = (k: string) => (get(k) !== undefined && !Number.isNaN(Number(get(k))) ? Number(get(k)) : undefined);
+  const flag = (k: string) => get(k) === 'true';
+
+  const q = get('q');
+  const comune = get('comune');
+  const municipio = get('municipio');
+  const quartiere = get('quartiere');
+  const zona = get('zona');
+  const propertyType = get('propertyType');
+  const condition = get('condition');
+  const energyClass = get('energyClass');
+  const floor = get('floor');
+  const minPrice = num('minPrice');
+  const maxPrice = num('maxPrice');
+  const minSqm = num('minSqm');
+  const maxSqm = num('maxSqm');
+  const maxPriceSqm = num('maxPriceSqm');
+  const minRooms = num('minRooms');
+  const minBedrooms = num('minBedrooms');
+  const minBathrooms = num('minBathrooms');
+  const minScore = num('minScore');
+
+  const where: Prisma.PropertyWhereInput = { status: { not: 'ARCHIVED' } };
+  const and: Prisma.PropertyWhereInput[] = [];
+
+  if (q) {
+    and.push({
+      OR: [
+        { title: { contains: q, mode: 'insensitive' } },
+        { description: { contains: q, mode: 'insensitive' } },
+        { quartiere: { contains: q, mode: 'insensitive' } },
+        { comune: { contains: q, mode: 'insensitive' } },
+      ],
+    });
+  }
+  if (comune) where.comune = { equals: comune, mode: 'insensitive' };
+  if (municipio) where.municipio = { equals: municipio, mode: 'insensitive' };
+  if (quartiere) where.quartiere = { equals: quartiere, mode: 'insensitive' };
+  if (zona) where.zona = { contains: zona, mode: 'insensitive' };
+  if (propertyType) where.propertyType = propertyType as Prisma.EnumPropertyTypeFilter;
+  if (condition) where.condition = condition as Prisma.EnumPropertyConditionFilter;
+  if (energyClass) where.energyClass = { equals: energyClass, mode: 'insensitive' };
+  if (floor) where.floor = { equals: floor, mode: 'insensitive' };
+
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    where.price = {
+      ...(minPrice !== undefined ? { gte: minPrice } : {}),
+      ...(maxPrice !== undefined ? { lte: maxPrice } : {}),
+    };
+  }
+  if (minSqm !== undefined || maxSqm !== undefined) {
+    where.surfaceSqm = {
+      ...(minSqm !== undefined ? { gte: minSqm } : {}),
+      ...(maxSqm !== undefined ? { lte: maxSqm } : {}),
+    };
+  }
+  if (maxPriceSqm !== undefined) where.pricePerSqm = { lte: maxPriceSqm };
+  if (minRooms !== undefined) where.rooms = { gte: minRooms };
+  if (minBedrooms !== undefined) where.bedrooms = { gte: minBedrooms };
+  if (minBathrooms !== undefined) where.bathrooms = { gte: minBathrooms };
+
+  const features = ['hasElevator', 'hasBalcony', 'hasTerrace', 'hasGarden', 'hasGarage'].filter(flag);
+  if (features.length) {
+    where.features = Object.fromEntries(features.map((f) => [f, true])) as Prisma.PropertyFeatureWhereInput;
+  }
+
+  if (flag('priceReduced')) where.status = 'PRICE_REDUCED';
+  if (flag('onlyNew')) where.publishedAt = { gte: new Date(Date.now() - 7 * 86400000) };
+  if (flag('longOnMarket')) where.daysOnMarket = { gte: 90 };
+  if (flag('onlyAuctions')) and.push({ title: { startsWith: '[ASTA]' } });
+  if (flag('onlyFavorites') && userId) where.favorites = { some: { userId } };
+  if (flag('onlyAiOpportunities')) where.latestScore = { gte: 75 };
+  else if (minScore !== undefined) where.latestScore = { gte: minScore };
+
+  if (and.length) where.AND = and;
+  return where;
+}

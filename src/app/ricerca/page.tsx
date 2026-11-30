@@ -53,6 +53,7 @@ interface LocationOption {
 export default function RicercaPage() {
   const [properties, setProperties] = useState<PropertyItem[]>([]);
   const [locations, setLocations] = useState<LocationOption[]>([]);
+  const [propertyZones, setPropertyZones] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(true);
   const [showManualModal, setShowManualModal] = useState(false);
@@ -77,6 +78,7 @@ export default function RicercaPage() {
     hasGarden: false,
     hasGarage: false,
     priceReduced: false,
+    onlyAuctions: false,
     onlyNew: false,
     longOnMarket: false,
     onlyAiOpportunities: false,
@@ -102,7 +104,10 @@ export default function RicercaPage() {
   useEffect(() => {
     fetch('/api/locations')
       .then((r) => r.json())
-      .then((d) => setLocations(d.locations || []))
+      .then((d) => {
+        setLocations(d.locations || []);
+        setPropertyZones((d.propertyZones || []).map((z: { name: string }) => z.name));
+      })
       .catch(() => {});
   }, []);
 
@@ -128,7 +133,10 @@ export default function RicercaPage() {
     }
   }
 
-  const quartieri = locations.filter((l) => l.type === 'QUARTIERE');
+  // zone dell'anagrafica + zone presenti negli immobili importati
+  const quartieri = Array.from(
+    new Set([...locations.filter((l) => l.type === 'QUARTIERE').map((l) => l.name), ...propertyZones])
+  ).sort((a, b) => a.localeCompare(b, 'it'));
   const municipi = Array.from(new Set(locations.map((l) => l.municipio).filter(Boolean) as string[]));
 
   return (
@@ -203,8 +211,8 @@ export default function RicercaPage() {
               >
                 <option value="">Tutti i Quartieri</option>
                 {quartieri.map((q) => (
-                  <option key={q.id} value={q.name}>
-                    {q.name}
+                  <option key={q} value={q}>
+                    {q}
                   </option>
                 ))}
               </select>
@@ -310,6 +318,7 @@ export default function RicercaPage() {
                 ['hasGarden', 'Giardino'],
                 ['hasGarage', 'Box auto'],
                 ['priceReduced', 'Solo ribassati'],
+                ['onlyAuctions', 'Solo aste'],
                 ['onlyAiOpportunities', 'Opportunità AI (≥75)'],
                 ['longOnMarket', 'Online >90 gg'],
                 ['onlyFavorites', 'Solo salvati'],
@@ -449,7 +458,7 @@ export default function RicercaPage() {
 
       {showManualModal && (
         <ManualPropertyModal
-          quartieri={quartieri.map((q) => q.name)}
+          quartieri={quartieri}
           onClose={() => setShowManualModal(false)}
           onSuccess={() => {
             setShowManualModal(false);

@@ -17,13 +17,35 @@ const locationSchema = z.object({
 export async function GET() {
   try {
     await requireAuth();
-    const locations = await prisma.location.findMany({
-      orderBy: [{ type: 'asc' }, { name: 'asc' }],
-      include: {
-        _count: { select: { properties: true } },
-      },
+    const [locations, zones, comuni] = await Promise.all([
+      prisma.location.findMany({
+        orderBy: [{ type: 'asc' }, { name: 'asc' }],
+        include: {
+          _count: { select: { properties: true } },
+        },
+      }),
+      // zone e comuni effettivamente presenti negli immobili (anche se non in anagrafica)
+      prisma.property.groupBy({
+        by: ['quartiere'],
+        where: { status: { not: 'ARCHIVED' }, quartiere: { not: null } },
+        _count: { id: true },
+      }),
+      prisma.property.groupBy({
+        by: ['comune'],
+        where: { status: { not: 'ARCHIVED' } },
+        _count: { id: true },
+      }),
+    ]);
+    return NextResponse.json({
+      locations,
+      propertyZones: zones
+        .filter((z) => z.quartiere)
+        .map((z) => ({ name: z.quartiere as string, count: z._count.id }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'it')),
+      propertyComuni: comuni
+        .map((c) => ({ name: c.comune, count: c._count.id }))
+        .sort((a, b) => b.count - a.count),
     });
-    return NextResponse.json({ locations });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

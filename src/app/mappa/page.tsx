@@ -47,8 +47,14 @@ export default function MappaPage() {
               <option value="">Tutte le tipologie</option>
               <option value="APPARTAMENTO">Appartamento</option>
               <option value="ATTICO">Attico</option>
+              <option value="VILLA">Villa</option>
               <option value="VILLINO">Villino</option>
               <option value="LOFT">Loft</option>
+              <option value="UFFICIO">Ufficio</option>
+              <option value="NEGOZIO">Negozio</option>
+              <option value="STABILE">Stabile</option>
+              <option value="TERRENO">Terreno</option>
+              <option value="ALTRO">Altro</option>
             </select>
 
             <input

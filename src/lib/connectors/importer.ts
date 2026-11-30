@@ -3,6 +3,7 @@ import { buildDedupFingerprint, computeDedupConfidence } from '@/lib/dedup';
 import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import type { NormalizedPropertyInput } from './types';
 import { approximateCoordinates } from './geo-fallback';
+import { matchNewProperties } from '@/lib/matching';
 
 export interface ImportSummary {
   fetched: number;
@@ -34,6 +35,7 @@ export async function ingestPropertiesForSource(
   let updated = 0;
   let merged = 0;
   let errors = 0;
+  const createdIds: string[] = [];
 
   for (const item of items) {
     try {
@@ -106,6 +108,10 @@ export async function ingestPropertiesForSource(
               },
             });
           }
+          // prezzo cambiato: lo score va ricalcolato (es. un ribasso aumenta l'opportunità)
+          await analyzePropertyOpportunity(existingListing.propertyId).catch((e) =>
+            console.error('Ricalcolo score fallito:', e)
+          );
         }
         updated++;
         continue;
@@ -168,15 +174,22 @@ export async function ingestPropertiesForSource(
         continue;
       }
 
-      // 3. Match Location only if verified/exact quartiere name exists in DB
+      // 3. Collegamento alla zona (quartiere) o, in mancanza, al comune: la zona non è un indirizzo,
+      // quindi non dipende dalla verifica dell'indirizzo. Fornisce OMI e municipio.
       let locationId: string | null = null;
-      if (item.quartiere && item.isAddressVerified !== false) {
-        const loc = await prisma.location.findFirst({
-          where: {
-            name: { equals: item.quartiere, mode: 'insensitive' },
-          },
-        });
-        if (loc) locationId = loc.id;
+      let locationMunicipio: string | null = null;
+      const loc =
+        (item.quartiere
+          ? await prisma.location.findFirst({ where: { name: { equals: item.quartiere, mode: 'insensitive' } } })
+          : null) ??
+        (item.comune
+          ? await prisma.location.findFirst({
+              where: { name: { equals: item.comune, mode: 'insensitive' }, type: 'COMUNE' },
+            })
+          : null);
+      if (loc) {
+        locationId = loc.id;
+        locationMunicipio = loc.municipio;
       }
 
       // Senza coordinate dalla fonte: centroide approssimativo di zona/comune (per la mappa)
@@ -206,7 +219,7 @@ export async function ingestPropertiesForSource(
           isAddressVerified: Boolean(item.isAddressVerified),
           locationId,
           comune: item.comune,
-          municipio: item.municipio,
+          municipio: item.municipio ?? locationMunicipio,
           // la zona (quartiere) non è un indirizzo: si conserva anche se l'indirizzo non è verificato
           quartiere: item.quartiere ?? null,
           zona: item.zona,
@@ -248,25 +261,21 @@ export async function ingestPropertiesForSource(
         },
       });
 
-      const analysis = await analyzePropertyOpportunity(createdProperty.id);
-
-      if (notifyUserId && analysis.opportunityScore >= 75) {
-        await prisma.notification.create({
-          data: {
-            userId: notifyUserId,
-            type: 'NUOVA_OPPORTUNITA',
-            title: `Nuova opportunità (Score ${analysis.opportunityScore}/100)`,
-            message: `${createdProperty.title} in ${createdProperty.quartiere || createdProperty.comune} a €${createdProperty.price.toLocaleString('it-IT')}`,
-            linkUrl: `/immobili/${createdProperty.id}`,
-          },
-        });
-      }
+      await analyzePropertyOpportunity(createdProperty.id);
+      createdIds.push(createdProperty.id);
 
       created++;
     } catch (err) {
       console.error('Import item error:', err);
       errors++;
     }
+  }
+
+  // Abbinamenti automatici: profili acquirente, ricerche salvate, nuove opportunità
+  try {
+    await matchNewProperties(createdIds);
+  } catch (err) {
+    console.error('Matching dopo import fallito:', err);
   }
 
   await prisma.sourceSyncLog.update({

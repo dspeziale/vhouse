@@ -28,7 +28,7 @@ export async function GET() {
       prisma.property.count({ where: { createdAt: { gte: todayStart } } }),
       prisma.property.count({ where: { status: 'PRICE_REDUCED' } }),
       prisma.favorite.count({ where: { userId: session.userId } }),
-      prisma.aiAnalysis.count({ where: { opportunityScore: { gte: 75 } } }),
+      prisma.property.count({ where: { status: { not: 'ARCHIVED' }, latestScore: { gte: 75 } } }),
       prisma.contact.count({ where: { category: { in: ['PROPRIETARIO', 'POTENZIALE_VENDITORE'] } } }),
       prisma.contact.count({ where: { category: { in: ['ACQUIRENTE', 'INVESTITORE'] } } }),
       prisma.appointment.count({
@@ -49,7 +49,9 @@ export async function GET() {
         },
       }),
       prisma.property.findMany({
-        where: { aiAnalyses: { some: { opportunityScore: { gte: 75 } } } },
+        // migliori opportunità per score attuale (ordinate nel database)
+        where: { status: { not: 'ARCHIVED' }, latestScore: { gte: 60 } },
+        orderBy: [{ latestScore: 'desc' }, { publishedAt: 'desc' }],
         take: 5,
         include: {
           aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 },

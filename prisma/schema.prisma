@@ -193,6 +193,7 @@ model Property {
   daysOnMarket         Int               @default(0) @map("days_on_market")
   privateNotes         String?           @map("private_notes") @db.Text
   dedupFingerprint     String?           @map("dedup_fingerprint")
+  latestScore          Int?              @map("latest_score") // ultimo Opportunity Score (denormalizzato per ordinamento/filtri)
   isDemoData           Boolean           @default(false) @map("is_demo_data")
   createdAt            DateTime          @default(now()) @map("created_at")
   updatedAt            DateTime          @updatedAt @map("updated_at")
@@ -210,6 +211,7 @@ model Property {
   @@index([comune, quartiere, status])
   @@index([price, surfaceSqm])
   @@index([dedupFingerprint])
+  @@index([latestScore])
   @@map("properties")
 }
 

@@ -38,8 +38,9 @@ export async function analyzePropertyOpportunity(
     where: {
       id: { not: property.id },
       status: { in: ['ACTIVE', 'PRICE_REDUCED'] },
-      comune: property.comune,
-      ...(property.quartiere ? { quartiere: property.quartiere } : {}),
+      isDemoData: false,
+      comune: { equals: property.comune, mode: 'insensitive' },
+      ...(property.quartiere ? { quartiere: { equals: property.quartiere, mode: 'insensitive' } } : {}),
     },
     select: { pricePerSqm: true },
   });
@@ -100,10 +101,30 @@ export async function analyzePropertyOpportunity(
   // 5. Zone demand / OMI alignment (0..10)
   const zoneScore = property.location?.isMonitored ? weights.zoneDemandWeight * 0.8 : weights.zoneDemandWeight * 0.5;
 
-  const opportunityScore = Math.min(
-    100,
-    Math.max(0, Math.round(priceScore + reductionScore + domScore + featScore + zoneScore))
-  );
+  // Dati non forniti dalla fonte (tipico degli annunci importati): la componente non viene
+  // conteggiata né a favore né contro, e il punteggio viene normalizzato sulle componenti note.
+  const f = property.features;
+  const featuresKnown =
+    Boolean(f && (f.hasTerrace || f.hasElevator || f.hasBalcony || f.hasGarage || f.hasParking || f.hasGarden)) ||
+    property.condition !== 'BUONO';
+  const reductionKnown = property.priceHistory.length > 1;
+  const publishedKnown = Math.abs(property.publishedAt.getTime() - property.createdAt.getTime()) > 60 * 60 * 1000;
+  const domKnown = publishedKnown || property.daysOnMarket > 0;
+
+  const parts = [
+    { score: priceScore, max: weights.priceDeviationWeight, known: true },
+    { score: reductionScore, max: weights.priceReductionWeight, known: reductionKnown },
+    { score: domScore, max: weights.daysOnMarketWeight, known: domKnown },
+    { score: featScore, max: weights.featuresConditionWeight, known: featuresKnown },
+    { score: zoneScore, max: weights.zoneDemandWeight, known: true },
+  ];
+  const knownMax = parts.filter((p) => p.known).reduce((a, p) => a + p.max, 0);
+  const knownScore = parts.filter((p) => p.known).reduce((a, p) => a + p.score, 0);
+  const totalMax = parts.reduce((a, p) => a + p.max, 0);
+  const normalized = knownMax > 0 ? (knownScore / knownMax) * totalMax : 0;
+  const missingData = parts.filter((p) => !p.known).length > 0;
+
+  const opportunityScore = Math.min(100, Math.max(0, Math.round(normalized)));
 
   // Strengths & Risks
   const strengths: string[] = [];
@@ -136,6 +157,15 @@ export async function analyzePropertyOpportunity(
   }
   if (confidenceLevel === 'BASSA') {
     risks.push('Numero ridotto di comparabili in zona nel database: attendibilità statistica parziale');
+  }
+  if (missingData) {
+    risks.push(
+      'Dati parziali dalla fonte (dotazioni, storico prezzi o data di pubblicazione non disponibili): score normalizzato sulle sole componenti note'
+    );
+  }
+  if (property.title.startsWith('[ASTA]')) {
+    strengths.push('Asta giudiziaria: prezzo base d’asta, verificare offerta minima, perizia e stato di occupazione');
+    risks.push('Vendita giudiziaria: tempi e condizioni di aggiudicazione, possibile occupazione dell’immobile');
   }
 
   const estimatedNegotiation =
@@ -197,6 +227,9 @@ IMPORTANTE: Distingui sempre tra "prezzo richiesto" e "prezzo effettivo di compr
     featScore: Math.round(featScore),
     zoneScore: Math.round(zoneScore),
     comparablesCount: comparables.length,
+    knownComponentsMax: knownMax,
+    rawScore: Math.round(knownScore),
+    normalized: missingData,
   };
 
   const analysis = await prisma.aiAnalysis.create({
@@ -214,6 +247,9 @@ IMPORTANTE: Distingui sempre tra "prezzo richiesto" e "prezzo effettivo di compr
       modelUsed,
     },
   });
+
+  // ultimo score sull'immobile: usato per ordinare e filtrare nel database
+  await prisma.property.update({ where: { id: property.id }, data: { latestScore: opportunityScore } });
 
   return analysis;
 }

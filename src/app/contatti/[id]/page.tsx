@@ -60,7 +60,7 @@ function ContactDetailContent() {
   async function load() {
     const [cRes, pRes] = await Promise.all([
       fetch(`/api/contacts/${params.id}`),
-      fetch('/api/properties'),
+      fetch('/api/properties?limit=1000'),
     ]);
     if (cRes.ok) {
       const d = await cRes.json();

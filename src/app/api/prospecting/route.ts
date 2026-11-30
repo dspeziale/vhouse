@@ -44,6 +44,8 @@ export async function GET() {
         if ((ai?.deviationPct ?? 0) <= -5) signals.push('SOTTO_MEDIA_ZONA');
         if (p.condition === 'DA_RISTRUTTURARE') signals.push('DA_RISTRUTTURARE');
         if ((ai?.opportunityScore ?? 0) >= 75) signals.push('SCORE_ALTO');
+        if (p.title.startsWith('[ASTA]')) signals.push('ASTA');
+        if (Date.now() - p.createdAt.getTime() <= 14 * 86400000 && !p.isDemoData) signals.push('NUOVO');
 
         return {
           id: p.id,

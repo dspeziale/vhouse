@@ -183,8 +183,9 @@ export default function MarketIntelligencePage() {
                         {z.avgAskingSqm ? `€${z.avgAskingSqm.toLocaleString('it-IT')}` : '—'}
                       </td>
                       <td className="py-2.5 text-slate-600">
-                        €{z.omiMinSqm?.toLocaleString('it-IT')} – €
-                        {z.omiMaxSqm?.toLocaleString('it-IT')}
+                        {z.omiMinSqm && z.omiMaxSqm
+                          ? `€${z.omiMinSqm.toLocaleString('it-IT')} – €${z.omiMaxSqm.toLocaleString('it-IT')}`
+                          : '—'}
                       </td>
                       <td className="py-2.5 text-slate-400">{z.omiSemester || '—'}</td>
                     </tr>

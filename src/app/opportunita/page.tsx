@@ -32,11 +32,11 @@ interface RadarProperty {
 
 export default function OpportunityRadarPage() {
   const [properties, setProperties] = useState<RadarProperty[]>([]);
-  const [minScore, setMinScore] = useState(70);
+  const [minScore, setMinScore] = useState(60);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/properties?sortBy=score_desc')
+    fetch('/api/properties?sortBy=score_desc&limit=500')
       .then((r) => r.json())
       .then((d) => {
         setProperties(d.properties || []);

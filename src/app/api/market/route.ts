@@ -13,7 +13,7 @@ export async function GET(req: Request) {
 
     const where: Prisma.PropertyWhereInput = {
       status: { not: 'ARCHIVED' },
-      ...(quartiere ? { quartiere } : {}),
+      ...(quartiere ? { quartiere: { equals: quartiere, mode: 'insensitive' as const } } : {}),
       ...(propertyType ? { propertyType: propertyType as Prisma.EnumPropertyTypeFilter } : {}),
       ...(condition ? { condition: condition as Prisma.EnumPropertyConditionFilter } : {}),
     };
@@ -28,6 +28,7 @@ export async function GET(req: Request) {
           surfaceSqm: true,
           propertyType: true,
           quartiere: true,
+          municipio: true,
           status: true,
           isDemoData: true,
         },
@@ -66,10 +67,11 @@ export async function GET(req: Request) {
     }));
 
     // Zone comparison with OMI reference
-    const zoneSummary = locations
+    const lc = (s: string | null | undefined) => (s || '').toLowerCase();
+    const omiZones = locations
       .filter((l) => l.omiMinSqm && l.omiMaxSqm)
       .map((l) => {
-        const zoneProps = properties.filter((p) => p.quartiere === l.name);
+        const zoneProps = properties.filter((p) => lc(p.quartiere) === lc(l.name));
         const avgAskingSqm =
           zoneProps.length > 0
             ? Math.round(zoneProps.reduce((a, b) => a + b.pricePerSqm, 0) / zoneProps.length)
@@ -85,6 +87,32 @@ export async function GET(req: Request) {
           omiSemester: l.omiSemester,
         };
       });
+
+    // Zone presenti negli immobili (es. importati) ma senza riferimento OMI in anagrafica
+    const known = new Set(omiZones.map((z) => lc(z.name)));
+    const extra = new Map<string, { name: string; municipio: string | null; sum: number; count: number }>();
+    for (const p of properties) {
+      if (!p.quartiere || known.has(lc(p.quartiere))) continue;
+      const cur = extra.get(lc(p.quartiere)) ?? { name: p.quartiere, municipio: p.municipio ?? null, sum: 0, count: 0 };
+      cur.sum += p.pricePerSqm;
+      cur.count++;
+      extra.set(lc(p.quartiere), cur);
+    }
+    const zoneSummary = [
+      ...omiZones,
+      ...Array.from(extra.values())
+        .sort((a, b) => b.count - a.count)
+        .map((z) => ({
+          id: `zona-${lc(z.name)}`,
+          name: z.name,
+          municipio: z.municipio,
+          activeCount: z.count,
+          avgAskingSqm: Math.round(z.sum / z.count),
+          omiMinSqm: null,
+          omiMaxSqm: null,
+          omiSemester: null,
+        })),
+    ];
 
     return NextResponse.json({
       totalFiltered: properties.length,

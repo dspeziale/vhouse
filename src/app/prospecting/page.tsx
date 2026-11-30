@@ -58,6 +58,8 @@ const SIGNAL_LABELS: Record<string, string> = {
   SOTTO_MEDIA_ZONA: 'Sotto media zona',
   DA_RISTRUTTURARE: 'Da ristrutturare',
   SCORE_ALTO: 'Score ≥75',
+  ASTA: 'Asta',
+  NUOVO: 'Nuovo (14gg)',
 };
 
 export default function ProspectingPage() {
