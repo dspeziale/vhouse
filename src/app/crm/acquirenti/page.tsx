@@ -3,10 +3,7 @@ import KanbanBoard from '@/components/KanbanBoard';
 
 export default function CrmAcquirentiPage() {
   return (
-    <AppShell
-      title="CRM Acquirenti & Investitori"
-      subtitle="Pipeline dedicata a ricerca immobili, proposte, visite e trattative (9 fasi)"
-    >
+    <AppShell title="CRM acquirenti" subtitle="Pipeline di ricerca, proposte, visite e trattative">
       <KanbanBoard pipelineType="ACQUIRENTI" />
     </AppShell>
   );

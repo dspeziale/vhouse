@@ -3,10 +3,7 @@ import KanbanBoard from '@/components/KanbanBoard';
 
 export default function CrmVenditoriPage() {
   return (
-    <AppShell
-      title="CRM Venditori — Acquisizione Incarichi"
-      subtitle="Pipeline dedicata a proprietari e potenziali venditori (10 fasi)"
-    >
+    <AppShell title="CRM venditori" subtitle="Pipeline di acquisizione degli incarichi">
       <KanbanBoard pipelineType="VENDITORI" />
     </AppShell>
   );
