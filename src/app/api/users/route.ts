@@ -45,7 +45,11 @@ export async function GET(req: Request) {
       prisma.user.findMany({
         where,
         select: USER_SELECT,
-        orderBy: [{ [paging.sort]: { sort: paging.dir, nulls: 'last' } }, { id: 'asc' }] as Prisma.UserOrderByWithRelationInput[],
+        orderBy: [
+          // "nulls" è ammesso solo sui campi facoltativi
+          paging.sort === 'lastLoginAt' ? { lastLoginAt: { sort: paging.dir, nulls: 'last' } } : { [paging.sort]: paging.dir },
+          { id: 'asc' },
+        ] as Prisma.UserOrderByWithRelationInput[],
         skip: paging.skip,
         take: paging.pageSize,
       }),
