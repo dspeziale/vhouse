@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import ListingContactsCard, { type ListingContact } from '@/components/ListingContactsCard';
+import ListingDocumentsCard, { type ListingDocument } from '@/components/ListingDocumentsCard';
 import {
   ArrowLeft,
   Bookmark,
@@ -57,6 +58,7 @@ interface PropertyDetail {
     dedupConfidence: number;
     isActive?: boolean;
     contacts?: ListingContact[] | null;
+    documents?: ListingDocument[] | null;
     source: { name: string; type: string };
   }>;
   priceHistory: Array<{
@@ -384,6 +386,8 @@ function PropertyDetailContent() {
 
           {/* Right Column: AI Opportunity Radar & Sources */}
           <div className="space-y-6">
+            <ListingDocumentsCard listings={property.listings} />
+
             <ListingContactsCard listings={property.listings} propertyTitle={property.title} propertyId={property.id} />
 
             <div className="rounded-2xl border border-teal-200 bg-white p-6 shadow-xs space-y-4">

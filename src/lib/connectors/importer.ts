@@ -75,6 +75,7 @@ export async function ingestPropertiesForSource(
             lastCheckedAt: new Date(),
             isActive: true,
             ...(item.contacts?.length ? { contacts: item.contacts as unknown as Prisma.InputJsonValue } : {}),
+            ...(item.documents?.length ? { documents: item.documents as unknown as Prisma.InputJsonValue } : {}),
           },
         });
 
@@ -177,6 +178,7 @@ export async function ingestPropertiesForSource(
             needsDedupReview: needsReview,
             publishedAt: item.publishedAt ?? new Date(),
             contacts: item.contacts?.length ? (item.contacts as unknown as Prisma.InputJsonValue) : undefined,
+            documents: item.documents?.length ? (item.documents as unknown as Prisma.InputJsonValue) : undefined,
           },
         });
         merged++;
@@ -259,6 +261,7 @@ export async function ingestPropertiesForSource(
               rawPrice: item.price,
               publishedAt: item.publishedAt ?? new Date(),
               contacts: item.contacts?.length ? (item.contacts as unknown as Prisma.InputJsonValue) : undefined,
+            documents: item.documents?.length ? (item.documents as unknown as Prisma.InputJsonValue) : undefined,
             },
           },
           priceHistory: {

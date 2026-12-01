@@ -250,6 +250,8 @@ model PropertyListing {
   lastCheckedAt        DateTime? @map("last_checked_at")
   // contatti reali: [{ role, name, phone, mobile, email, whatsapp, address, url }]
   contacts             Json?
+  // documenti allegati (aste): [{ type, label, fileName, url }]
+  documents            Json?
   createdAt            DateTime @default(now()) @map("created_at")
 
   @@unique([sourceId, externalId])

@@ -1,19 +1,38 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import {
-  Search,
-  SlidersHorizontal,
-  Plus,
-  Upload,
-  Bookmark,
-  Radar,
-  TrendingDown,
-  MapPin,
-  X,
+  ActiveFilterChips,
+  EMPTY_FILTERS,
+  FilterPanel,
+  SearchHero,
+  SortSelect,
+  TYPE_ICON,
+  TYPE_LABEL,
+  activeChips,
+  filtersToParams,
+  type FacetCounts,
+  type FilterState,
+} from '@/components/PropertyFilters';
+import {
   BellPlus,
+  Bookmark,
+  Building2,
+  Clock,
+  FileText,
+  Gavel,
+  MapPin,
+  Phone,
+  Plus,
+  RotateCcw,
+  SearchX,
+  SlidersHorizontal,
+  Sparkles,
+  TrendingDown,
+  Upload,
+  X,
 } from 'lucide-react';
 
 interface PropertyItem {
@@ -30,17 +49,12 @@ interface PropertyItem {
   quartiere: string | null;
   status: string;
   daysOnMarket: number;
+  createdAt: string;
   isDemoData: boolean;
-  features: {
-    hasElevator: boolean;
-    hasBalcony: boolean;
-    hasTerrace: boolean;
-    hasGarden: boolean;
-    hasGarage: boolean;
-  } | null;
+  latestScore: number | null;
   aiAnalyses: Array<{ opportunityScore: number; deviationPct: number }>;
   favorites: Array<{ id: string }>;
-  listings: Array<{ source: { name: string } }>;
+  listings: Array<{ originalUrl?: string | null; source: { name: string }; contacts?: unknown[] | null; documents?: unknown[] | null }>;
 }
 
 interface LocationOption {
@@ -50,411 +64,402 @@ interface LocationOption {
   municipio: string | null;
 }
 
+/** Nome leggibile della fonte: il sito dell'annuncio, se c'è. */
+function sourceName(l?: { originalUrl?: string | null; source: { name: string } }): string {
+  if (!l) return 'Inserimento manuale';
+  try {
+    if (l.originalUrl) return new URL(l.originalUrl).hostname.replace(/^www\./, '');
+  } catch {
+    // URL non valido: si usa il nome della fonte
+  }
+  return l.source.name;
+}
+
+/** Anello con l'Opportunity Score. */
+function ScoreRing({ score }: { score: number }) {
+  const r = 17;
+  const c = 2 * Math.PI * r;
+  const color = score >= 75 ? '#0d9488' : score >= 60 ? '#2dd4bf' : score >= 45 ? '#94a3b8' : '#cbd5e1';
+  return (
+    <div className="relative h-12 w-12 shrink-0" title={`Opportunity Score ${score}/100`}>
+      <svg viewBox="0 0 40 40" className="h-12 w-12 -rotate-90">
+        <circle cx="20" cy="20" r={r} fill="none" stroke="#e2e8f0" strokeWidth="3.5" />
+        <circle
+          cx="20"
+          cy="20"
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeDasharray={`${(score / 100) * c} ${c}`}
+        />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center text-[13px] font-extrabold tabular-nums text-[#0B192C]">{score}</span>
+    </div>
+  );
+}
+
+function PropertyCard({ p, now, onToggleFavorite }: { p: PropertyItem; now: number; onToggleFavorite: (id: string) => void }) {
+  const score = p.latestScore ?? p.aiAnalyses[0]?.opportunityScore ?? 0;
+  const dev = p.aiAnalyses[0]?.deviationPct ?? 0;
+  const isFav = p.favorites.length > 0;
+  const isAuction = p.title.startsWith('[ASTA]');
+  const title = p.title.replace(/^\[ASTA\]\s*/, '');
+  const isNew = now > 0 && now - new Date(p.createdAt).getTime() < 7 * 86400000;
+  const docs = p.listings.reduce((n, l) => n + (l.documents?.length || 0), 0);
+  const hasContacts = p.listings.some((l) => (l.contacts?.length || 0) > 0);
+  const TypeIcon = TYPE_ICON[p.propertyType] || Building2;
+  const sourceLabel = sourceName(p.listings[0]);
+
+  return (
+    <article
+      className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-white transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-16px_rgba(11,25,44,0.25)] ${
+        score >= 75 ? 'border-teal-300' : 'border-slate-200'
+      }`}
+    >
+      <div className={`h-1 w-full ${isAuction ? 'bg-amber-400' : score >= 75 ? 'bg-teal-500' : 'bg-slate-200'}`} />
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="mb-1.5 flex flex-wrap items-center gap-1">
+              <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700">
+                <TypeIcon className="h-3 w-3" />
+                {TYPE_LABEL[p.propertyType] || p.propertyType}
+              </span>
+              {isAuction && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                  <Gavel className="h-3 w-3" /> Asta
+                </span>
+              )}
+              {p.status === 'PRICE_REDUCED' && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700">
+                  <TrendingDown className="h-3 w-3" /> Ribassato
+                </span>
+              )}
+              {isNew && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700">
+                  <Sparkles className="h-3 w-3" /> Nuovo
+                </span>
+              )}
+              {p.isDemoData && (
+                <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">Demo</span>
+              )}
+            </div>
+            <Link
+              href={`/immobili/${p.id}`}
+              className="line-clamp-2 text-[15px] font-bold leading-snug text-[#0B192C] after:absolute after:inset-0 group-hover:text-teal-700"
+            >
+              {title}
+            </Link>
+            <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+              <span className="truncate">
+                {p.quartiere ? `${p.quartiere}, ${p.comune}` : p.comune}
+                {p.municipio ? ` · ${p.municipio}` : ''}
+              </span>
+            </p>
+          </div>
+          <ScoreRing score={score} />
+        </div>
+
+        <div className="mt-4 flex items-end justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{isAuction ? 'Prezzo base' : 'Prezzo'}</p>
+            <p className="text-xl font-extrabold tabular-nums tracking-tight text-[#0B192C]">€{p.price.toLocaleString('it-IT')}</p>
+          </div>
+          {dev !== 0 && (
+            <span
+              className={`rounded-lg px-2 py-1 text-[11px] font-bold tabular-nums ${
+                dev < 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+              }`}
+              title="Scostamento del prezzo al mq rispetto agli immobili simili"
+            >
+              {dev > 0 ? '+' : ''}
+              {dev}% vs zona
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 divide-x divide-slate-100 rounded-xl bg-slate-50 py-2 text-center">
+          <div>
+            <p className="text-sm font-bold tabular-nums text-slate-800">{p.surfaceSqm} mq</p>
+            <p className="text-[10px] text-slate-500">superficie</p>
+          </div>
+          <div>
+            <p className="text-sm font-bold tabular-nums text-slate-800">€{p.pricePerSqm.toLocaleString('it-IT')}</p>
+            <p className="text-[10px] text-slate-500">al mq</p>
+          </div>
+          <div>
+            <p className="text-sm font-bold tabular-nums text-slate-800">{p.rooms ?? '—'}</p>
+            <p className="text-[10px] text-slate-500">locali</p>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="truncate font-semibold text-slate-600">{sourceLabel}</span>
+            {p.daysOnMarket > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3 w-3" /> {p.daysOnMarket} gg
+              </span>
+            )}
+            {docs > 0 && (
+              <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                <FileText className="h-3 w-3" /> {docs} doc
+              </span>
+            )}
+            {hasContacts && (
+              <span className="inline-flex items-center gap-1 font-semibold text-teal-700">
+                <Phone className="h-3 w-3" /> contatti
+              </span>
+            )}
+          </div>
+          <button
+            onClick={() => onToggleFavorite(p.id)}
+            className={`relative z-10 rounded-lg p-1.5 transition ${
+              isFav ? 'bg-teal-50 text-teal-600' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+            }`}
+            title={isFav ? 'Rimuovi dai salvati' : 'Salva nei preferiti'}
+          >
+            <Bookmark className="h-4 w-4" fill={isFav ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export default function RicercaPage() {
   const [properties, setProperties] = useState<PropertyItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState<FacetCounts>({});
   const [locations, setLocations] = useState<LocationOption[]>([]);
-  const [propertyZones, setPropertyZones] = useState<string[]>([]);
+  const [zones, setZones] = useState<{ name: string; count?: number }[]>([]);
+  const [comuni, setComuni] = useState<{ name: string; count: number }[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showFilters, setShowFilters] = useState(true);
+  const [mobileFilters, setMobileFilters] = useState(false);
   const [showManualModal, setShowManualModal] = useState(false);
   const [showCsvModal, setShowCsvModal] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [now, setNow] = useState(0);
 
-  const [filters, setFilters] = useState({
-    q: '',
-    quartiere: '',
-    municipio: '',
-    propertyType: '',
-    condition: '',
-    minPrice: '',
-    maxPrice: '',
-    minSqm: '',
-    maxSqm: '',
-    maxPriceSqm: '',
-    minRooms: '',
-    hasElevator: false,
-    hasBalcony: false,
-    hasTerrace: false,
-    hasGarden: false,
-    hasGarage: false,
-    priceReduced: false,
-    onlyAuctions: false,
-    onlyNew: false,
-    longOnMarket: false,
-    onlyAiOpportunities: false,
-    onlyFavorites: false,
-    sortBy: 'score_desc',
-  });
+  const query = useMemo(() => new URLSearchParams(filtersToParams(filters)).toString(), [filters]);
 
-  const fetchProperties = useCallback(async () => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    Object.entries(filters).forEach(([k, v]) => {
-      if (typeof v === 'boolean' && v) params.set(k, 'true');
-      else if (typeof v === 'string' && v.trim()) params.set(k, v.trim());
-    });
-    const res = await fetch(`/api/properties?${params.toString()}`);
-    if (res.ok) {
-      const data = await res.json();
-      setProperties(data.properties || []);
-    }
-    setLoading(false);
-  }, [filters]);
+  // ricerca: parte 250 ms dopo l'ultima modifica ai filtri
+  useEffect(() => {
+    let cancelled = false;
+    const t = setTimeout(() => {
+      setLoading(true);
+      Promise.all([
+        fetch(`/api/properties?${query}`).then((r) => (r.ok ? r.json() : null)),
+        fetch(`/api/properties/facets?${query}`).then((r) => (r.ok ? r.json() : null)),
+      ])
+        .then(([data, facets]) => {
+          if (cancelled) return;
+          setNow(Date.now());
+          if (data) {
+            setProperties(data.properties || []);
+            setTotal(data.total ?? (data.properties || []).length);
+          }
+          if (facets) setCounts(facets);
+        })
+        .catch(() => {})
+        .finally(() => !cancelled && setLoading(false));
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [query, reloadKey]);
 
   useEffect(() => {
     fetch('/api/locations')
       .then((r) => r.json())
       .then((d) => {
         setLocations(d.locations || []);
-        setPropertyZones((d.propertyZones || []).map((z: { name: string }) => z.name));
+        setZones(d.propertyZones || []);
+        setComuni(d.propertyComuni || []);
       })
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    fetchProperties();
-  }, [fetchProperties]);
+  const reload = () => setReloadKey((k) => k + 1);
 
   async function toggleFavorite(id: string) {
     const res = await fetch(`/api/properties/${id}/favorite`, { method: 'POST' });
-    if (res.ok) fetchProperties();
+    if (res.ok) reload();
   }
 
   async function saveSearchAlert() {
-    const name = window.prompt('Nome della ricerca salvata (riceverai alert sui nuovi annunci):');
+    const name = window.prompt('Nome della ricerca salvata (riceverai un alert sui nuovi annunci):');
     if (!name) return;
     const res = await fetch('/api/saved-searches', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, filters, frequency: 'DAILY', alertEnabled: true }),
+      body: JSON.stringify({ name, filters: filtersToParams(filters), frequency: 'DAILY', alertEnabled: true }),
     });
-    if (res.ok) {
-      setFeedback(`Ricerca "${name}" salvata con alert giornaliero attivo.`);
-    }
+    if (res.ok) setFeedback(`Ricerca "${name}" salvata con alert giornaliero attivo.`);
   }
 
   // zone dell'anagrafica + zone presenti negli immobili importati
-  const quartieri = Array.from(
-    new Set([...locations.filter((l) => l.type === 'QUARTIERE').map((l) => l.name), ...propertyZones])
-  ).sort((a, b) => a.localeCompare(b, 'it'));
-  const municipi = Array.from(new Set(locations.map((l) => l.municipio).filter(Boolean) as string[]));
+  const zoneOptions = useMemo(() => {
+    const byName = new Map(zones.map((z) => [z.name, z]));
+    for (const l of locations) if (l.type === 'QUARTIERE' && !byName.has(l.name)) byName.set(l.name, { name: l.name });
+    return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  }, [zones, locations]);
+  const quartieri = useMemo(() => zoneOptions.map((z) => z.name), [zoneOptions]);
+  const municipi = useMemo(
+    () =>
+      Array.from(new Set(locations.map((l) => l.municipio).filter(Boolean) as string[])).sort((a, b) =>
+        a.localeCompare(b, 'it', { numeric: true })
+      ),
+    [locations]
+  );
+  const options = { zones: zoneOptions, comuni, municipi };
+  const activeCount = activeChips(filters).length;
+  const resetFilters = () => setFilters({ ...EMPTY_FILTERS, view: filters.view, sortBy: filters.sortBy });
+
+  const panelHeader = (
+    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+      <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#0B192C]">
+        <SlidersHorizontal className="h-4 w-4 text-teal-600" />
+        Filtri
+        {activeCount > 0 && (
+          <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-bold text-white">{activeCount} attivi</span>
+        )}
+      </h2>
+      {activeCount > 0 && (
+        <button onClick={resetFilters} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-rose-600">
+          <RotateCcw className="h-3 w-3" /> Azzera
+        </button>
+      )}
+    </div>
+  );
 
   return (
-    <AppShell
-      title="Ricerca Immobiliare Avanzata"
-      subtitle="Motore di ricerca su Roma e provincia con filtri combinabili, deduplicazione e scoring AI"
-    >
+    <AppShell title="Ricerca immobili" subtitle="Roma e provincia · mercato libero e aste giudiziarie, con Opportunity Score">
       <div className="space-y-5">
-        {/* Top Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-1 min-w-[260px] items-center gap-2">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
-                value={filters.q}
-                onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-                placeholder="Cerca per parola chiave, quartiere, descrizione..."
-                className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-              />
-            </div>
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              Filtri
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={saveSearchAlert}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-600/40 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100"
-            >
-              <BellPlus className="h-4 w-4" />
-              Salva ricerca / Alert
-            </button>
-            <button
-              onClick={() => setShowCsvModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <Upload className="h-4 w-4" />
-              Importa CSV
-            </button>
-            <button
-              onClick={() => setShowManualModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132844]"
-            >
-              <Plus className="h-4 w-4" />
-              Nuovo Immobile
-            </button>
-          </div>
-        </div>
+        <SearchHero
+          filters={filters}
+          onChange={setFilters}
+          counts={counts}
+          actions={
+            <>
+              <button
+                onClick={saveSearchAlert}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-500 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-teal-400"
+              >
+                <BellPlus className="h-4 w-4" />
+                Salva ricerca
+              </button>
+              <button
+                onClick={() => setShowCsvModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-slate-100 hover:bg-white/10"
+              >
+                <Upload className="h-4 w-4" />
+                Importa CSV
+              </button>
+              <button
+                onClick={() => setShowManualModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-slate-100 hover:bg-white/10"
+              >
+                <Plus className="h-4 w-4" />
+                Nuovo immobile
+              </button>
+            </>
+          }
+        />
 
         {feedback && (
           <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs text-teal-900">
             <span>{feedback}</span>
-            <button onClick={() => setFeedback(null)} className="text-teal-700 font-bold">
+            <button onClick={() => setFeedback(null)} className="font-bold text-teal-700">
               ✕
             </button>
           </div>
         )}
 
-        {/* Filters Panel */}
-        {showFilters && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-              <select
-                value={filters.quartiere}
-                onChange={(e) => setFilters({ ...filters, quartiere: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"
-              >
-                <option value="">Tutti i Quartieri</option>
-                {quartieri.map((q) => (
-                  <option key={q} value={q}>
-                    {q}
-                  </option>
-                ))}
-              </select>
+        <div className="grid items-start gap-5 lg:grid-cols-[310px_minmax(0,1fr)]">
+          {/* Filtri: colonna fissa su desktop */}
+          <aside className="sticky top-20 hidden max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xs lg:block">
+            {panelHeader}
+            <FilterPanel filters={filters} onChange={setFilters} options={options} />
+          </aside>
 
-              <select
-                value={filters.municipio}
-                onChange={(e) => setFilters({ ...filters, municipio: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"
-              >
-                <option value="">Tutti i Municipi</option>
-                {municipi.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={filters.propertyType}
-                onChange={(e) => setFilters({ ...filters, propertyType: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"
-              >
-                <option value="">Tutte le Tipologie</option>
-                <option value="APPARTAMENTO">Appartamento</option>
-                <option value="ATTICO">Attico</option>
-                <option value="VILLA">Villa</option>
-                <option value="VILLINO">Villino</option>
-                <option value="LOFT">Loft</option>
-                <option value="UFFICIO">Ufficio</option>
-                <option value="NEGOZIO">Negozio</option>
-              </select>
-
-              <select
-                value={filters.condition}
-                onChange={(e) => setFilters({ ...filters, condition: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"
-              >
-                <option value="">Qualsiasi Stato</option>
-                <option value="NUOVA_COSTRUZIONE">Nuova costruzione</option>
-                <option value="RISTRUTTURATO">Ristrutturato</option>
-                <option value="OTTIMO">Ottimo</option>
-                <option value="BUONO">Buono</option>
-                <option value="ABITABILE">Abitabile</option>
-                <option value="DA_RISTRUTTURARE">Da ristrutturare</option>
-              </select>
-
-              <input
-                type="number"
-                placeholder="Prezzo min €"
-                value={filters.minPrice}
-                onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
-              />
-              <input
-                type="number"
-                placeholder="Prezzo max €"
-                value={filters.maxPrice}
-                onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
-              />
-
-              <input
-                type="number"
-                placeholder="Superficie min mq"
-                value={filters.minSqm}
-                onChange={(e) => setFilters({ ...filters, minSqm: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
-              />
-              <input
-                type="number"
-                placeholder="Max €/mq"
-                value={filters.maxPriceSqm}
-                onChange={(e) => setFilters({ ...filters, maxPriceSqm: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
-              />
-              <input
-                type="number"
-                placeholder="Locali min"
-                value={filters.minRooms}
-                onChange={(e) => setFilters({ ...filters, minRooms: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
-              />
-
-              <select
-                value={filters.sortBy}
-                onChange={(e) => setFilters({ ...filters, sortBy: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white font-semibold text-[#0B192C]"
-              >
-                <option value="score_desc">Ordina: Migliore Opportunity Score</option>
-                <option value="recent">Ordina: Più recenti</option>
-                <option value="price_asc">Ordina: Prezzo crescente</option>
-                <option value="price_desc">Ordina: Prezzo decrescente</option>
-                <option value="sqm_asc">Ordina: Prezzo €/mq crescente</option>
-                <option value="surface_desc">Ordina: Superficie decrescente</option>
-              </select>
-            </div>
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              {[
-                ['hasElevator', 'Ascensore'],
-                ['hasBalcony', 'Balcone'],
-                ['hasTerrace', 'Terrazzo'],
-                ['hasGarden', 'Giardino'],
-                ['hasGarage', 'Box auto'],
-                ['priceReduced', 'Solo ribassati'],
-                ['onlyAuctions', 'Solo aste'],
-                ['onlyAiOpportunities', 'Opportunità AI (≥75)'],
-                ['longOnMarket', 'Online >90 gg'],
-                ['onlyFavorites', 'Solo salvati'],
-              ].map(([key, label]) => {
-                const active = Boolean(filters[key as keyof typeof filters]);
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setFilters({ ...filters, [key]: !active })}
-                    className={`rounded-full px-3 py-1 text-xs font-medium border transition ${
-                      active
-                        ? 'bg-[#0B192C] text-white border-[#0B192C]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-400'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Results Count */}
-        <div className="flex items-center justify-between text-xs text-slate-500">
-          <span>
-            {loading ? 'Ricerca in corso...' : `${properties.length} immobili trovati`}
-          </span>
-        </div>
-
-        {/* Results Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {properties.map((p) => {
-            const score = p.aiAnalyses[0]?.opportunityScore ?? 0;
-            const dev = p.aiAnalyses[0]?.deviationPct ?? 0;
-            const isFav = p.favorites.length > 0;
-            return (
-              <div
-                key={p.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-teal-600/50 transition"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                        {p.propertyType}
-                      </span>
-                      {p.status === 'PRICE_REDUCED' && (
-                        <span className="inline-flex items-center gap-1 rounded bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                          <TrendingDown className="h-3 w-3" /> RIBASSATO
-                        </span>
-                      )}
-                      {p.isDemoData && (
-                        <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                          DEMO
-                        </span>
-                      )}
-                    </div>
-
-                    <button
-                      onClick={() => toggleFavorite(p.id)}
-                      className={`rounded-lg p-1.5 transition ${
-                        isFav
-                          ? 'bg-teal-50 text-teal-600'
-                          : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
-                      }`}
-                      title="Salva nei preferiti"
-                    >
-                      <Bookmark className="h-4 w-4" fill={isFav ? 'currentColor' : 'none'} />
-                    </button>
-                  </div>
-
-                  <Link
-                    href={`/immobili/${p.id}`}
-                    className="block text-base font-bold text-[#0B192C] hover:text-teal-700 transition line-clamp-2"
-                  >
-                    {p.title}
-                  </Link>
-
-                  <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                    <MapPin className="h-3.5 w-3.5 text-teal-600" />
-                    {p.quartiere || p.comune} {p.municipio ? `(${p.municipio})` : ''}
-                  </p>
-
-                  <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center">
-                    <div>
-                      <p className="text-[10px] text-slate-500">Prezzo richiesto</p>
-                      <p className="text-sm font-bold text-[#0B192C]">
-                        €{p.price.toLocaleString('it-IT')}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-slate-500">Superficie</p>
-                      <p className="text-sm font-bold text-slate-800">{p.surfaceSqm} mq</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-slate-500">€/mq</p>
-                      <p className="text-sm font-bold text-slate-800">
-                        €{p.pricePerSqm.toLocaleString('it-IT')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
-                        score >= 75
-                          ? 'bg-teal-600 text-white'
-                          : score >= 60
-                          ? 'bg-teal-100 text-teal-800'
-                          : 'bg-slate-100 text-slate-700'
-                      }`}
-                    >
-                      <Radar className="h-3 w-3" />
-                      {score}/100
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      {dev > 0 ? `+${dev}%` : `${dev}%`} vs zona
-                    </span>
-                  </div>
-
-                  <Link
-                    href={`/immobili/${p.id}`}
-                    className="text-xs font-semibold text-teal-700 hover:underline"
-                  >
-                    Scheda →
-                  </Link>
-                </div>
+          <div className="min-w-0 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-slate-500">
+                <span className="text-2xl font-extrabold tabular-nums tracking-tight text-[#0B192C]">
+                  {loading && properties.length === 0 ? '…' : total.toLocaleString('it-IT')}
+                </span>{' '}
+                immobili trovati
+                {total > properties.length && !loading ? ` · mostrati i primi ${properties.length}` : ''}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setMobileFilters(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B192C] px-3.5 py-2 text-xs font-bold text-white lg:hidden"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  Filtri{activeCount > 0 ? ` (${activeCount})` : ''}
+                </button>
+                <SortSelect value={filters.sortBy} onChange={(v) => setFilters({ ...filters, sortBy: v })} />
               </div>
-            );
-          })}
+            </div>
+
+            <ActiveFilterChips filters={filters} onChange={setFilters} />
+
+            {!loading && properties.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+                <SearchX className="mx-auto h-9 w-9 text-slate-300" />
+                <p className="mt-3 text-sm font-bold text-[#0B192C]">Nessun immobile con questi filtri</p>
+                <p className="mt-1 text-xs text-slate-500">Prova ad allargare la fascia di prezzo o a togliere qualche filtro.</p>
+                <button
+                  onClick={() => setFilters({ ...EMPTY_FILTERS, sortBy: filters.sortBy })}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#0B192C] px-4 py-2 text-xs font-bold text-white hover:bg-teal-700"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Azzera tutti i filtri
+                </button>
+              </div>
+            ) : (
+              <div className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 2xl:grid-cols-3 ${loading ? 'opacity-50' : ''}`}>
+                {properties.map((p) => (
+                  <PropertyCard key={p.id} p={p} now={now} onToggleFavorite={toggleFavorite} />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Filtri: pannello a scomparsa su mobile */}
+      {mobileFilters && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-slate-950/50" onClick={() => setMobileFilters(false)} />
+          <div className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between pr-3">
+              <div className="flex-1">{panelHeader}</div>
+              <button onClick={() => setMobileFilters(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" title="Chiudi">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              <FilterPanel filters={filters} onChange={setFilters} options={options} />
+            </div>
+            <div className="border-t border-slate-100 p-3">
+              <button
+                onClick={() => setMobileFilters(false)}
+                className="w-full rounded-xl bg-teal-600 py-3 text-sm font-bold text-white hover:bg-teal-700"
+              >
+                Mostra {total.toLocaleString('it-IT')} immobili
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showManualModal && (
         <ManualPropertyModal
@@ -463,7 +468,7 @@ export default function RicercaPage() {
           onSuccess={() => {
             setShowManualModal(false);
             setFeedback('Immobile inserito e analizzato con Opportunity Radar.');
-            fetchProperties();
+            reload();
           }}
         />
       )}
@@ -474,7 +479,7 @@ export default function RicercaPage() {
           onSuccess={(msg) => {
             setShowCsvModal(false);
             setFeedback(msg);
-            fetchProperties();
+            reload();
           }}
         />
       )}

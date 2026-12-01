@@ -12,13 +12,17 @@ import { ListingChecker } from '@/lib/connectors/listing-check';
  * dell'estrazione contatti, rileggendo le schede originali. Le richieste alternano i siti
  * così l'intervallo di cortesia per sito non rallenta il totale.
  */
-async function runContactsBackfill(job: MaintenanceJob, all: boolean) {
-  const result: Record<string, number> = { listings: 0, withContacts: 0, noContacts: 0, failed: 0 };
+async function runContactsBackfill(job: MaintenanceJob, all: boolean, auctionsOnly = false) {
+  const result: Record<string, number> = { listings: 0, withContacts: 0, noContacts: 0, withDocuments: 0, documents: 0, failed: 0 };
   const listings = await prisma.propertyListing.findMany({
     where: {
       originalUrl: { not: null },
       property: { isDemoData: false },
-      ...(all ? {} : { contacts: { equals: Prisma.DbNull } }),
+      ...(auctionsOnly
+        ? { OR: ['astegiudiziarie', 'fallcoaste', 'asteannunci'].map((h) => ({ originalUrl: { contains: h } })) }
+        : all
+          ? {}
+          : { contacts: { equals: Prisma.DbNull } }),
     },
     select: { id: true, originalUrl: true },
   });
@@ -40,13 +44,22 @@ async function runContactsBackfill(job: MaintenanceJob, all: boolean) {
     result.listings++;
     try {
       const r = await checker.check(l.originalUrl!);
-      if (r.contacts?.length) {
+      if (r.contacts?.length || r.documents?.length) {
         await prisma.propertyListing.update({
           where: { id: l.id },
-          data: { contacts: r.contacts as unknown as Prisma.InputJsonValue, lastCheckedAt: new Date() },
+          data: {
+            ...(r.contacts?.length ? { contacts: r.contacts as unknown as Prisma.InputJsonValue } : {}),
+            ...(r.documents?.length ? { documents: r.documents as unknown as Prisma.InputJsonValue } : {}),
+            lastCheckedAt: new Date(),
+          },
         });
-        result.withContacts++;
-      } else result.noContacts++;
+      }
+      if (r.contacts?.length) result.withContacts++;
+      else result.noContacts++;
+      if (r.documents?.length) {
+        result.withDocuments++;
+        result.documents += r.documents.length;
+      }
     } catch {
       result.failed++;
     }
@@ -144,13 +157,15 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (contacts ? runContactsBackfill(job, Boolean(all)) : runMaintenance(Boolean(match), job))
+    void (contacts || auctionDocuments
+      ? runContactsBackfill(job, Boolean(all), Boolean(auctionDocuments))
+      : runMaintenance(Boolean(match), job))
       .then(async (result) => {
         job.status = 'DONE';
         job.result = result;

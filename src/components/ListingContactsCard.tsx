@@ -30,6 +30,15 @@ function formatPhone(p: string) {
   return `${d.slice(0, 4)} ${d.slice(4)}`;
 }
 
+function hostOf(url: string | null | undefined, fallback: string): string {
+  try {
+    if (url) return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    // URL non valido
+  }
+  return fallback;
+}
+
 const AUCTION_ROLE_RE = /delegat|custode|curatore|liquidatore|gestore|professionista|portale/i;
 
 export default function ListingContactsCard({
@@ -61,7 +70,7 @@ export default function ListingContactsCard({
         phone: c.mobile || c.phone || undefined,
         email: c.email || '',
         category: AUCTION_ROLE_RE.test(c.role) ? 'COLLABORATORE' : 'AGENZIA',
-        leadSource: `Annuncio ${listing.source.name}`,
+        leadSource: `Annuncio ${hostOf(listing.originalUrl, listing.source.name)}`,
         legalBasis: 'Dati pubblicati nell’annuncio / Legittimo interesse',
         notes: [
           `${c.role} per l'immobile "${propertyTitle}" (/immobili/${propertyId})`,
@@ -155,7 +164,7 @@ export default function ListingContactsCard({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-teal-600 hover:text-teal-700"
               >
-                Annuncio su {l.source.name} <ExternalLink className="h-3 w-3" />
+                Annuncio su {hostOf(l.originalUrl, l.source.name)} <ExternalLink className="h-3 w-3" />
               </a>
             ))}
         </div>

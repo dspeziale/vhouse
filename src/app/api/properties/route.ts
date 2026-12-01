@@ -87,7 +87,8 @@ export async function GET(req: Request) {
       take: Math.min(Math.max(Number(searchParams.get('limit')) || 200, 1), 1000),
     });
 
-    return NextResponse.json({ properties });
+    const total = await prisma.property.count({ where });
+    return NextResponse.json({ properties, total });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

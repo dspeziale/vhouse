@@ -1,4 +1,5 @@
 import { extractListingContacts } from './contact-extract';
+import { AUCTION_HOST_RE, extractListingDocuments } from './document-extract';
 import type { NormalizedPropertyInput } from './types';
 import type { PropertyType } from '@prisma/client';
 import crypto from 'crypto';
@@ -328,6 +329,14 @@ export function extractPropertiesFromBody(
       if (contacts.length) items[0].contacts = contacts;
     } catch {
       // contatti non estraibili: l'annuncio resta valido
+    }
+    if (AUCTION_HOST_RE.test(parsed.hostname)) {
+      try {
+        const documents = extractListingDocuments(body, parsed);
+        if (documents.length) items[0].documents = documents;
+      } catch {
+        // documenti non estraibili
+      }
     }
   }
 

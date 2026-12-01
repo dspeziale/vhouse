@@ -56,8 +56,14 @@ export function buildPropertyWhere(
   if (municipio) where.municipio = { equals: municipio, mode: 'insensitive' };
   if (quartiere) where.quartiere = { equals: quartiere, mode: 'insensitive' };
   if (zona) where.zona = { contains: zona, mode: 'insensitive' };
-  if (propertyType) where.propertyType = propertyType as Prisma.EnumPropertyTypeFilter;
-  if (condition) where.condition = condition as Prisma.EnumPropertyConditionFilter;
+  // tipologia e stato accettano più valori separati da virgola
+  const list = (v?: string) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : []);
+  const types = list(propertyType);
+  if (types.length === 1) where.propertyType = types[0] as Prisma.EnumPropertyTypeFilter;
+  else if (types.length > 1) where.propertyType = { in: types } as Prisma.EnumPropertyTypeFilter;
+  const conditions = list(condition);
+  if (conditions.length === 1) where.condition = conditions[0] as Prisma.EnumPropertyConditionFilter;
+  else if (conditions.length > 1) where.condition = { in: conditions } as Prisma.EnumPropertyConditionFilter;
   if (energyClass) where.energyClass = { equals: energyClass, mode: 'insensitive' };
   if (floor) where.floor = { equals: floor, mode: 'insensitive' };
 
@@ -87,6 +93,7 @@ export function buildPropertyWhere(
   if (flag('onlyNew')) where.publishedAt = { gte: new Date(Date.now() - 7 * 86400000) };
   if (flag('longOnMarket')) where.daysOnMarket = { gte: 90 };
   if (flag('onlyAuctions')) and.push({ title: { startsWith: '[ASTA]' } });
+  if (flag('excludeAuctions')) and.push({ NOT: { title: { startsWith: '[ASTA]' } } });
   if (flag('onlyFavorites') && userId) where.favorites = { some: { userId } };
   if (flag('onlyAiOpportunities')) where.latestScore = { gte: 75 };
   else if (minScore !== undefined) where.latestScore = { gte: minScore };

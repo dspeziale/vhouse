@@ -220,6 +220,7 @@ async function executeRefresh(
             lastSeenAt: now,
             lastCheckedAt: now,
             ...(r.contacts?.length ? { contacts: r.contacts as unknown as Prisma.InputJsonValue } : {}),
+            ...(r.documents?.length ? { documents: r.documents as unknown as Prisma.InputJsonValue } : {}),
           },
         });
       }

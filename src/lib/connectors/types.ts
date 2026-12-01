@@ -1,4 +1,5 @@
 import type { ListingContact } from './contact-extract';
+import type { ListingDocument } from './document-extract';
 import type { PropertyCondition, PropertyType } from '@prisma/client';
 
 export interface NormalizedPropertyInput {
@@ -34,6 +35,8 @@ export interface NormalizedPropertyInput {
   isDemoData?: boolean;
   /** contatti reali dell'annuncio (agente, agenzia, delegato...) */
   contacts?: ListingContact[];
+  /** documenti allegati (aste: perizia, avviso, ordinanza, planimetrie...) */
+  documents?: ListingDocument[];
   /** false se il comune non è stato riconosciuto nella Città Metropolitana di Roma */
   areaDetected?: boolean;
 }
