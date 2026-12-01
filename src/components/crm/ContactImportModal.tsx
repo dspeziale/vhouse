@@ -9,10 +9,13 @@ const FIELDS: { key: string; label: string; re: RegExp }[] = [
   { key: 'fullName', label: 'Nome e cognome', re: /^(nominativo|nome\s*(e|\/)\s*cognome|cognome\s*(e|\/)\s*nome|cliente|contatto|intestatario|proprietario)$/i },
   { key: 'firstName', label: 'Nome', re: /^(nome|first\s*name|name)$/i },
   { key: 'lastName', label: 'Cognome', re: /^(cognome|last\s*name|surname)$/i },
+  { key: 'phone2', label: 'Telefono 2', re: /((tel|cell|telefono|numero|recapito)\S*\s*(2|ii|secondo|alternativo)\b|altro (tel|numero|recapito)|secondo (tel|numero))/i },
   { key: 'phone', label: 'Telefono', re: /(tel|cell|mobile|numero|phone|recapito)/i },
   { key: 'email', label: 'Email', re: /(e-?mail|posta)/i },
   { key: 'address', label: 'Indirizzo', re: /(indirizzo|via|residenza|address|civico|immobile)/i },
   { key: 'zone', label: 'Zona / comune', re: /(zona|quartiere|comune|citt|localit|municipio|cap)/i },
+  { key: 'contract', label: 'Vendita / locazione', re: /(contratto|vendita\s*\/\s*(affitto|locazione)|tipo (richiesta|operazione|contratto)|^operazione$|^locazione$|^affitto$)/i },
+  { key: 'motivation', label: 'Motivazione', re: /(motivazion|urgenza)/i },
   { key: 'budget', label: 'Budget / valore', re: /(budget|prezzo|valore|importo|cifra)/i },
   { key: 'rating', label: 'Classe A–D', re: /^(classe|rating|priorit|categoria cliente|abcd)/i },
   { key: 'notes', label: 'Note', re: /(note|commento|annotazion|osservazion)/i },
@@ -79,6 +82,7 @@ export default function ContactImportModal({
   const [mapping, setMapping] = useState<string[]>([]);
   const [category, setCategory] = useState(defaultCategory);
   const [rating, setRating] = useState('');
+  const [intent, setIntent] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
@@ -149,14 +153,14 @@ export default function ContactImportModal({
   async function runImport() {
     setBusy(true);
     setError('');
-    const total = { created: 0, updated: 0, skipped: 0, errors: [] as string[] };
+    const total = { created: 0, updated: 0, skipped: 0, linked: 0, errors: [] as string[] };
     const CHUNK = 500;
     for (let i = 0; i < mappedRows.length; i += CHUNK) {
       setProgress(`Importazione ${Math.min(i + CHUNK, mappedRows.length)} / ${mappedRows.length}…`);
       const r = await fetch('/api/contacts/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, defaultRating: rating || undefined, source: `Import ${fileName}`.slice(0, 120), rows: mappedRows.slice(i, i + CHUNK) }),
+        body: JSON.stringify({ category, defaultRating: rating || undefined, contractIntent: intent || undefined, source: `Import ${fileName}`.slice(0, 120), rows: mappedRows.slice(i, i + CHUNK) }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -167,12 +171,16 @@ export default function ContactImportModal({
       total.created += d.created;
       total.updated += d.updated;
       total.skipped += d.skipped;
+      total.linked += d.linkedProperties || 0;
       total.errors.push(...(d.errors || []));
     }
     setBusy(false);
     setProgress('');
     setResult(total);
-    onDone(`Import completato: ${total.created} nuovi contatti, ${total.updated} già presenti aggiornati, ${total.skipped} righe saltate.`);
+    onDone(
+      `Import completato: ${total.created} nuovi contatti, ${total.updated} già presenti aggiornati, ${total.skipped} righe saltate` +
+        (total.linked ? `, ${total.linked} immobili collegati al proprietario per telefono.` : '.')
+    );
   }
 
   return (
@@ -286,7 +294,7 @@ export default function ContactImportModal({
           </div>
           {!hasName && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">Indica almeno la colonna con il nome (o nome e cognome).</p>}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Field label="Importa come">
               <select value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls}>
                 {GROUPS.map((g) => (
@@ -310,7 +318,19 @@ export default function ContactImportModal({
                 <option value="D">D · ogni 3 mesi</option>
               </select>
             </Field>
+            <Field label="Vendita o locazione" hint="Se il file non ha la colonna">
+              <select value={intent} onChange={(e) => setIntent(e.target.value)} className={inputCls}>
+                <option value="">Non specificato</option>
+                <option value="VENDITA">{category === 'ACQUIRENTE' || category === 'INVESTITORE' ? 'Acquisto' : 'Vendita'}</option>
+                <option value="LOCAZIONE">{category === 'ACQUIRENTE' || category === 'INVESTITORE' ? 'Cerca in affitto' : 'Affitta (locazione)'}</option>
+              </select>
+            </Field>
           </div>
+          {(category === 'PROPRIETARIO' || category === 'POTENZIALE_VENDITORE') && (
+            <p className="rounded-xl bg-teal-50 px-3 py-2 text-xs text-teal-900">
+              I venditori con lo stesso telefono di un annuncio vengono collegati in automatico al loro immobile nella sezione Immobili.
+            </p>
+          )}
 
           <div className="overflow-auto rounded-xl border border-slate-100">
             <table className="w-full text-[11px]">

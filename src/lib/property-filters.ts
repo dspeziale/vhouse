@@ -102,6 +102,15 @@ export function buildPropertyWhere(
   if (flag('longOnMarket')) where.daysOnMarket = { gte: 90 };
   if (flag('onlyAuctions')) and.push({ title: { startsWith: '[ASTA]' } });
   if (flag('excludeAuctions')) and.push({ NOT: { title: { startsWith: '[ASTA]' } } });
+  // stato del contatto con il proprietario
+  const call = get('callStatus')?.toUpperCase();
+  if (call === 'DA_CONTATTARE') and.push({ OR: [{ ownerContactId: null }, { ownerContact: { callStatus: { in: ['DA_CONTATTARE'] } } }, { ownerContact: { callStatus: null } }] });
+  else if (call && /^[A-Z_]{4,20}$/.test(call)) where.ownerContact = { callStatus: call };
+  if (flag('callDue')) {
+    const end = new Date();
+    end.setHours(23, 59, 59, 999);
+    where.ownerContact = { ...((where.ownerContact as Prisma.ContactWhereInput) || {}), nextActivityAt: { lte: end } };
+  }
   // aste: occupazione, numero di ribassi, asta entro N giorni
   const occ = get('occupancy')?.toUpperCase();
   if (occ === 'LIBERO' || occ === 'OCCUPATO_DEBITORE' || occ === 'OCCUPATO_TERZI') where.occupancy = occ;

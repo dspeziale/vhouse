@@ -85,6 +85,7 @@ export async function GET(req: Request) {
         aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 },
         favorites: { where: { userId: session.userId }, select: { id: true } },
         opportunities: { where: { userId: session.userId }, select: { id: true, status: true } },
+        ownerContact: { select: { id: true, rating: true, callStatus: true, motivation: true, lastContactedAt: true, nextActivityAt: true } },
         listings: {
           include: { source: { select: { name: true, code: true } } },
         },

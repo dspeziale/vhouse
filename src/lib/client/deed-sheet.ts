@@ -13,7 +13,7 @@ export interface ParsedSheet {
 
 // prima regola che corrisponde vince; l'ordine conta (es. "consistenza mq" è superficie, non vani)
 export const DEED_COLUMN_GUESS: [string, RegExp][] = [
-  ['deedDate', /data.*(atto|stipula|rogito|trascriz|compravend)|^data$|^date$/i],
+  ['deedDate', /data.*(atto|stipula|rogito|trascriz|compravend)|^data$|^date$|^mese|periodo|anno.?mese|mese.?anno/i],
   ['civic', /civico|^n\.?\s*civ|^numero$/i],
   ['address', /indirizzo|^via$|ubicazione|toponimo|address/i],
   ['comune', /^comune|municipality|citt[aà]/i],

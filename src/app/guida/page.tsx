@@ -21,6 +21,7 @@ import {
   Landmark,
   Layers,
   Mail,
+  PhoneCall,
   FileSignature,
   LayoutDashboard,
   Radar,
@@ -348,6 +349,41 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: 'valutazione-contatti',
+    title: 'Valutazione, stato contatto e frecce',
+    icon: PhoneCall,
+    group: 'Immobili',
+    keywords: 'frecce precedente successivo scorrere valutazione omi euro affare stato contatto chiamata non risponde tel 1 tel 2 classe motivazione',
+    body: (
+      <>
+        <H>Scorrere gli immobili con le frecce</H>
+        <P>
+          Nella scheda, in alto a destra, “Precedente” e “Successivo” portano all’immobile prima o dopo nell’ordine della ricerca da cui sei partito (di norma per Score).
+          Funzionano anche i tasti ← e → della tastiera. Se apri una scheda senza passare dalla ricerca, l’ordine è la classifica per Score.
+        </P>
+        <H>Valutazione in euro</H>
+        <List
+          items={[
+            'Valore OMI: forchetta minima e massima della zona moltiplicata per i mq. Il minimo vale per caratteristiche scarse, il massimo per caratteristiche alte.',
+            'La stima si sposta nella forchetta in base alle caratteristiche (stato, piano e ascensore, terrazzo, giardino, box, classe energetica, attico): i punti sono mostrati sotto la barra.',
+            'Prezzi reali di vendita: mediana €/mq degli atti della zona (ultimi 24 mesi, almeno 3 atti) moltiplicata per i mq.',
+            'Accanto a ciascun valore trovi lo scostamento del prezzo richiesto: −15% o meno è un ottimo affare, da −5% a −15% un buon prezzo.',
+          ]}
+        />
+        <H>Stato del contatto con il proprietario</H>
+        <List
+          items={[
+            'In testata alla scheda: esito dell’ultima chiamata con la data (contattato, non risponde, non interessato, interessato, appuntamento…), classe, motivazione e prossimo richiamo.',
+            'Per ogni numero (Tel 1, Tel 2…) vedi quante volte è stato chiamato, quando e con quale esito; un tocco sul numero avvia la chiamata.',
+            '“Registra chiamata”: scegli il numero, l’esito, la classe e la motivazione. Se non risponde il richiamo è per domani, altrimenti segue la classe.',
+            'Il proprietario diventa un contatto in Clienti alla prima chiamata (o viene collegato a quello già presente con lo stesso telefono).',
+            'In ricerca, con “Privati con telefono”, filtra per da contattare, non rispondono, interessati o da richiamare oggi. Lo stato compare anche sulle card.',
+          ]}
+        />
+      </>
+    ),
+  },
+  {
     id: 'score',
     title: 'Come funziona l’Opportunity Score',
     icon: Gauge,
@@ -500,6 +536,7 @@ const SECTIONS: Section[] = [
             </>,
             'Scegli il file Excel o CSV: l’app propone a quale colonna corrisponde ogni campo. Correggi dove serve. Sono obbligatori data dell’atto e prezzo.',
             'Premi “Carica e abbina”. Gli atti già caricati in passato vengono riconosciuti e saltati.',
+            'Dalla consultazione dei valori dichiarati dell’Agenzia delle Entrate: scegli “Copia dalla consultazione AdE”, incolla la tabella e indica la zona a cui si riferisce. Le date mese/anno sono accettate.',
           ]}
         />
         <H>Come vengono abbinati (solo regole)</H>
@@ -586,7 +623,8 @@ const SECTIONS: Section[] = [
           items={[
             'Premi “Importa Excel / Sheets” nella pagina Contatti.',
             'Carica un file .xlsx o .csv oppure incolla il link di un Google Sheet condiviso.',
-            'Indica il tipo (venditori, acquirenti, segnalatori…) e collega le colonne (nome, cognome, telefono, email, indirizzo, classe, note).',
+            'Indica il tipo (venditori, acquirenti, segnalatori…), se è vendita o locazione, e collega le colonne (nome, cognome, telefono, telefono 2, email, indirizzo, classe, motivazione, note).',
+            'I venditori con lo stesso telefono di un annuncio vengono collegati in automatico al loro immobile nella sezione Immobili.',
             'Controlla l’anteprima e conferma. I numeri già presenti non vengono duplicati.',
           ]}
         />

@@ -1,3 +1,4 @@
+import { valueProperty } from '@/lib/valuation';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
@@ -23,6 +24,13 @@ export async function GET(
         aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 },
         favorites: { where: { userId: session.userId }, select: { id: true } },
         opportunities: { where: { userId: session.userId } },
+        ownerContact: {
+          select: {
+            id: true, firstName: true, lastName: true, phone: true, phone2: true, rating: true, callStatus: true, motivation: true,
+            lastContactedAt: true, nextActivityAt: true, category: true,
+            interactions: { orderBy: { occurredAt: 'desc' }, take: 12, select: { id: true, channel: true, outcome: true, summary: true, phoneNumber: true, occurredAt: true } },
+          },
+        },
       },
     });
 
@@ -46,7 +54,8 @@ export async function GET(
       take: 6,
     });
 
-    return NextResponse.json({ property, comparables });
+    const valuation = await valueProperty(property).catch(() => null);
+    return NextResponse.json({ property, comparables, valuation });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

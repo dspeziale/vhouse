@@ -85,6 +85,12 @@ export function parseItalianDate(v: string | undefined): Date | null {
   }
   m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
   if (m) return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  // solo mese e anno, come nella consultazione dei valori dichiarati dell'Agenzia delle Entrate: "03/2026", "marzo 2026"
+  m = /^(\d{1,2})[/.-](\d{4})$/.exec(s);
+  if (m) return new Date(Date.UTC(Number(m[2]), Number(m[1]) - 1, 15));
+  const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+  m = /^([a-zà]{3})[a-zà]*\.?\s+(\d{4})$/i.exec(s);
+  if (m && MONTHS.includes(m[1].toLowerCase())) return new Date(Date.UTC(Number(m[2]), MONTHS.indexOf(m[1].toLowerCase()), 15));
   if (/^\d{5}(\.\d+)?$/.test(s)) {
     // seriale Excel (giorni dal 30/12/1899)
     const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * 86400000);

@@ -5,6 +5,27 @@ import { Bookmark, Building2, Clock, FileText, Gavel, MapPin, Phone, Sparkles, T
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import PropertyPhoto from '@/components/PropertyPhoto';
 
+const CALL_LABEL: Record<string, string> = {
+  DA_CONTATTARE: 'Da contattare',
+  CONTATTATO: 'Contattato',
+  INTERESSATO: 'Interessato',
+  APPUNTAMENTO: 'Appuntamento',
+  RICHIAMARE: 'Da richiamare',
+  NON_RISPONDE: 'Non risponde',
+  NON_INTERESSATO: 'Non interessato',
+  NUMERO_ERRATO: 'Numero errato',
+};
+const CALL_TONE: Record<string, string> = {
+  DA_CONTATTARE: 'bg-slate-100 text-slate-600',
+  CONTATTATO: 'bg-sky-50 text-sky-700',
+  INTERESSATO: 'bg-emerald-50 text-emerald-700',
+  APPUNTAMENTO: 'bg-emerald-50 text-emerald-700',
+  RICHIAMARE: 'bg-amber-50 text-amber-800',
+  NON_RISPONDE: 'bg-orange-50 text-orange-700',
+  NON_INTERESSATO: 'bg-rose-50 text-rose-700',
+  NUMERO_ERRATO: 'bg-slate-100 text-slate-500',
+};
+
 export interface PropertyItem {
   id: string;
   title: string;
@@ -37,6 +58,7 @@ export interface PropertyItem {
   auctionRounds?: number | null;
   auctionReductionPct?: number | null;
   occupancy?: string | null;
+  ownerContact?: { rating: string | null; callStatus: string | null; lastContactedAt: string | null; nextActivityAt: string | null } | null;
   zoneAvgSqm?: number | null;
   aiAnalyses: Array<{ opportunityScore: number; deviationPct: number }>;
   favorites: Array<{ id: string }>;
@@ -238,6 +260,20 @@ export default function PropertyCard({
           </p>
         )}
 
+        {(isPrivate || p.ownerContact) && (
+          <div className="relative z-10 mt-3 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            <span className={`rounded-md px-1.5 py-0.5 ${CALL_TONE[p.ownerContact?.callStatus || 'DA_CONTATTARE'] || CALL_TONE.DA_CONTATTARE}`}>
+              {CALL_LABEL[p.ownerContact?.callStatus || 'DA_CONTATTARE'] || p.ownerContact?.callStatus}
+              {p.ownerContact?.lastContactedAt ? ` · ${new Date(p.ownerContact.lastContactedAt).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}` : ''}
+            </span>
+            {p.ownerContact?.rating && <span className="rounded-md bg-[#0B192C] px-1.5 py-0.5 text-white">Classe {p.ownerContact.rating}</span>}
+            {p.ownerContact?.nextActivityAt && (
+              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                richiamo {new Date(p.ownerContact.nextActivityAt).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}
+              </span>
+            )}
+          </div>
+        )}
         {isPrivate && p.advertiserPhone && (
           <a
             href={`tel:${p.advertiserPhone}`}

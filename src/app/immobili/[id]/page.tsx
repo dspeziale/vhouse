@@ -8,6 +8,10 @@ import AppShell from '@/components/AppShell';
 import ListingContactsCard, { type ListingContact } from '@/components/ListingContactsCard';
 import ListingDocumentsCard, { type ListingDocument } from '@/components/ListingDocumentsCard';
 import AuctionDetailsCard from '@/components/AuctionDetailsCard';
+import PropertyNav from '@/components/PropertyNav';
+import ValuationStrip from '@/components/ValuationStrip';
+import OwnerCallPanel, { type OwnerContactInfo } from '@/components/OwnerCallPanel';
+import type { Valuation } from '@/lib/valuation';
 import type { AuctionDetails } from '@/lib/connectors/auction-extract';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import PhotoGallery from '@/components/PhotoGallery';
@@ -79,6 +83,7 @@ interface PropertyDetail {
   soldPrice?: number | null;
   soldAt?: string | null;
   auctionDetails?: AuctionDetails | null;
+  ownerContact?: OwnerContactInfo | null;
   images: string[];
   contractType: 'VENDITA' | 'AFFITTO';
   advertiserType: 'AGENZIA' | 'PRIVATO';
@@ -266,6 +271,7 @@ function PropertyDetailContent() {
   const params = useParams<{ id: string }>();
   const [property, setProperty] = useState<PropertyDetail | null>(null);
   const [comparables, setComparables] = useState<Comparable[]>([]);
+  const [valuation, setValuation] = useState<Valuation | null>(null);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
@@ -281,6 +287,7 @@ function PropertyDetailContent() {
         if (data) {
           setProperty(data.property);
           setComparables(data.comparables || []);
+          setValuation(data.valuation || null);
           setNotes(data.property?.privateNotes || '');
         }
         setLoading(false);
@@ -378,9 +385,12 @@ function PropertyDetailContent() {
           <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl" />
 
           <div className="relative">
-            <Link href="/ricerca" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white">
-              <ArrowLeft className="h-4 w-4" /> Torna alla ricerca
-            </Link>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Link href="/ricerca" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white">
+                <ArrowLeft className="h-4 w-4" /> Torna alla ricerca
+              </Link>
+              <PropertyNav id={property.id} contract={property.contractType} />
+            </div>
 
             <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
               <div className="min-w-0">
@@ -463,6 +473,8 @@ function PropertyDetailContent() {
               </div>
             </div>
 
+            {valuation && <ValuationStrip valuation={valuation} />}
+
             {property.advertiserType === 'PRIVATO' && property.advertiserPhone && (
               <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl bg-violet-600/90 p-3 sm:p-4">
                 <div className="min-w-0 flex-1">
@@ -484,6 +496,18 @@ function PropertyDetailContent() {
                   WhatsApp
                 </a>
               </div>
+            )}
+
+            {(property.advertiserType === 'PRIVATO' || property.ownerContact || property.advertiserPhone) && (
+              <OwnerCallPanel
+                key={property.id}
+                propertyId={property.id}
+                advertiserName={property.advertiserName}
+                advertiserPhone={property.advertiserPhone}
+                otherPhones={property.otherPhones}
+                owner={property.ownerContact ?? null}
+                onUpdated={(owner) => setProperty((p) => (p ? { ...p, ownerContact: owner } : p))}
+              />
             )}
 
             <div className="mt-6 flex flex-wrap gap-2 border-t border-white/10 pt-5">

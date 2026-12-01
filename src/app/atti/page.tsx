@@ -397,11 +397,47 @@ function UploadModal({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
     }
   }
 
+  // dati copiati dalla consultazione dei valori dichiarati (Agenzia delle Entrate) o da qualsiasi tabella
+  const [mode, setMode] = useState<'file' | 'paste'>('file');
+  const [pasted, setPasted] = useState('');
+  const [zoneDefault, setZoneDefault] = useState('');
+  const [zones, setZones] = useState<string[]>([]);
+  useEffect(() => {
+    fetch('/api/locations')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) =>
+        setZones(
+          ((d?.locations || []) as { name: string; type: string }[])
+            .filter((l) => l.type === 'QUARTIERE')
+            .map((l) => l.name)
+            .sort((a, b) => a.localeCompare(b, 'it'))
+        )
+      )
+      .catch(() => {});
+  }, []);
+
+  function onPaste() {
+    setError(null);
+    const lines = pasted.split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) return setError('Incolla almeno l’intestazione e una riga di dati.');
+    const sep = lines[0].includes('\t') ? '\t' : lines[0].includes(';') ? ';' : ',';
+    const split = (l: string) => l.split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
+    const headers = split(lines[0]);
+    const s: ParsedSheet = { fileName: 'Consultazione valori dichiarati (incollato)', headers, rows: lines.slice(1).map(split) };
+    setSheet(s);
+    setMapping(guessMapping(headers));
+  }
+
   const missing = FIELDS.filter((f) => f.required && !(mapping[f.key] >= 0));
-  const hasPlace = mapping.address >= 0 || mapping.zone >= 0 || mapping.cap >= 0;
+  const hasPlace = mapping.address >= 0 || mapping.zone >= 0 || mapping.cap >= 0 || Boolean(zoneDefault);
 
   function rowsFor(slice: string[][]) {
-    return slice.map((r) => Object.fromEntries(FIELDS.filter((f) => mapping[f.key] >= 0).map((f) => [f.key, r[mapping[f.key]] || undefined])));
+    return slice.map((r) => {
+      const o: Record<string, string | undefined> = Object.fromEntries(FIELDS.filter((f) => mapping[f.key] >= 0).map((f) => [f.key, r[mapping[f.key]] || undefined]));
+      // zona scelta per tutto l'elenco (la consultazione AdE è per area, senza indirizzo)
+      if (zoneDefault && !o.zone) o.zone = zoneDefault;
+      return o;
+    });
   }
 
   async function start() {
@@ -468,7 +504,52 @@ function UploadModal({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
     >
       <div className="space-y-4">
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{error}</p>}
-        {!sheet ? (
+        {!sheet && (
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+            {(
+              [
+                ['file', 'File Excel / CSV'],
+                ['paste', 'Copia dalla consultazione AdE'],
+              ] as const
+            ).map(([v, l]) => (
+              <button key={v} onClick={() => setMode(v)} className={`rounded-lg px-3 py-1.5 ${mode === v ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+        )}
+        {!sheet && mode === 'paste' ? (
+          <div className="space-y-2">
+            <p className="text-xs text-slate-600">
+              Dalla <b>consultazione dei valori immobiliari dichiarati</b> dell’Agenzia delle Entrate seleziona la tabella delle compravendite (con l’intestazione),
+              copiala e incollala qui. Vanno bene anche righe copiate da Excel o Google Sheets.
+            </p>
+            <textarea
+              value={pasted}
+              onChange={(e) => setPasted(e.target.value)}
+              rows={7}
+              placeholder={'Data\tCorrispettivo\tTipologia\tConsistenza\n03/2026\t€ 285.000\tA/2\t92 mq'}
+              className={`${inputCls} font-mono text-xs`}
+            />
+            <button className={primaryBtn} onClick={onPaste} disabled={!pasted.trim()}>
+              Leggi i dati incollati
+            </button>
+          </div>
+        ) : null}
+        {sheet && (
+          <label className="block">
+            <span className="mb-0.5 block text-[11px] font-bold text-slate-600">Zona a cui si riferiscono gli atti (se il file non ha zona, indirizzo o CAP)</span>
+            <select className={`${inputCls} py-2 text-xs`} value={zoneDefault} onChange={(e) => setZoneDefault(e.target.value)}>
+              <option value="">— nessuna —</option>
+              {zones.map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!sheet && mode === 'file' ? (
           <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 px-4 py-10 text-center hover:border-teal-400 hover:bg-teal-50/40">
             <Upload className="h-6 w-6 text-teal-600" />
             <span className="text-sm font-bold text-[#0B192C]">Scegli il file degli atti</span>

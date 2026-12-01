@@ -14,6 +14,20 @@ import {
   type FilterOptions,
   type FilterState,
 } from '@/components/PropertyFilters';
+import { saveNavList } from '@/lib/client/property-nav';
+
+const SORT_NAV_LABEL: Record<string, string> = {
+  score_desc: 'ordinati per Score',
+  recent: 'più recenti',
+  price_asc: 'prezzo crescente',
+  price_desc: 'prezzo decrescente',
+  sqm_asc: '€/mq crescente',
+  surface_desc: 'più grandi',
+  zone_asc: 'più sotto la media zona',
+  zone_desc: 'più sopra la media zona',
+  auction_soon: 'asta più vicina',
+  auction_discount: 'ribasso d’asta maggiore',
+};
 
 interface LocationOption {
   name: string;
@@ -81,6 +95,9 @@ export function usePropertySearch<T>(opts: {
           if (data) {
             const list = (data[itemsKey] || []) as T[];
             setItems(list);
+            // ordine dei risultati per le frecce ← → della scheda immobile
+            const ids = list.map((x) => (x as { id?: string }).id).filter(Boolean) as string[];
+            if (ids.length) saveNavList({ ids, query, label: SORT_NAV_LABEL[new URLSearchParams(query).get('sortBy') || ''] || 'risultati della ricerca' });
             setTotal(data.total ?? list.length);
           }
           if (facets) setCounts(facets);

@@ -1,0 +1,166 @@
+import type { Property, PropertyFeature, Location } from '@prisma/client';
+import { prisma } from './prisma';
+
+/**
+ * Valutazione in euro di un immobile in vendita, solo con regole:
+ * 1) OMI: la forchetta min–max €/mq della zona; la posizione nella forchetta dipende dalle caratteristiche
+ *    (stato, piano e ascensore, spazi esterni, box, classe energetica, tipologia). Caratteristiche scarse → verso il minimo,
+ *    caratteristiche alte → verso il massimo.
+ * 2) Prezzi reali: mediana €/mq degli atti di compravendita della stessa zona (ultimi 24 mesi, almeno 3 atti),
+ *    caricati da "Atti di vendita" (anche copiandoli dalla consultazione valori dichiarati dell'Agenzia delle Entrate).
+ * Lo scostamento % del prezzo richiesto dal valore stimato dice se è un affare (es. −15%).
+ */
+
+export interface ValuationFactor {
+  label: string;
+  /** spostamento nella forchetta OMI, in punti percentuali (−35…+25) */
+  delta: number;
+}
+
+export interface Valuation {
+  surfaceSqm: number;
+  askingPrice: number;
+  omi?: {
+    semester: string | null;
+    minSqm: number;
+    maxSqm: number;
+    /** 0 = caratteristiche scarse (minimo OMI), 100 = caratteristiche alte (massimo OMI) */
+    position: number;
+    estimateSqm: number;
+    min: number;
+    max: number;
+    estimate: number;
+    dealPct: number;
+    factors: ValuationFactor[];
+  };
+  sold?: {
+    medianSqm: number;
+    count: number;
+    months: number;
+    estimate: number;
+    dealPct: number;
+  };
+  /** perché manca una delle due valutazioni */
+  notes: string[];
+}
+
+type PropertyForValuation = Pick<Property, 'price' | 'surfaceSqm' | 'condition' | 'floor' | 'energyClass' | 'propertyType' | 'contractType' | 'locationId'> & {
+  features: PropertyFeature | null;
+  location: Pick<Location, 'omiMinSqm' | 'omiMaxSqm' | 'omiSemester' | 'name'> | null;
+};
+
+/** Piano dal testo dell'annuncio: "Terra", "T", "Rialzato", "S1", "3", "Ultimo". */
+function floorInfo(floor: string | null): { level: number | null; top: boolean } {
+  if (!floor) return { level: null, top: false };
+  const f = floor.toLowerCase();
+  if (/ultim|attic/.test(f)) return { level: 4, top: true };
+  if (/semi.?interr|seminterr|^s\d|interr/.test(f)) return { level: -1, top: false };
+  if (/terra|^t$|^pt$|rialz/.test(f)) return { level: 0, top: false };
+  const n = Number(/\d+/.exec(f)?.[0]);
+  return { level: Number.isFinite(n) ? n : null, top: false };
+}
+
+export function omiFactors(p: PropertyForValuation): ValuationFactor[] {
+  const out: ValuationFactor[] = [];
+  const add = (label: string, delta: number) => delta !== 0 && out.push({ label, delta });
+  switch (p.condition) {
+    case 'NUOVA_COSTRUZIONE':
+      add('Nuova costruzione', 30);
+      break;
+    case 'RISTRUTTURATO':
+      add('Ristrutturato', 25);
+      break;
+    case 'OTTIMO':
+      add('Ottimo stato', 20);
+      break;
+    case 'ABITABILE':
+      add('Abitabile, da rinfrescare', -15);
+      break;
+    case 'DA_RISTRUTTURARE':
+      add('Da ristrutturare', -35);
+      break;
+  }
+  const { level, top } = floorInfo(p.floor);
+  const lift = p.features?.hasElevator;
+  if (level !== null) {
+    if (level <= -1) add('Seminterrato', -20);
+    else if (level === 0) add('Piano terra', -5);
+    else if (level >= 2 && lift === false) add(`${level}° piano senza ascensore`, -10);
+    else if (level >= 2 && lift) add('Piano alto con ascensore', 5);
+    if (top) add('Ultimo piano', 5);
+  } else if (lift) add('Ascensore', 3);
+  if (p.features?.hasTerrace) add('Terrazzo', 8);
+  else if (p.features?.hasBalcony) add('Balcone', 3);
+  if (p.features?.hasGarden) add('Giardino', 8);
+  if (p.features?.hasGarage) add('Box auto', 5);
+  else if (p.features?.hasParking) add('Posto auto', 3);
+  const ec = (p.energyClass || '').toUpperCase().trim();
+  if (/^A/.test(ec)) add(`Classe energetica ${ec}`, 8);
+  else if (ec === 'B') add('Classe energetica B', 4);
+  else if (ec === 'G') add('Classe energetica G', -5);
+  if (p.propertyType === 'ATTICO') add('Attico', 10);
+  if (p.propertyType === 'LOFT') add('Loft', 3);
+  return out;
+}
+
+const round = (n: number, step = 1000) => Math.round(n / step) * step;
+const pct = (price: number, value: number) => Math.round(((price - value) / value) * 1000) / 10;
+
+export async function valueProperty(p: PropertyForValuation): Promise<Valuation | null> {
+  if (p.contractType !== 'VENDITA' || !p.surfaceSqm || p.surfaceSqm < 10 || !p.price) return null;
+  const v: Valuation = { surfaceSqm: p.surfaceSqm, askingPrice: p.price, notes: [] };
+
+  const minSqm = p.location?.omiMinSqm;
+  const maxSqm = p.location?.omiMaxSqm;
+  if (minSqm && maxSqm && maxSqm >= minSqm) {
+    const factors = omiFactors(p);
+    // si parte da metà forchetta (caratteristiche nella media)
+    const position = Math.max(0, Math.min(100, 50 + factors.reduce((s, f) => s + f.delta, 0)));
+    const estimateSqm = Math.round(minSqm + ((maxSqm - minSqm) * position) / 100);
+    const estimate = round(estimateSqm * p.surfaceSqm);
+    v.omi = {
+      semester: p.location?.omiSemester?.slice(0, 7) ?? null,
+      minSqm: Math.round(minSqm),
+      maxSqm: Math.round(maxSqm),
+      position,
+      estimateSqm,
+      min: round(minSqm * p.surfaceSqm),
+      max: round(maxSqm * p.surfaceSqm),
+      estimate,
+      dealPct: pct(p.price, estimate),
+      factors,
+    };
+  } else {
+    v.notes.push(p.location ? `Manca la quotazione OMI della zona ${p.location.name}: inseriscila in Analisi → Quotazioni OMI.` : 'Immobile senza zona collegata: nessuna quotazione OMI.');
+  }
+
+  if (p.locationId) {
+    const months = 24;
+    const deeds = await prisma.saleDeed.findMany({
+      where: { locationId: p.locationId, pricePerSqm: { gt: 0 }, deedDate: { gte: new Date(Date.now() - months * 31 * 86400000) } },
+      select: { pricePerSqm: true },
+    });
+    const vals = deeds.map((d) => d.pricePerSqm!).sort((a, b) => a - b);
+    if (vals.length >= 3) {
+      const mid = Math.floor(vals.length / 2);
+      const medianSqm = vals.length % 2 ? vals[mid] : Math.round((vals[mid - 1] + vals[mid]) / 2);
+      const estimate = round(medianSqm * p.surfaceSqm);
+      v.sold = { medianSqm, count: vals.length, months, estimate, dealPct: pct(p.price, estimate) };
+    } else {
+      v.notes.push(
+        vals.length
+          ? `Solo ${vals.length} ${vals.length === 1 ? 'atto' : 'atti'} di vendita nella zona: ne servono almeno 3 per i prezzi reali.`
+          : 'Nessun atto di vendita caricato per questa zona: caricali in Atti di vendita per avere i prezzi reali.'
+      );
+    }
+  }
+  return v.omi || v.sold || v.notes.length ? v : null;
+}
+
+/** Giudizio sintetico dallo scostamento: −15% o meno = ottimo affare. */
+export function dealLabel(dealPct: number): { label: string; tone: 'great' | 'good' | 'fair' | 'high' } {
+  if (dealPct <= -15) return { label: 'Ottimo affare', tone: 'great' };
+  if (dealPct <= -5) return { label: 'Buon prezzo', tone: 'good' };
+  if (dealPct < 5) return { label: 'In linea con il valore', tone: 'fair' };
+  return { label: 'Sopra il valore', tone: 'high' };
+}

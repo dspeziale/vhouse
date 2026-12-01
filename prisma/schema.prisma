@@ -250,6 +250,9 @@ model Property {
   listings      PropertyListing[]
   priceHistory  PropertyPriceHistory[]
   saleDeeds     SaleDeed[]
+  // proprietario (contatto CRM): stato delle chiamate, classe e richiami in testata alla scheda
+  ownerContactId String?  @map("owner_contact_id")
+  ownerContact   Contact? @relation("PropertyOwner", fields: [ownerContactId], references: [id], onDelete: SetNull)
   favorites     Favorite[]
   opportunities Opportunity[]
   aiAnalyses    AiAnalysis[]
@@ -264,6 +267,7 @@ model Property {
   @@index([latestScore])
   @@index([zoneDeviationPct])
   @@index([auctionDate])
+  @@index([ownerContactId])
   @@map("properties")
 }
 
@@ -434,6 +438,8 @@ model Contact {
   firstName          String          @map("first_name")
   lastName           String          @map("last_name")
   phone              String?
+  // secondo numero (es. "tel 2" dell'annuncio)
+  phone2             String?
   email              String?
   category           ContactCategory @default(POTENZIALE_VENDITORE)
   zoneOfInterest     String?         @map("zone_of_interest")
@@ -449,6 +455,12 @@ model Contact {
   rating             String?
   address            String?
   lastContactedAt    DateTime?       @map("last_contacted_at")
+  // esito dell'ultimo contatto: DA_CONTATTARE, CONTATTATO, NON_RISPONDE, NON_INTERESSATO, INTERESSATO, RICHIAMARE, NUMERO_ERRATO
+  callStatus         String?         @map("call_status")
+  // motivazione a vendere/comprare: FORTE, MEDIA, DEBOLE, NESSUNA
+  motivation         String?
+  // vendita o locazione (venditore che vende o affitta, acquirente che compra o cerca in affitto)
+  contractIntent     String?         @map("contract_intent")
   // lotto di importazione da Excel/Google Sheets (per ritrovare o annullare un import)
   importBatch        String?         @map("import_batch")
   notes              String?         @db.Text
@@ -461,6 +473,8 @@ model Contact {
   appointments  Appointment[]
   deals         Deal[]
   tasks         Task[]
+  // immobili di cui è proprietario (collegati per telefono o a mano)
+  ownedProperties Property[] @relation("PropertyOwner")
 
   @@index([category, commercialStatus])
   @@index([rating, nextActivityAt])
@@ -521,6 +535,9 @@ model ContactInteraction {
   channel     String   // TELEFONO, EMAIL, WHATSAPP, INCONTRO, SOPRALLUOGO
   summary     String   @db.Text
   outcome     String?
+  // numero chiamato e immobile di cui si è parlato
+  phoneNumber String?  @map("phone_number")
+  propertyId  String?  @map("property_id")
   occurredAt  DateTime @default(now()) @map("occurred_at")
 
   @@index([contactId, occurredAt])

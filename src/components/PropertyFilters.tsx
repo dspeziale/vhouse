@@ -70,6 +70,8 @@ export interface FilterState {
   minRounds: string;
   /** aste entro N giorni */
   auctionWithin: string;
+  /** privati: '' | DA_CONTATTARE | NON_RISPONDE | INTERESSATO | DUE (da richiamare oggi) */
+  callStatus: string;
 }
 
 export const EMPTY_FILTERS: FilterState = {
@@ -95,6 +97,7 @@ export const EMPTY_FILTERS: FilterState = {
   occupancy: '',
   minRounds: '',
   auctionWithin: '',
+  callStatus: '',
 };
 
 const VIEW_FLAG: Record<QuickView, string | null> = {
@@ -129,6 +132,8 @@ export function filtersToParams(f: FilterState): Record<string, string> {
   if (f.longOnMarket) p.longOnMarket = 'true';
   p.contract = f.contract || 'VENDITA';
   if (f.advertiser) p.advertiser = f.advertiser;
+  if (f.callStatus === 'DUE') p.callDue = 'true';
+  else if (f.callStatus) p.callStatus = f.callStatus;
   if (f.view === 'auctions') {
     set('occupancy', f.occupancy || '');
     set('minRounds', f.minRounds || '');
@@ -253,6 +258,8 @@ export function activeChips(f: FilterState): ActiveChip[] {
     chips.push({ key: `c-${c}`, label: CONDITION_LABEL[c] || c, clear: (s) => ({ ...s, conditions: s.conditions.filter((y) => y !== c) }) });
   if (f.longOnMarket) chips.push({ key: 'long', label: 'Online da 90+ giorni', clear: (s) => ({ ...s, longOnMarket: false }) });
   if (f.contract && f.contract !== 'VENDITA') chips.push({ key: 'contract', label: f.contract === 'AFFITTO' ? 'Affitti' : 'Vendite e affitti', clear: (s) => ({ ...s, contract: 'VENDITA' }) });
+  const CALLS: Record<string, string> = { DA_CONTATTARE: 'Da contattare', NON_RISPONDE: 'Non rispondono', INTERESSATO: 'Interessati', DUE: 'Da richiamare oggi' };
+  if (f.callStatus) chips.push({ key: 'call', label: CALLS[f.callStatus] || f.callStatus, clear: (s) => ({ ...s, callStatus: '' }) });
   const OCC: Record<string, string> = { LIBERO: 'Asta: libero', OCCUPATO_DEBITORE: 'Occupato dal debitore', OCCUPATO_TERZI: 'Occupato da terzi', OCCUPATO_ANY: 'Occupato' };
   if (f.view === 'auctions' && f.occupancy) chips.push({ key: 'occ', label: OCC[f.occupancy] || f.occupancy, clear: (s) => ({ ...s, occupancy: '' }) });
   if (f.view === 'auctions' && f.minRounds) chips.push({ key: 'rounds', label: `${f.minRounds}+ ribassi`, clear: (s) => ({ ...s, minRounds: '' }) });
@@ -399,6 +406,23 @@ export function SearchHero({
           );
         })}
       </div>
+
+      {filters.advertiser === 'PRIVATO' && (
+        <div className="relative mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-violet-300">Chiamate</span>
+          <Segmented
+            value={filters.callStatus || ''}
+            onChange={(v) => onChange({ ...filters, callStatus: v })}
+            options={[
+              ['', 'Tutti i privati'],
+              ['DA_CONTATTARE', 'Da contattare'],
+              ['NON_RISPONDE', 'Non rispondono'],
+              ['INTERESSATO', 'Interessati'],
+              ['DUE', 'Da richiamare oggi'],
+            ]}
+          />
+        </div>
+      )}
 
       {filters.view === 'auctions' && (
         <div className="relative mt-3 flex flex-wrap items-center gap-2">
