@@ -4,6 +4,7 @@ import { logAudit } from '@/lib/audit';
 import { jobs, runCrawl, type CrawlJob } from '@/lib/connectors/crawl-runner';
 import { ListingChecker } from '@/lib/connectors/listing-check';
 import { ingestPropertiesForSource } from '@/lib/connectors/importer';
+import { fillMissingDetails } from '@/lib/connectors/fill-details';
 import { getAllowedDomains, hostMatches } from '@/lib/connectors/web-crawler';
 
 /**
@@ -247,6 +248,7 @@ async function executeRefresh(
         await ingestPropertiesForSource('web-crawler', same, notifyUserId).catch(() => undefined);
       } else {
         if (r.images?.length) await prisma.property.update({ where: { id: l.propertyId }, data: { images: r.images } }).catch(() => undefined);
+        if (r.items?.[0]) await fillMissingDetails(l.propertyId, r.items[0]).catch(() => undefined);
         await prisma.propertyListing.update({
           where: { id: l.id },
           data: {

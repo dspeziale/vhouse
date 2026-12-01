@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
+import { nextRecall } from '@/lib/contact-rating';
 
 export async function POST(
   req: Request,
@@ -24,6 +25,14 @@ export async function POST(
         outcome: outcome || null,
       },
       include: { user: { select: { name: true } } },
+    });
+
+    // ultimo contatto e prossimo richiamo secondo la classe (A 7 gg, B 15, C 30, D 90)
+    const contact = await prisma.contact.findUnique({ where: { id }, select: { rating: true } });
+    const now = new Date();
+    await prisma.contact.update({
+      where: { id },
+      data: { lastContactedAt: now, ...(contact?.rating ? { nextActivityAt: nextRecall(contact.rating, now) } : {}) },
     });
 
     return NextResponse.json({ interaction }, { status: 201 });

@@ -4,5 +4,7 @@ export async function register() {
     startSourceMonitorScheduler();
     const { startPropertyRefreshScheduler } = await import('@/lib/refresh/scheduler');
     startPropertyRefreshScheduler();
+    const { startRecallScheduler } = await import('@/lib/recall/scheduler');
+    startRecallScheduler();
   }
 }

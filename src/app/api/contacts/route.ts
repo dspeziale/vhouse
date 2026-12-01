@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
+import type { Prisma } from '@prisma/client';
+import { parsePaging } from '@/lib/paging';
+import { CATEGORY_GROUPS, nextRecall } from '@/lib/contact-rating';
+
+const SORTS = ['updatedAt', 'createdAt', 'name', 'nextActivityAt', 'budgetOrPrice', 'rating'] as const;
 
 const contactSchema = z.object({
   firstName: z.string().min(2),
@@ -16,7 +21,10 @@ const contactSchema = z.object({
     'INVESTITORE',
     'COLLABORATORE',
     'AGENZIA',
+    'SEGNALATORE',
   ]),
+  rating: z.enum(['A', 'B', 'C', 'D']).optional(),
+  address: z.string().optional(),
   zoneOfInterest: z.string().optional(),
   propertyType: z.string().optional(),
   budgetOrPrice: z.number().int().optional(),
@@ -29,36 +37,84 @@ const contactSchema = z.object({
 export async function GET(req: Request) {
   try {
     await requireAuth();
-    const { searchParams } = new URL(req.url);
-    const category = searchParams.get('category');
-    const q = searchParams.get('q')?.trim();
+    const params = new URL(req.url).searchParams;
+    const category = params.get('category');
+    const group = params.get('group');
+    const rating = params.get('rating');
+    const due = params.get('due'); // 'today' | 'overdue'
+    const q = params.get('q')?.trim();
 
-    const contacts = await prisma.contact.findMany({
-      where: {
-        ...(category ? { category: category as never } : {}),
-        ...(q
-          ? {
-              OR: [
-                { firstName: { contains: q, mode: 'insensitive' } },
-                { lastName: { contains: q, mode: 'insensitive' } },
-                { zoneOfInterest: { contains: q, mode: 'insensitive' } },
-                { email: { contains: q, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
+    const categories = category ? [category] : group && CATEGORY_GROUPS[group] ? CATEGORY_GROUPS[group] : null;
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const base: Prisma.ContactWhereInput = {
+      ...(categories ? { category: { in: categories as never } } : {}),
+      ...(q
+        ? {
+            OR: [
+              { firstName: { contains: q, mode: 'insensitive' } },
+              { lastName: { contains: q, mode: 'insensitive' } },
+              { zoneOfInterest: { contains: q, mode: 'insensitive' } },
+              { email: { contains: q, mode: 'insensitive' } },
+              { phone: { contains: q.replace(/\s/g, '') } },
+              { address: { contains: q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+    const where: Prisma.ContactWhereInput = {
+      ...base,
+      ...(rating ? { rating: rating === 'none' ? null : rating } : {}),
+      ...(due === 'today' ? { nextActivityAt: { lte: endOfToday } } : due === 'overdue' ? { nextActivityAt: { lt: startOfToday } } : {}),
+    };
+
+    const include = {
+      buyerProfile: true,
+      sellerProfile: true,
+      _count: { select: { deals: true, appointments: true, interactions: true } },
+    } as const;
+
+    // senza "page": elenco completo (menu a tendina di trattative e agenda)
+    if (!params.get('page')) {
+      const contacts = await prisma.contact.findMany({ where, include, orderBy: { updatedAt: 'desc' } });
+      return NextResponse.json({ contacts, total: contacts.length });
+    }
+
+    const p = parsePaging(params, SORTS, 'updatedAt');
+    const orderBy: Prisma.ContactOrderByWithRelationInput[] =
+      p.sort === 'name'
+        ? [{ lastName: p.dir }, { firstName: p.dir }]
+        : p.sort === 'nextActivityAt'
+          ? [{ nextActivityAt: { sort: p.dir, nulls: 'last' } }]
+          : p.sort === 'budgetOrPrice'
+            ? [{ budgetOrPrice: { sort: p.dir, nulls: 'last' } }]
+            : [{ [p.sort]: p.dir }];
+    const [contacts, total, byCategory, byRating, dueToday, overdue] = await Promise.all([
+      prisma.contact.findMany({ where, include, orderBy, skip: p.skip, take: p.pageSize }),
+      prisma.contact.count({ where }),
+      prisma.contact.groupBy({ by: ['category'], where: { ...base, category: undefined, ...(q ? { OR: base.OR } : {}) }, _count: { id: true } }),
+      prisma.contact.groupBy({ by: ['rating'], where: base, _count: { id: true } }),
+      prisma.contact.count({ where: { ...base, nextActivityAt: { lte: endOfToday } } }),
+      prisma.contact.count({ where: { ...base, nextActivityAt: { lt: startOfToday } } }),
+    ]);
+    return NextResponse.json({
+      contacts,
+      rows: contacts,
+      total,
+      counts: {
+        category: Object.fromEntries(byCategory.map((c) => [c.category, c._count.id])),
+        rating: Object.fromEntries(byRating.map((r) => [r.rating ?? 'none', r._count.id])),
+        dueToday,
+        overdue,
       },
-      include: {
-        buyerProfile: true,
-        sellerProfile: true,
-        _count: { select: { deals: true, appointments: true, interactions: true } },
-      },
-      orderBy: { updatedAt: 'desc' },
     });
-
-    return NextResponse.json({ contacts });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    console.error('GET /api/contacts error:', err);
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
 }
@@ -81,6 +137,7 @@ export async function POST(req: Request) {
         ...d,
         email: d.email || null,
         gdprConsentAt: new Date(),
+        nextActivityAt: nextRecall(d.rating),
         ...(isBuyer
           ? {
               buyerProfile: {

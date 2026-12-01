@@ -6,6 +6,7 @@ import type { NormalizedPropertyInput } from './types';
 import { approximateCoordinates } from './geo-fallback';
 import { matchNewProperties } from '@/lib/matching';
 import { cleanText } from './listing-extract';
+import { fillMissingDetails } from './fill-details';
 
 export interface ImportSummary {
   fetched: number;
@@ -97,6 +98,9 @@ export async function ingestPropertiesForSource(
                   : existingListing.property.status,
           },
         });
+
+        // caratteristiche nuove dalla scheda (locali, bagni, piano, dotazioni…): solo i campi vuoti
+        await fillMissingDetails(existingListing.propertyId, item).catch(() => undefined);
 
         if (priceChanged) {
           const changePct = Number((((item.price - oldPrice) / oldPrice) * 100).toFixed(1));

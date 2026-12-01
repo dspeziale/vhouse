@@ -7,6 +7,7 @@ import AppShell from '@/components/AppShell';
 import PropertyCard, { type PropertyItem } from '@/components/PropertyCard';
 import {
   ArrowUpRight,
+  BellRing,
   Briefcase,
   Building2,
   Calendar,
@@ -39,6 +40,7 @@ interface DashboardData {
     pendingTasksCount: number;
     auctionsCount: number;
     removedCount: number;
+    recallsDue: number;
   };
   scoreBuckets: Array<{ from: number; to: number; count: number }>;
   lastRefresh: {
@@ -347,7 +349,8 @@ export default function DashboardPage() {
           <div>
             <SectionTitle title="Acquisizione e agenda" href="/crm/venditori" cta="CRM venditori" />
             <div className="grid grid-cols-2 gap-3">
-              <StatTile href="/crm/venditori" icon={Briefcase} label="Proprietari" value={k.sellerContactsCount} hint="potenziali venditori" />
+              <StatTile href="/contatti?due=today" icon={BellRing} label="Da richiamare oggi" value={k.recallsDue} hint="secondo la classe A–D" tone={k.recallsDue ? 'rose' : 'slate'} />
+              <StatTile href="/contatti?group=venditori" icon={Briefcase} label="Proprietari" value={k.sellerContactsCount} hint="potenziali venditori" />
               <StatTile href="/crm/acquirenti" icon={Users} label="Acquirenti" value={k.buyerContactsCount} hint="profili di ricerca" tone="teal" />
               <StatTile href="/crm/venditori" icon={CheckSquare} label="Incarichi" value={k.acquiredMandatesCount} hint="acquisiti" tone="sky" />
               <StatTile href="/agenda" icon={Calendar} label="Appuntamenti" value={k.upcomingAppointments} hint={`${k.pendingTasksCount} attività aperte`} tone="amber" />

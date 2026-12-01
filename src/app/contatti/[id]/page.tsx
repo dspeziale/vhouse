@@ -15,6 +15,8 @@ import {
   heroPrimaryBtn,
   inputCls,
   phoneDigits,
+  RatingBadge,
+  recallLabel,
 } from '@/components/crm/ui';
 import {
   ArrowLeft,
@@ -37,6 +39,7 @@ import {
   Target,
   Trash2,
   Users,
+  BellRing,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -54,6 +57,10 @@ interface ContactDetail {
   commercialStatus: string;
   notes: string | null;
   createdAt: string;
+  rating: string | null;
+  address: string | null;
+  nextActivityAt: string | null;
+  lastContactedAt: string | null;
   buyerProfile: {
     id: string;
     minBudget: number | null;
@@ -221,6 +228,18 @@ function ContactDetailContent() {
     }
   }
 
+  async function patchContact(data: Record<string, unknown>, okMsg: string) {
+    const res = await fetch(`/api/contacts/${params.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) {
+      setMsg(okMsg);
+      reload();
+    }
+  }
+
   async function saveNotes() {
     const res = await fetch(`/api/contacts/${params.id}`, {
       method: 'PATCH',
@@ -274,6 +293,7 @@ function ContactDetailContent() {
               <Avatar firstName={contact.firstName} lastName={contact.lastName} category={contact.category} size="lg" />
               <span className="min-w-0">
                 <span className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                  {contact.rating && <RatingBadge rating={contact.rating} size="md" />}
                   <CategoryBadge category={contact.category} dark />
                   {buyer?.isInvestor && <span className="rounded-md bg-violet-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-violet-100">Investitore</span>}
                   {contact.commercialStatus && (
@@ -544,6 +564,50 @@ function ContactDetailContent() {
           </div>
 
           <aside className="space-y-6 lg:sticky lg:top-20">
+            <Panel title="Classe e richiamo" icon={BellRing}>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[
+                  ['A', 'ogni 7 gg'],
+                  ['B', 'ogni 15 gg'],
+                  ['C', 'ogni mese'],
+                  ['D', 'ogni 3 mesi'],
+                ].map(([r, hint]) => {
+                  const active = contact.rating === r;
+                  return (
+                    <button
+                      key={r}
+                      onClick={() => patchContact({ rating: active ? null : r }, active ? 'Classe rimossa.' : `Classe ${r}: prossimo richiamo ricalcolato.`)}
+                      className={`rounded-xl border px-1 py-2 text-center transition ${
+                        active ? 'border-[#0B192C] bg-[#0B192C] text-white' : 'border-slate-200 text-slate-700 hover:border-teal-500'
+                      }`}
+                    >
+                      <span className="block text-base font-extrabold">{r}</span>
+                      <span className={`block text-[10px] ${active ? 'text-slate-300' : 'text-slate-500'}`}>{hint}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {(() => {
+                const rl = recallLabel(contact.nextActivityAt, now);
+                return rl ? <p className={`mt-3 rounded-lg px-2.5 py-1.5 text-xs font-bold ${rl.tone}`}>{rl.text}</p> : null;
+              })()}
+              <label className="mt-3 block text-[11px] text-slate-500">
+                Prossimo richiamo
+                <input
+                  type="date"
+                  value={contact.nextActivityAt ? contact.nextActivityAt.slice(0, 10) : ''}
+                  onChange={(e) => patchContact({ nextActivityAt: e.target.value ? `${e.target.value}T09:00:00` : null }, 'Data del richiamo aggiornata.')}
+                  className={`${inputCls} mt-1 py-2`}
+                />
+              </label>
+              <p className="mt-2 text-[11px] text-slate-500">
+                {contact.lastContactedAt
+                  ? `Ultimo contatto registrato il ${new Date(contact.lastContactedAt).toLocaleDateString('it-IT')}. `
+                  : 'Nessun contatto registrato. '}
+                Registrando un contatto nello storico il richiamo si sposta in avanti secondo la classe.
+              </p>
+            </Panel>
+
             <Panel title="Recapiti" icon={Phone}>
               <div className="space-y-2">
                 {contact.phone ? (
@@ -561,6 +625,11 @@ function ContactDetailContent() {
                   <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-400">Email non indicata</p>
                 )}
               </div>
+              {contact.address && (
+                <p className="mt-2 flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" /> {contact.address}
+                </p>
+              )}
               <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-teal-50 p-2.5 text-[11px] text-teal-900">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>

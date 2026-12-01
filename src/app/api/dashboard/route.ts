@@ -70,11 +70,14 @@ export async function GET() {
 
     // Indicatori aggiuntivi per la nuova dashboard
     const ACTIVE = { status: { notIn: ['ARCHIVED', 'REMOVED'] as ('ARCHIVED' | 'REMOVED')[] } };
-    const [auctionsCount, removedCount, scored, lastRefresh] = await Promise.all([
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    const [auctionsCount, removedCount, scored, lastRefresh, recallsDue] = await Promise.all([
       prisma.property.count({ where: { ...ACTIVE, title: { startsWith: '[ASTA]' } } }),
       prisma.property.count({ where: { status: 'REMOVED' } }),
       prisma.property.findMany({ where: { ...ACTIVE, latestScore: { not: null } }, select: { latestScore: true } }),
       prisma.refreshRun.findFirst({ where: { status: { in: ['DONE', 'RUNNING'] } }, orderBy: { startedAt: 'desc' } }),
+      prisma.contact.count({ where: { nextActivityAt: { lte: endOfToday } } }),
     ]);
     // distribuzione degli Opportunity Score in fasce di 10 punti
     const scoreBuckets = Array.from({ length: 10 }, (_, i) => ({ from: i * 10, to: i * 10 + 9, count: 0 }));
@@ -115,6 +118,7 @@ export async function GET() {
         pendingTasksCount,
         auctionsCount,
         removedCount,
+        recallsDue,
       },
       scoreBuckets,
       lastRefresh,

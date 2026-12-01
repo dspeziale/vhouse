@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Briefcase, Building, Handshake, Home, TrendingUp, UserRound, X, type LucideIcon } from 'lucide-react';
+import { Briefcase, Building, Handshake, Home, Megaphone, TrendingUp, UserRound, X, type LucideIcon } from 'lucide-react';
 
 /* Elementi condivisi delle pagine CRM e contatti (stesso linguaggio visivo di ricerca e dashboard). */
 
@@ -18,9 +18,10 @@ export const CATEGORY_META: Record<string, { label: string; plural: string; icon
   INVESTITORE: { label: 'Investitore', plural: 'Investitori', icon: TrendingUp, tone: 'bg-violet-50 text-violet-800', avatar: 'bg-violet-600' },
   COLLABORATORE: { label: 'Collaboratore', plural: 'Collaboratori', icon: Handshake, tone: 'bg-amber-50 text-amber-800', avatar: 'bg-amber-600' },
   AGENZIA: { label: 'Agenzia', plural: 'Agenzie', icon: Building, tone: 'bg-slate-100 text-slate-700', avatar: 'bg-slate-700' },
+  SEGNALATORE: { label: 'Segnalatore', plural: 'Segnalatori', icon: Megaphone, tone: 'bg-rose-50 text-rose-800', avatar: 'bg-rose-600' },
 };
 
-export const CATEGORY_ORDER = ['PROPRIETARIO', 'POTENZIALE_VENDITORE', 'ACQUIRENTE', 'INVESTITORE', 'COLLABORATORE', 'AGENZIA'];
+export const CATEGORY_ORDER = ['PROPRIETARIO', 'POTENZIALE_VENDITORE', 'ACQUIRENTE', 'INVESTITORE', 'SEGNALATORE', 'COLLABORATORE', 'AGENZIA'];
 
 export function categoryMeta(category: string) {
   return CATEGORY_META[category] || { label: category, plural: category, icon: UserRound, tone: 'bg-slate-100 text-slate-700', avatar: 'bg-slate-500' };
@@ -180,4 +181,35 @@ export const eur = (n: number) => `€${n.toLocaleString('it-IT')}`;
 export function daysSince(date: string | Date, now: number): number {
   if (!now) return 0;
   return Math.max(0, Math.floor((now - new Date(date).getTime()) / 86400000));
+}
+
+/** Badge della classe A–D con colore per urgenza. */
+export const RATING_TONE: Record<string, string> = {
+  A: 'bg-rose-600 text-white',
+  B: 'bg-amber-500 text-white',
+  C: 'bg-sky-600 text-white',
+  D: 'bg-slate-500 text-white',
+};
+
+export function RatingBadge({ rating, size = 'sm' }: { rating?: string | null; size?: 'sm' | 'md' }) {
+  if (!rating) return null;
+  const dims = size === 'md' ? 'h-7 w-7 text-sm' : 'h-5 w-5 text-[11px]';
+  return (
+    <span className={`inline-grid shrink-0 place-items-center rounded-md font-extrabold ${dims} ${RATING_TONE[rating] || 'bg-slate-400 text-white'}`} title={`Classe ${rating}`}>
+      {rating}
+    </span>
+  );
+}
+
+/** "Richiamare oggi", "in ritardo di 3 giorni", "tra 5 giorni". */
+export function recallLabel(next: string | null | undefined, now: number): { text: string; tone: string } | null {
+  if (!next || !now) return null;
+  const startToday = new Date(now);
+  startToday.setHours(0, 0, 0, 0);
+  const d = new Date(next);
+  d.setHours(0, 0, 0, 0);
+  const diff = Math.round((d.getTime() - startToday.getTime()) / 86400000);
+  if (diff < 0) return { text: `richiamo in ritardo di ${-diff} ${diff === -1 ? 'giorno' : 'giorni'}`, tone: 'bg-rose-50 text-rose-700' };
+  if (diff === 0) return { text: 'da richiamare oggi', tone: 'bg-amber-50 text-amber-800' };
+  return { text: `richiamo tra ${diff} ${diff === 1 ? 'giorno' : 'giorni'}`, tone: 'bg-slate-100 text-slate-600' };
 }

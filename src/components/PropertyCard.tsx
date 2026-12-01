@@ -13,6 +13,9 @@ export interface PropertyItem {
   surfaceSqm: number;
   pricePerSqm: number;
   rooms: number | null;
+  bathrooms?: number | null;
+  bedrooms?: number | null;
+  floor?: string | null;
   condition: string;
   comune: string;
   municipio: string | null;
@@ -177,6 +180,14 @@ export default function PropertyCard({
             <p className="text-[10px] text-slate-500">locali</p>
           </div>
         </div>
+
+        {(p.bedrooms || p.bathrooms || p.floor) && (
+          <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
+            {p.bedrooms ? <span>{p.bedrooms} {p.bedrooms === 1 ? 'camera' : 'camere'}</span> : null}
+            {p.bathrooms ? <span>{p.bathrooms} {p.bathrooms === 1 ? 'bagno' : 'bagni'}</span> : null}
+            {p.floor ? <span>piano {p.floor.toLowerCase()}</span> : null}
+          </p>
+        )}
 
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">

@@ -542,7 +542,7 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
       price,
       surfaceSqm: surface,
       rooms: roomsM ? Number(roomsM[1] || roomsM[2]) : undefined,
-      bathrooms: bathM ? Number(bathM[1] || bathM[2]) : undefined,
+      bathrooms: bathM && Number(bathM[1] || bathM[2]) > 0 ? Number(bathM[1] || bathM[2]) : undefined,
       description: description.slice(0, 2000),
       propertyType: isLand ? 'TERRENO' : detectPropertyType(`${labeledType} ${title}`),
       comune: geo.comune,

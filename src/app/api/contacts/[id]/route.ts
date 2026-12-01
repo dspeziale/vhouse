@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
+import { isRating, nextRecall } from '@/lib/contact-rating';
 
 export async function GET(
   _req: Request,
@@ -87,6 +88,16 @@ export async function PATCH(
         ...(typeof body.commercialStatus === 'string' ? { commercialStatus: body.commercialStatus } : {}),
         ...(typeof body.phone === 'string' ? { phone: body.phone } : {}),
         ...(typeof body.email === 'string' ? { email: body.email } : {}),
+        ...(typeof body.address === 'string' ? { address: body.address } : {}),
+        ...(typeof body.zoneOfInterest === 'string' ? { zoneOfInterest: body.zoneOfInterest } : {}),
+        // nuova classe: il prossimo richiamo riparte dall'ultimo contatto (o da oggi)
+        ...(body.rating !== undefined
+          ? {
+              rating: isRating(body.rating) ? body.rating.toUpperCase() : null,
+              nextActivityAt: isRating(body.rating) ? nextRecall(body.rating, (await prisma.contact.findUnique({ where: { id }, select: { lastContactedAt: true } }))?.lastContactedAt ?? new Date()) : null,
+            }
+          : {}),
+        ...(body.nextActivityAt !== undefined ? { nextActivityAt: body.nextActivityAt ? new Date(body.nextActivityAt) : null } : {}),
       },
     });
 

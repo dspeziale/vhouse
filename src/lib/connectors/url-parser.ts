@@ -1,6 +1,7 @@
 import { extractListingContacts } from './contact-extract';
 import { AUCTION_HOST_RE, extractListingDocuments } from './document-extract';
 import { extractListingImages } from './image-extract';
+import { extractListingDetails } from './details-extract';
 import type { NormalizedPropertyInput } from './types';
 import type { PropertyType } from '@prisma/client';
 import crypto from 'crypto';
@@ -330,6 +331,14 @@ export function extractPropertiesFromBody(
       if (contacts.length) items[0].contacts = contacts;
     } catch {
       // contatti non estraibili: l'annuncio resta valido
+    }
+    try {
+      // caratteristiche (locali, camere, bagni, piano, classe energetica, dotazioni): solo i campi mancanti
+      const d = extractListingDetails(body, items[0].title);
+      const it = items[0] as unknown as Record<string, unknown>;
+      for (const [k, v] of Object.entries(d)) if (v !== undefined && (it[k] === undefined || it[k] === null)) it[k] = v;
+    } catch {
+      // caratteristiche non estraibili
     }
     try {
       const images = extractListingImages(body, parsed);

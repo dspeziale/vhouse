@@ -15,7 +15,7 @@ import {
   primaryBtn,
   secondaryBtn,
 } from '@/components/crm/ui';
-import { AlertTriangle, Building2, Clock, Coins, Handshake, Plus, Search, Target, UsersRound, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Building2, Clock, Coins, Handshake, ListChecks, Plus, Search, Target, UsersRound, X, type LucideIcon } from 'lucide-react';
 
 interface Stage {
   id: string;
@@ -53,6 +53,7 @@ const PIPELINE_COPY = {
     subtitle: 'Dai proprietari da contattare fino all’incarico firmato. Trascina le card per cambiare fase.',
     categories: ['PROPRIETARIO', 'POTENZIALE_VENDITORE'],
     other: { href: '/crm/acquirenti', label: 'Pipeline acquirenti' },
+    list: { href: '/contatti?group=venditori', label: 'Elenco venditori, classi e import' },
   },
   ACQUIRENTI: {
     eyebrow: 'CRM acquirenti',
@@ -60,6 +61,7 @@ const PIPELINE_COPY = {
     subtitle: 'Dalla richiesta dell’acquirente fino al rogito. Trascina le card per cambiare fase.',
     categories: ['ACQUIRENTE', 'INVESTITORE'],
     other: { href: '/crm/venditori', label: 'Pipeline venditori' },
+    list: { href: '/contatti?group=acquirenti', label: 'Elenco acquirenti, classi e import' },
   },
 } as const;
 
@@ -208,6 +210,9 @@ export default function KanbanBoard({ pipelineType }: { pipelineType: 'VENDITORI
             <button onClick={() => openNew()} className={heroPrimaryBtn}>
               <Plus className="h-4 w-4" /> Nuova trattativa
             </button>
+            <Link href={copy.list.href} className={heroGhostBtn}>
+              <ListChecks className="h-4 w-4" /> {copy.list.label}
+            </Link>
             <Link href={copy.other.href} className={heroGhostBtn}>
               <UsersRound className="h-4 w-4" /> {copy.other.label}
             </Link>

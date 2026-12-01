@@ -6,6 +6,7 @@ import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import { matchNewProperties } from '@/lib/matching';
 import { Prisma } from '@prisma/client';
 import { ListingChecker } from '@/lib/connectors/listing-check';
+import { fillMissingDetails } from '@/lib/connectors/fill-details';
 import { cleanText, detectPropertyType } from '@/lib/connectors/listing-extract';
 
 /** Converte le entità HTML rimaste in titoli e descrizioni già salvati. */
@@ -55,7 +56,7 @@ async function runRetypeLand(job: MaintenanceJob) {
  * così l'intervallo di cortesia per sito non rallenta il totale.
  */
 async function runContactsBackfill(job: MaintenanceJob, all: boolean, auctionsOnly = false, imagesOnly = false) {
-  const result: Record<string, number> = { listings: 0, withContacts: 0, noContacts: 0, withDocuments: 0, documents: 0, withImages: 0, images: 0, failed: 0 };
+  const result: Record<string, number> = { listings: 0, withContacts: 0, noContacts: 0, withDocuments: 0, documents: 0, withImages: 0, images: 0, detailsFilled: 0, failed: 0 };
   const listings = await prisma.propertyListing.findMany({
     where: {
       originalUrl: { not: null },
@@ -99,6 +100,7 @@ async function runContactsBackfill(job: MaintenanceJob, all: boolean, auctionsOn
           },
         });
       }
+      if (r.items?.[0] && (await fillMissingDetails(l.propertyId, r.items[0]))) result.detailsFilled++;
       if (r.images?.length) {
         await prisma.property.update({ where: { id: l.propertyId }, data: { images: r.images } });
         result.withImages++;
@@ -207,7 +209,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
@@ -217,8 +219,8 @@ export async function POST(req: Request) {
       ? runCleanText(job)
       : retypeLand
       ? runRetypeLand(job)
-      : contacts || auctionDocuments || images
-      ? runContactsBackfill(job, Boolean(all), Boolean(auctionDocuments), Boolean(images))
+      : contacts || auctionDocuments || images || details
+      ? runContactsBackfill(job, Boolean(all || details), Boolean(auctionDocuments), Boolean(images))
       : runMaintenance(Boolean(match), job))
       .then(async (result) => {
         job.status = 'DONE';
