@@ -1,6 +1,6 @@
 {
   "name": "case",
-  "version": "0.0.18",
+  "version": "0.0.20",
   "private": true,
   "scripts": {
     "version:bump": "node scripts/bump-version.mjs",

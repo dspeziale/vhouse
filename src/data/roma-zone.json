@@ -530,11 +530,13 @@
    "municipio": "Municipio I",
    "cap": "00195",
    "postalCodes": [
+    "00135",
     "00136",
+    "00194",
     "00195"
    ],
-   "latitude": 41.916403,
-   "longitude": 12.462793
+   "latitude": 41.917045,
+   "longitude": 12.462737
   },
   {
    "code": "Q.XVI",
@@ -571,11 +573,14 @@
    "name": "Tor di Quinto",
    "officialName": "Quartiere XVIII Tor di Quinto",
    "kind": "Quartiere",
-   "municipio": null,
-   "cap": null,
-   "postalCodes": [],
-   "latitude": 41.943455,
-   "longitude": 12.479463
+   "municipio": "Municipio XV",
+   "cap": "00191",
+   "postalCodes": [
+    "00135",
+    "00191"
+   ],
+   "latitude": 41.942979,
+   "longitude": 12.472332
   },
   {
    "code": "Q.XIX",
@@ -828,11 +833,13 @@
    "name": "Tor di Quinto",
    "officialName": "Suburbio I Tor di Quinto",
    "kind": "Suburbio",
-   "municipio": null,
-   "cap": null,
-   "postalCodes": [],
-   "latitude": 41.959195,
-   "longitude": 12.465894
+   "municipio": "Municipio XV",
+   "cap": "00189",
+   "postalCodes": [
+    "00189"
+   ],
+   "latitude": 41.961875,
+   "longitude": 12.45543
   },
   {
    "code": "S.VII",
@@ -900,8 +907,8 @@
    "postalCodes": [
     "00135"
    ],
-   "latitude": 41.942203,
-   "longitude": 12.423783
+   "latitude": 41.94226,
+   "longitude": 12.424136
   },
   {
    "code": "Z.I",
@@ -1498,90 +1505,106 @@
    "name": "La Storta",
    "officialName": "Zona LI La Storta",
    "kind": "Zona",
-   "municipio": "Municipio XIV",
+   "municipio": "Municipio XV",
    "cap": "00123",
    "postalCodes": [
     "00123"
    ],
-   "latitude": 41.996604,
-   "longitude": 12.384061
+   "latitude": 42.007777,
+   "longitude": 12.380519
   },
   {
    "code": "Z.LII",
    "name": "Cesano",
    "officialName": "Zona LII Cesano",
    "kind": "Zona",
-   "municipio": null,
-   "cap": null,
-   "postalCodes": [],
-   "latitude": 42.067467,
-   "longitude": 12.32655
+   "municipio": "Municipio XV",
+   "cap": "00123",
+   "postalCodes": [
+    "00123"
+   ],
+   "latitude": 42.042887,
+   "longitude": 12.311723
   },
   {
    "code": "Z.LIII",
    "name": "Tomba di Nerone",
    "officialName": "Zona LIII Tomba di Nerone",
    "kind": "Zona",
-   "municipio": "Municipio XIV",
-   "cap": "00135",
-   "postalCodes": [],
-   "latitude": 41.963416,
-   "longitude": 12.409582
+   "municipio": "Municipio XV",
+   "cap": "00189",
+   "postalCodes": [
+    "00189"
+   ],
+   "latitude": 41.965893,
+   "longitude": 12.442934
   },
   {
    "code": "Z.LIV",
    "name": "La Giustiniana",
    "officialName": "Zona LIV La Giustiniana",
    "kind": "Zona",
-   "municipio": null,
-   "cap": null,
-   "postalCodes": [],
-   "latitude": 41.989194,
-   "longitude": 12.422754
+   "municipio": "Municipio XV",
+   "cap": "00189",
+   "postalCodes": [
+    "00189"
+   ],
+   "latitude": 41.984847,
+   "longitude": 12.417398
   },
   {
    "code": "Z.LV",
    "name": "Isola Farnese",
    "officialName": "Zona LV Isola Farnese",
    "kind": "Zona",
-   "municipio": null,
-   "cap": null,
-   "postalCodes": [],
-   "latitude": 42.027969,
-   "longitude": 12.410932
+   "municipio": "Municipio XV",
+   "cap": "00123",
+   "postalCodes": [
+    "00123"
+   ],
+   "latitude": 42.024298,
+   "longitude": 12.384255
   },
   {
    "code": "Z.LVI",
    "name": "Grottarossa",
    "officialName": "Zona LVI Grottarossa",
    "kind": "Zona",
-   "municipio": null,
-   "cap": null,
-   "postalCodes": [],
-   "latitude": 41.970725,
-   "longitude": 12.475253
+   "municipio": "Municipio XV",
+   "cap": "00188",
+   "postalCodes": [
+    "00188",
+    "00189",
+    "00191"
+   ],
+   "latitude": 41.970444,
+   "longitude": 12.486894
   },
   {
    "code": "Z.LVII",
    "name": "Labaro",
    "officialName": "Zona LVII Labaro",
    "kind": "Zona",
-   "municipio": null,
-   "cap": null,
-   "postalCodes": [],
-   "latitude": 41.994601,
-   "longitude": 12.47013
+   "municipio": "Municipio XV",
+   "cap": "00188",
+   "postalCodes": [
+    "00188"
+   ],
+   "latitude": 41.999627,
+   "longitude": 12.480582
   },
   {
    "code": "Z.LVIII",
    "name": "Prima Porta",
    "officialName": "Zona LVIII Prima Porta",
    "kind": "Zona",
-   "municipio": null,
-   "cap": null,
-   "postalCodes": [],
-   "latitude": 42.035222,
-   "longitude": 12.480539
+   "municipio": "Municipio XV",
+   "cap": "00188",
+   "postalCodes": [
+    "00188"
+   ],
+   "latitude": 42.007579,
+   "longitude": 12.489545
   }
  ]
 }
