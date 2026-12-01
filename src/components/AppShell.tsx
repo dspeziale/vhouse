@@ -23,37 +23,37 @@ import {
   Contact,
   Layers,
   Sparkles,
-  Plus,
+  Activity,
 } from 'lucide-react';
 import AiAssistantDrawer from './AiAssistantDrawer';
 
 const NAV_GROUPS = [
   {
-    label: 'Intelligence & Ricerca',
+    label: 'Immobili',
     items: [
       { href: '/', label: 'Dashboard', icon: LayoutDashboard },
       { href: '/ricerca', label: 'Ricerca immobili', icon: Search },
-      { href: '/prospecting', label: 'Prospecting & Dialer', icon: Layers },
-      { href: '/opportunita', label: 'Opportunity Radar', icon: Radar },
-      { href: '/mappa', label: 'Mappa Roma', icon: MapIcon },
-      { href: '/analisi', label: 'Market Intelligence', icon: BarChart3 },
+      { href: '/opportunita', label: 'Opportunità', icon: Radar },
+      { href: '/mappa', label: 'Mappa', icon: MapIcon },
+      { href: '/prospecting', label: 'Prospecting', icon: Layers },
+      { href: '/analisi', label: 'Analisi di mercato', icon: BarChart3 },
     ],
   },
   {
-    label: 'CRM & Acquisizione',
+    label: 'Clienti',
     items: [
-      { href: '/crm/venditori', label: 'CRM Venditori', icon: Briefcase },
-      { href: '/crm/acquirenti', label: 'CRM Acquirenti', icon: Users },
+      { href: '/crm/venditori', label: 'Venditori', icon: Briefcase },
+      { href: '/crm/acquirenti', label: 'Acquirenti', icon: Users },
       { href: '/contatti', label: 'Contatti', icon: Contact },
       { href: '/agenda', label: 'Agenda', icon: Calendar },
     ],
   },
   {
-    label: 'Automazioni & Sistema',
+    label: 'Sistema',
     items: [
       { href: '/alert', label: 'Alert', icon: Bell },
       { href: '/fonti', label: 'Fonti dati', icon: Database },
-      { href: '/monitoraggio-fonti', label: 'Monitoraggio Fonti', icon: Radar },
+      { href: '/monitoraggio-fonti', label: 'Monitoraggio fonti', icon: Activity },
       { href: '/impostazioni', label: 'Impostazioni', icon: Settings },
     ],
   },
@@ -73,6 +73,7 @@ export default function AppShell({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [headerQuery, setHeaderQuery] = useState('');
   const [user, setUser] = useState<{ name: string; email: string; role: string } | null>(null);
 
   useEffect(() => {
@@ -155,14 +156,14 @@ export default function AppShell({
                       onClick={() => setSidebarOpen(false)}
                       className={`group flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-all ${
                         active
-                          ? 'bg-gradient-to-r from-teal-500/20 to-teal-600/10 text-teal-300 border border-teal-500/30 shadow-sm'
+                          ? 'bg-teal-500 text-white border border-teal-400 shadow-[0_8px_24px_-10px_rgba(20,184,166,0.9)]'
                           : 'text-slate-400 hover:bg-white/5 hover:text-white border border-transparent'
                       }`}
                     >
                       <span className="flex items-center gap-2.5">
                         <Icon
                           className={`h-4 w-4 shrink-0 transition-colors ${
-                            active ? 'text-teal-400' : 'text-slate-500 group-hover:text-slate-300'
+                            active ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'
                           }`}
                         />
                         {item.label}
@@ -186,7 +187,7 @@ export default function AppShell({
             className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow-lg shadow-teal-500/20 hover:brightness-110 transition"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            AI Assistant Roma
+            Chiedi all&apos;assistente AI
           </button>
 
           {user && (
@@ -233,19 +234,32 @@ export default function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <Link
-              href="/ricerca"
-              className="hidden md:inline-flex items-center gap-1.5 rounded-xl bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#132844] transition"
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = headerQuery.trim();
+                const url = q ? `/ricerca?q=${encodeURIComponent(q)}` : '/ricerca';
+                // già su /ricerca: i filtri si leggono dall'indirizzo all'apertura, quindi si ricarica
+                if (pathname === '/ricerca') window.location.assign(url);
+                else router.push(url);
+                setHeaderQuery('');
+              }}
+              className="relative hidden md:block"
             >
-              <Plus className="h-3.5 w-3.5 text-teal-400" />
-              Carica Immobili
-            </Link>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={headerQuery}
+                onChange={(e) => setHeaderQuery(e.target.value)}
+                placeholder="Cerca immobili…"
+                className="w-56 rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-[#0B192C] placeholder:text-slate-400 focus:w-72 focus:border-teal-600 focus:bg-white focus:outline-none transition-all"
+              />
+            </form>
             <button
               onClick={() => setAiOpen(true)}
               className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-teal-500/30 bg-teal-50/80 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition"
             >
               <Bot className="h-3.5 w-3.5 text-teal-600" />
-              Chiedi all&apos;AI
+              Assistente AI
             </button>
             <Link
               href="/alert"

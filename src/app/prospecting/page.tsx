@@ -99,7 +99,10 @@ export default function ProspectingPage() {
   }
 
   useEffect(() => {
-    load();
+    fetch('/api/prospecting?section=dialer')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setQueue(d.dialerQueue || []))
+      .catch(() => {});
   }, []);
 
   async function logDialerOutcome(outcome: string, stageCode?: string) {

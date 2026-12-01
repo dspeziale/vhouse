@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import AppShell from '@/components/AppShell';
 import RefreshPanel from './RefreshPanel';
-import { Database, RefreshCw, ShieldAlert, CheckCircle2, Lock, Globe } from 'lucide-react';
+import { PageHero, Panel, inputCls } from '@/components/crm/ui';
+import { Database, RefreshCw, ShieldAlert, CheckCircle2, Lock, Globe, Link2, Play } from 'lucide-react';
 
 interface CrawlPreviewItem {
   externalId: string;
@@ -72,7 +73,14 @@ export default function FontiDatiPage() {
   }
 
   useEffect(() => {
-    load();
+    fetch('/api/sources')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        setSources(d.sources || []);
+        setLogs(d.syncLogs || []);
+      })
+      .catch(() => {});
     fetch('/api/sources/crawl')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setAllowedDomains(d.allowedDomains || []))
@@ -167,278 +175,282 @@ export default function FontiDatiPage() {
     }
   }
 
+  const activeSources = sources.filter((s) => s.status === 'ACTIVE').length;
+  const imported = sources.reduce((n, s) => n + (s.importedCount || 0), 0);
+  const LOG_TONE: Record<string, string> = {
+    SUCCESS: 'bg-emerald-50 text-emerald-700',
+    PARTIAL: 'bg-amber-50 text-amber-800',
+    FAILED: 'bg-rose-50 text-rose-700',
+    SKIPPED: 'bg-slate-100 text-slate-600',
+  };
+
   return (
-    <AppShell
-      title="Fonti Dati & Connettori Autorizzati"
-      subtitle="Gestione modulare delle sorgenti, parser feed autorizzati e log di sincronizzazione"
-    >
+    <AppShell title="Fonti dati" subtitle="Da dove arrivano gli immobili e come si aggiornano">
       <div className="space-y-6">
-        <form
-          onSubmit={importFromUrl}
-          className="card-elevated rounded-2xl p-5 space-y-3"
+        <PageHero
+          eyebrow="Fonti dati"
+          title="Da dove arrivano gli immobili"
+          subtitle="Siti di agenzie e portali d’asta approvati, feed autorizzati e connettori ufficiali. Rispettiamo robots.txt, ci fermiamo davanti ai CAPTCHA e non scarichiamo foto."
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-[#0B192C]">
-                Importa da URL / Feed Autorizzato (Schema.org, JSON, Siti Agenzie)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Inserisci l&apos;URL pubblico di un feed JSON o di una pagina immobile di un&apos;agenzia/costruttore autorizzato (rispetta robots.txt e si ferma in caso di CAPTCHA).
-              </p>
-            </div>
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <HeroStat icon={Globe} label="Siti approvati" value={allowedDomains.length} />
+            <HeroStat icon={Database} label="Connettori attivi" value={activeSources} />
+            <HeroStat icon={CheckCircle2} label="Immobili importati" value={imported} />
+            <HeroStat icon={RefreshCw} label="Sincronizzazioni recenti" value={logs.length} />
           </div>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="url"
-              required
-              value={feedUrl}
-              onChange={(e) => setFeedUrl(e.target.value)}
-              placeholder="https://sito-agenzia-autorizzata.it/annuncio-o-feed.json"
-              className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={parsingUrl}
-              className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50 transition"
-            >
-              {parsingUrl ? 'Analisi in corso...' : 'Leggi e Importa'}
-            </button>
-          </div>
-        </form>
-
-        <RefreshPanel />
-
-        <div className="card-elevated rounded-2xl p-5 space-y-3">
-          <div>
-            <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0B192C]">
-              <Globe className="h-4 w-4 text-teal-600" />
-              Web Crawler — Siti Agenzie &amp; Costruttori
-            </h3>
-            <p className="text-xs text-slate-500">
-              Esplora sitemap e pagine annuncio di un sito approvato, estrae prezzo/mq/zona e
-              alimenta il database con deduplicazione. Rispetta robots.txt e Crawl-delay, si
-              ferma su CAPTCHA/blocchi, non scarica foto.
-            </p>
-            <p className="mt-1 text-[11px] text-slate-600">
-              Domini approvati:{' '}
-              {allowedDomains.length ? (
-                <strong>{allowedDomains.join(', ')}</strong>
-              ) : (
-                <span className="text-amber-700">
-                  nessuno — configura <code>SCRAPER_ALLOWED_DOMAINS</code> nel file .env e riavvia
-                </span>
-              )}
-            </p>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="url"
-              value={crawlUrl}
-              onChange={(e) => setCrawlUrl(e.target.value)}
-              placeholder="https://agenzia-approvata.it/immobili-in-vendita/"
-              className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
-            />
-            <label className="flex items-center gap-1.5 text-xs text-slate-600">
-              Max pagine
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={crawlMaxPages}
-                onChange={(e) => setCrawlMaxPages(Number(e.target.value) || 1)}
-                className="w-16 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
-              />
-            </label>
-            <button
-              type="button"
-              disabled={crawling || !crawlUrl.trim()}
-              onClick={() => runCrawl(true)}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition"
-            >
-              Anteprima
-            </button>
-            <button
-              type="button"
-              disabled={crawling || !crawlUrl.trim()}
-              onClick={() => runCrawl(false)}
-              className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50 transition"
-            >
-              {crawling ? 'Crawling...' : 'Crawl e Importa'}
-            </button>
-          </div>
-          {crawlItems.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-left text-slate-500">
-                    <th className="py-2">Titolo</th>
-                    <th className="py-2">Zona</th>
-                    <th className="py-2 text-right">Prezzo</th>
-                    <th className="py-2 text-right">Mq</th>
-                    <th className="py-2 text-right">€/mq</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {crawlItems.map((it) => (
-                    <tr key={it.externalId}>
-                      <td className="py-2 pr-2">
-                        {it.originalUrl ? (
-                          <a
-                            href={it.originalUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-teal-700 hover:underline"
-                          >
-                            {it.title}
-                          </a>
-                        ) : (
-                          it.title
-                        )}
-                      </td>
-                      <td className="py-2">{it.quartiere || it.comune}</td>
-                      <td className="py-2 text-right">€{it.price.toLocaleString('it-IT')}</td>
-                      <td className="py-2 text-right">{it.surfaceSqm}</td>
-                      <td className="py-2 text-right">
-                        {Math.round(it.price / Math.max(it.surfaceSqm, 1)).toLocaleString('it-IT')}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {crawlPages.length > 0 && (
-            <details className="text-[11px] text-slate-600">
-              <summary className="cursor-pointer font-semibold">
-                Pagine visitate ({crawlPages.length})
-              </summary>
-              <ul className="mt-2 space-y-0.5 max-h-48 overflow-y-auto">
-                {crawlPages.map((p, i) => (
-                  <li key={i} className="truncate">
-                    <span className="font-mono">{p.status ?? 'ERR'}</span> · {p.itemsFound} imm. ·{' '}
-                    {p.url}
-                    {p.note ? ` (${p.note})` : ''}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </div>
-
-        <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700">
-          <ShieldAlert className="h-4 w-4 text-teal-600 shrink-0 mt-0.5" />
-          <p>
-            <strong>Politica di acquisizione conforme:</strong> La piattaforma utilizza
-            esclusivamente inserimento manuale, importazione CSV/Excel, feed autorizzati e API
-            ufficiali. I connettori verso portali terzi senza credenziali B2B restano{' '}
-            <strong>disattivati</strong> e non aggirano CAPTCHA o protezioni.
-          </p>
-        </div>
+        </PageHero>
 
         {feedback && (
-          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs text-teal-900">
-            {feedback}
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs text-teal-900">
+            <span>{feedback}</span>
+            <button onClick={() => setFeedback(null)} className="font-bold text-teal-700">
+              ✕
+            </button>
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {sources.map((s) => {
-            const isActive = s.status === 'ACTIVE';
-            return (
-              <div
-                key={s.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between space-y-4"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0B192C]">
-                      <Database className="h-4 w-4 text-teal-600" />
-                      {s.name}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        isActive
-                          ? 'bg-teal-100 text-teal-800'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {isActive ? (
-                        <CheckCircle2 className="h-3 w-3" />
-                      ) : (
-                        <Lock className="h-3 w-3" />
-                      )}
-                      {s.status}
-                    </span>
-                  </div>
+        <RefreshPanel />
 
-                  <p className="text-xs font-medium text-teal-700">{s.authorizationStatus}</p>
-                  {s.authRequirements && (
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      {s.authRequirements}
-                    </p>
-                  )}
-                </div>
-
-                <div className="border-t border-slate-100 pt-3 flex items-center justify-between text-xs">
-                  <div className="text-slate-500">
-                    <span>Importati: </span>
-                    <strong className="text-slate-800">{s.importedCount}</strong>
-                    <span className="ml-2">Errori: </span>
-                    <strong className="text-slate-800">{s.errorCount}</strong>
-                  </div>
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <Panel title="Importa da un sito approvato" icon={Globe}>
+            <p className="text-xs text-slate-600">
+              Il crawler legge sitemap e schede annuncio, estrae prezzo, mq, zona, contatti e (per le aste) i documenti, e unisce i doppioni.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {allowedDomains.length ? (
+                allowedDomains.map((d) => (
                   <button
-                    onClick={() => triggerSync(s.code)}
-                    className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                      isActive
-                        ? 'bg-[#0B192C] text-white hover:bg-[#132844]'
-                        : 'border border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                    }`}
+                    key={d}
+                    type="button"
+                    onClick={() => setCrawlUrl(`https://${d.startsWith('www.') ? d : `www.${d}`}/`)}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-teal-500 hover:text-teal-700"
+                    title="Usa come indirizzo di partenza"
                   >
-                    <RefreshCw className="h-3 w-3" />
-                    {isActive ? 'Sincronizza' : 'Verifica requisiti'}
+                    {d}
                   </button>
+                ))
+              ) : (
+                <span className="rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                  Nessun sito approvato: imposta <code>SCRAPER_ALLOWED_DOMAINS</code> sul server e riavvia.
+                </span>
+              )}
+            </div>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <input
+                type="url"
+                value={crawlUrl}
+                onChange={(e) => setCrawlUrl(e.target.value)}
+                placeholder="https://agenzia-approvata.it/immobili-in-vendita/"
+                className={inputCls}
+              />
+              <label className="flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">
+                Pagine
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={crawlMaxPages}
+                  onChange={(e) => setCrawlMaxPages(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
+                  className="w-14 bg-transparent py-2 text-sm font-bold text-[#0B192C] focus:outline-none"
+                />
+              </label>
+            </div>
+            <div className="mt-2 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={crawling || !crawlUrl.trim()}
+                onClick={() => runCrawl(true)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Anteprima (non salva)
+              </button>
+              <button
+                type="button"
+                disabled={crawling || !crawlUrl.trim()}
+                onClick={() => runCrawl(false)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {crawling ? 'In corso…' : 'Importa'}
+              </button>
+            </div>
+
+            {crawlItems.length > 0 && (
+              <div className="mt-4 overflow-hidden rounded-xl border border-slate-100">
+                <p className="bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-600">Anteprima: {crawlItems.length} immobili trovati</p>
+                <div className="max-h-80 overflow-auto">
+                  <table className="w-full text-xs">
+                    <thead className="sticky top-0 bg-white text-left text-[11px] text-slate-500">
+                      <tr>
+                        <th className="px-3 py-2">Immobile</th>
+                        <th className="px-3 py-2">Zona</th>
+                        <th className="px-3 py-2 text-right">Prezzo</th>
+                        <th className="px-3 py-2 text-right">Mq</th>
+                        <th className="px-3 py-2 text-right">€/mq</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {crawlItems.map((it) => (
+                        <tr key={it.externalId}>
+                          <td className="max-w-[260px] truncate px-3 py-2">
+                            {it.originalUrl ? (
+                              <a href={it.originalUrl} target="_blank" rel="noreferrer" className="font-semibold text-teal-700 hover:underline">
+                                {it.title}
+                              </a>
+                            ) : (
+                              it.title
+                            )}
+                          </td>
+                          <td className="px-3 py-2 text-slate-600">{it.quartiere || it.comune}</td>
+                          <td className="px-3 py-2 text-right font-bold tabular-nums">€{it.price.toLocaleString('it-IT')}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{it.surfaceSqm}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{Math.round(it.price / Math.max(it.surfaceSqm, 1)).toLocaleString('it-IT')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-            );
-          })}
+            )}
+            {crawlPages.length > 0 && (
+              <details className="mt-3 text-[11px] text-slate-600">
+                <summary className="cursor-pointer font-bold">Pagine visitate ({crawlPages.length})</summary>
+                <ul className="mt-2 max-h-48 space-y-0.5 overflow-y-auto">
+                  {crawlPages.map((p, i) => (
+                    <li key={i} className="truncate">
+                      <span className={`font-mono font-bold ${p.status && p.status < 400 ? 'text-emerald-700' : 'text-rose-600'}`}>{p.status ?? 'ERR'}</span> · {p.itemsFound} imm. · {p.url}
+                      {p.note ? ` (${p.note})` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </Panel>
+
+          <div className="space-y-6">
+            <Panel title="Importa una singola scheda o un feed" icon={Link2}>
+              <form onSubmit={importFromUrl}>
+                <p className="text-xs text-slate-600">L’indirizzo di un annuncio o di un feed JSON di un’agenzia autorizzata.</p>
+                <input
+                  type="url"
+                  required
+                  value={feedUrl}
+                  onChange={(e) => setFeedUrl(e.target.value)}
+                  placeholder="https://agenzia.it/annuncio-o-feed.json"
+                  className={`${inputCls} mt-3`}
+                />
+                <button
+                  type="submit"
+                  disabled={parsingUrl}
+                  className="mt-2 w-full rounded-xl bg-[#0B192C] px-4 py-2.5 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
+                >
+                  {parsingUrl ? 'Lettura in corso…' : 'Leggi e importa'}
+                </button>
+              </form>
+            </Panel>
+
+            <div className="flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 text-[11px] leading-relaxed text-slate-600">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
+              <p>
+                <strong className="text-slate-800">Acquisizione conforme.</strong> I grandi portali (Immobiliare, Idealista, Casa.it…) restano esclusi senza un accordo API: i loro connettori sono
+                disattivati e non aggirano CAPTCHA o protezioni.
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h3 className="text-sm font-bold text-[#0B192C] mb-3">
-            Log recenti di sincronizzazione
-          </h3>
+        <section>
+          <h2 className="mb-3 text-base font-extrabold tracking-tight text-[#0B192C]">Connettori</h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {sources.map((s) => {
+              const isActive = s.status === 'ACTIVE';
+              return (
+                <article key={s.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${isActive ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                        {isActive ? <Database className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-[#0B192C]">{s.name}</p>
+                        <p className="truncate text-[11px] text-slate-500">{s.authorizationStatus}</p>
+                      </div>
+                    </div>
+                    <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                      {isActive ? 'Attivo' : 'Disattivato'}
+                    </span>
+                  </div>
+                  {s.authRequirements && <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-slate-500">{s.authRequirements}</p>}
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px]">
+                    <span className="text-slate-500">
+                      <strong className="tabular-nums text-slate-800">{s.importedCount}</strong> importati · <strong className="tabular-nums text-slate-800">{s.errorCount}</strong> errori
+                    </span>
+                    <button
+                      onClick={() => triggerSync(s.code)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                        isActive ? 'bg-[#0B192C] text-white hover:bg-teal-700' : 'border border-slate-200 text-slate-600 hover:border-teal-500'
+                      }`}
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      {isActive ? 'Sincronizza' : 'Requisiti'}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        <Panel title="Ultime sincronizzazioni" icon={RefreshCw}>
           {logs.length === 0 ? (
             <p className="text-xs text-slate-500">Nessuna sincronizzazione registrata.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-h-96 overflow-auto">
               <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-left text-slate-500">
-                    <th className="py-2">Fonte</th>
-                    <th className="py-2">Stato</th>
-                    <th className="py-2">Creati / Agg. / Dedup.</th>
-                    <th className="py-2">Data</th>
+                <thead className="sticky top-0 bg-white text-left text-[11px] uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="py-2 pr-3">Quando</th>
+                    <th className="py-2 pr-3">Fonte</th>
+                    <th className="py-2 pr-3">Esito</th>
+                    <th className="py-2 pr-3 text-right">Nuovi</th>
+                    <th className="py-2 pr-3 text-right">Aggiornati</th>
+                    <th className="py-2 pr-3 text-right">Doppioni</th>
                     <th className="py-2">Note</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {logs.map((l) => (
                     <tr key={l.id}>
-                      <td className="py-2 font-semibold">{l.source.name}</td>
-                      <td className="py-2">{l.status}</td>
-                      <td className="py-2">
-                        {l.itemsCreated} / {l.itemsUpdated} / {l.itemsMerged}
+                      <td className="whitespace-nowrap py-2 pr-3 text-slate-600">{new Date(l.startedAt).toLocaleString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                      <td className="py-2 pr-3 font-semibold text-slate-800">{l.source.name}</td>
+                      <td className="py-2 pr-3">
+                        <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${LOG_TONE[l.status] || LOG_TONE.SKIPPED}`}>{l.status.toLowerCase()}</span>
                       </td>
-                      <td className="py-2">{new Date(l.startedAt).toLocaleString('it-IT')}</td>
-                      <td className="py-2 text-slate-500">{l.errorMessage || 'OK'}</td>
+                      <td className="py-2 pr-3 text-right font-bold tabular-nums">{l.itemsCreated}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{l.itemsUpdated}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{l.itemsMerged}</td>
+                      <td className="max-w-[360px] truncate py-2 text-slate-500" title={l.errorMessage || ''}>
+                        {l.errorMessage || 'OK'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-        </div>
+        </Panel>
       </div>
     </AppShell>
+  );
+}
+
+function HeroStat({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: number }) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300">
+        <Icon className="h-3.5 w-3.5" /> {label}
+      </p>
+      <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight text-white">{value.toLocaleString('it-IT')}</p>
+    </div>
   );
 }

@@ -10,8 +10,11 @@ import {
   ShieldCheck,
   Radar,
   MapPin,
-  Layers,
+  Gavel,
 } from 'lucide-react';
+
+// credenziali demo precompilabili solo in sviluppo: in produzione non vanno mostrate
+const SHOW_DEMO_LOGIN = process.env.NODE_ENV !== 'production';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -63,32 +66,31 @@ export default function LoginPage() {
 
         <div className="relative max-w-lg space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-teal-500/30 bg-teal-500/10 px-3.5 py-1 text-xs font-semibold text-teal-300">
-            <Radar className="h-3.5 w-3.5" /> PropTech Workspace • Roma &amp; Provincia
+            <Radar className="h-3.5 w-3.5" /> Roma e provincia · mercato libero e aste
           </div>
           <h1 className="text-4xl font-extrabold leading-[1.15] tracking-tight">
             Trova le migliori opportunità immobiliari prima del mercato.
           </h1>
           <p className="text-sm text-slate-300 leading-relaxed">
-            Opportunity Radar trasparente, List Stacking, Power Dialer per acquisizione
-            incarichi, Mappa interattiva e doppio CRM Venditori/Acquirenti in un unico
-            ambiente privato.
+            Immobili aggiornati ogni notte da agenzie e aste giudiziarie, con Opportunity Score,
+            contatti di chi vende, documenti d’asta, mappa e CRM per venditori e acquirenti.
           </p>
 
           <div className="grid grid-cols-3 gap-3 pt-2">
             <div className="rounded-xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-xs">
               <Radar className="h-4 w-4 text-teal-400 mb-1.5" />
               <p className="text-xs font-bold">Opportunity Score</p>
-              <p className="text-[11px] text-slate-400">Analisi 0–100 comparativa</p>
+              <p className="text-[11px] text-slate-400">Prezzo rispetto alla zona, 0–100</p>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-xs">
-              <Layers className="h-4 w-4 text-teal-400 mb-1.5" />
-              <p className="text-xs font-bold">List Stacking</p>
-              <p className="text-[11px] text-slate-400">Segnali &amp; Power Dialer</p>
+              <Gavel className="h-4 w-4 text-teal-400 mb-1.5" />
+              <p className="text-xs font-bold">Aste giudiziarie</p>
+              <p className="text-[11px] text-slate-400">Perizie e avvisi a portata di clic</p>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-xs">
               <MapPin className="h-4 w-4 text-teal-400 mb-1.5" />
-              <p className="text-xs font-bold">31 Zone Roma</p>
-              <p className="text-[11px] text-slate-400">Mappa &amp; Market Intel</p>
+              <p className="text-xs font-bold">Mappa e zone</p>
+              <p className="text-[11px] text-slate-400">Prezzi al mq per quartiere</p>
             </div>
           </div>
         </div>
@@ -103,6 +105,12 @@ export default function LoginPage() {
       <div className="flex-1 flex items-center justify-center p-6 bg-[#F4F7FA]">
         <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl shadow-slate-900/5 border border-slate-200/80">
           <div className="mb-7">
+            <div className="mb-5 flex items-center gap-2.5 lg:hidden">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-600">
+                <Building2 className="h-5 w-5 text-white" />
+              </div>
+              <p className="text-sm font-extrabold tracking-wide text-[#0B192C]">vHouse · Roma Intelligence</p>
+            </div>
             <span className="inline-block rounded-full bg-teal-50 px-3 py-1 text-[11px] font-bold text-teal-700 mb-2">
               Area Riservata
             </span>
@@ -158,16 +166,17 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0B192C] to-[#132844] px-4 py-3 text-sm font-bold text-white shadow-lg shadow-slate-900/15 hover:brightness-110 disabled:opacity-50 transition"
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-teal-600/20 hover:bg-teal-700 disabled:opacity-50 transition"
             >
-              {loading ? 'Accesso in corso...' : 'Entra nel Workspace'}
+              {loading ? 'Accesso in corso...' : 'Entra'}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
+          {SHOW_DEMO_LOGIN && (
           <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
             <p className="text-[11px] font-bold text-slate-600 mb-2">
-              Accesso rapido configurato:
+              Accesso rapido (solo in sviluppo):
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -192,6 +201,7 @@ export default function LoginPage() {
               </button>
             </div>
           </div>
+          )}
         </div>
       </div>
     </div>

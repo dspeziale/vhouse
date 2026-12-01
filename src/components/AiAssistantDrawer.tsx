@@ -75,21 +75,22 @@ export default function AiAssistantDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-xs">
-      <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-l border-slate-200">
-        <div className="flex items-center justify-between bg-[#0B192C] px-5 py-4 text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600">
+    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-xs" onClick={onClose}>
+      <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="relative flex items-center justify-between overflow-hidden bg-[#0B192C] px-5 py-5 text-white">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-teal-500/30 blur-3xl" />
+          <div className="relative flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500 shadow-lg shadow-teal-500/30">
               <Bot className="h-4 w-4 text-white" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold">AI Assistant Immobiliare</h2>
-              <p className="text-[11px] text-slate-300">Query su database reale • Zero dati inventati</p>
+              <h2 className="text-base font-extrabold tracking-tight">Assistente AI</h2>
+              <p className="text-[11px] text-slate-300">Risponde solo con i dati del database</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+            className="relative rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
             aria-label="Chiudi assistente"
           >
             <X className="h-5 w-5" />
@@ -105,7 +106,7 @@ export default function AiAssistantDrawer({
               <button
                 key={q}
                 onClick={() => ask(q)}
-                className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-700 hover:border-teal-600 hover:text-teal-700 transition"
+                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left text-[11px] font-semibold text-slate-700 hover:border-teal-600 hover:text-teal-700 transition"
               >
                 {q}
               </button>
@@ -120,10 +121,10 @@ export default function AiAssistantDrawer({
               className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
             >
               <div
-                className={`max-w-[90%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-line ${
+                className={`max-w-[90%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-line ${
                   m.role === 'user'
-                    ? 'bg-[#0B192C] text-white'
-                    : 'bg-slate-100 text-slate-800 border border-slate-200'
+                    ? 'rounded-br-md bg-teal-600 text-white'
+                    : 'rounded-bl-md bg-slate-100 text-slate-800'
                 }`}
               >
                 {m.text}
@@ -135,7 +136,7 @@ export default function AiAssistantDrawer({
                       key={i}
                       href={item.href}
                       onClick={onClose}
-                      className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs hover:border-teal-600 transition"
+                      className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs hover:border-teal-500 hover:bg-teal-50/40 transition"
                     >
                       <div className="min-w-0 pr-2">
                         <p className="font-medium text-slate-900 truncate">{item.label}</p>
@@ -166,12 +167,12 @@ export default function AiAssistantDrawer({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Fai una domanda su immobili, zone o CRM..."
-            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:bg-white focus:outline-none"
           />
           <button
             type="submit"
             disabled={loading || !input.trim()}
-            className="rounded-lg bg-teal-600 p-2.5 text-white hover:bg-teal-700 disabled:opacity-50"
+            className="rounded-xl bg-teal-600 p-3 text-white hover:bg-teal-700 disabled:opacity-50"
           >
             <Send className="h-4 w-4" />
           </button>
