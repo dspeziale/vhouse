@@ -171,19 +171,31 @@ export function detectGeo(primary: string, secondary = ''): GeoDetection {
   return { comune, quartiere: comune === 'Roma' ? quartiere : undefined, inRomaProvince: Boolean(comune) };
 }
 
+// Tipologie riconoscibili nel testo: vince quella citata per prima (a parità di posizione, l'ordine dell'elenco).
+// Es. "Abitazione con terreno" → appartamento, "Terreno con rustico" → terreno, "Attico in villa" → attico.
+const TYPE_PATTERNS: [PropertyType, RegExp][] = [
+  ['VILLINO', /\babitazion[ei]\s+in\s+villin/],
+  ['ATTICO', /\battic/],
+  ['VILLINO', /\bvillin/],
+  ['VILLA', /\bvill(a|e)\b/],
+  ['LOFT', /\bloft\b/],
+  ['UFFICIO', /\buffic/],
+  ['NEGOZIO', /\bnegoz|\blocal[ei] commercial|\bc\/1\b|\bbottega\b/],
+  ['TERRENO', /\bterren[oi]\b|\bter\.\s*(agricol|residenzial|edificabil|industrial|commercial|artigianal)|\bappezzament|\blott[oi] edificabil|\barea edificabil|\bfondo (agricolo|rustico)/],
+  ['STABILE', /\b(stabile|palazzina|cielo.?terra|terra.?cielo|hotel|albergo|struttura ricettiva)\b/],
+  ['ALTRO', /\b(capannon|magazzin|garage|box auto|posto auto|laboratorio|deposito|c\/2|c\/6|autorimess|rimess|stall|scuderi|opific|tettoi)/],
+  ['VILLINO', /\b(casa singola|casa indipendente|rustico|casale)\b/],
+  ['APPARTAMENTO', /\b(appartament|abitazion|monolocal|bilocal|trilocal|quadrilocal|pentalocal|mansard|duplex|attico)/],
+];
+
 export function detectPropertyType(text: string): PropertyType {
   const t = text.toLowerCase();
-  if (/\battic/.test(t)) return 'ATTICO';
-  if (/\bvillin/.test(t)) return 'VILLINO';
-  if (/\bvill(a|e)\b/.test(t)) return 'VILLA';
-  if (/\bloft\b/.test(t)) return 'LOFT';
-  if (/\buffic/.test(t)) return 'UFFICIO';
-  if (/\bnegoz|\blocal[ei] commercial|\bc\/1\b|\bbottega\b/.test(t)) return 'NEGOZIO';
-  if (/\bterren/.test(t)) return 'TERRENO';
-  if (/\b(stabile|palazzina|cielo.?terra|terra.?cielo|hotel|albergo|struttura ricettiva)\b/.test(t)) return 'STABILE';
-  if (/\b(capannon|magazzin|garage|box auto|posto auto|laboratorio|deposito|c\/2|c\/6|autorimess|rimess|stall|scuderi|opific|tettoi)/.test(t)) return 'ALTRO';
-  if (/\b(casa singola|casa indipendente|rustico|casale)\b/.test(t)) return 'VILLINO';
-  return 'APPARTAMENTO';
+  let best: { type: PropertyType; index: number } | null = null;
+  for (const [type, re] of TYPE_PATTERNS) {
+    const m = re.exec(t);
+    if (m && (!best || m.index < best.index)) best = { type, index: m.index };
+  }
+  return best?.type ?? 'APPARTAMENTO';
 }
 
 export function decodeEntities(s: string): string {
@@ -222,6 +234,9 @@ const EURO_RE =
   /(?:€\s*\.?\s*((?:\d{1,3}(?:[.\s]\d{3})+|\d{3,8})(?:,\d{1,2})?)|((?:\d{1,3}(?:\.\d{3})+|\d{4,8})(?:,\d{1,2})?)\s*(?:€|euro\b))/gi;
 
 const RENT_AFTER_PRICE = /^\s*(?:\/\s*mese|al mese|mensil|\/mese|per mese|\/ mese)/i;
+
+const CATEGORY_TITLE_RE =
+  /^(nuove costruzioni|attici( e mansarde)?|box( e garage)?|garage|uffici|locali commerciali|negozi|ville( e villini)?|villette|case|appartamenti|terreni( edificabili| agricoli)?|immobili( commerciali)?|capannoni|magazzini|rustici( e casali)?|loft|monolocali|bilocali|trilocali|quadrilocali)\s+in\s+vendita\s+(a|ad|in)\b/i;
 
 const GENERIC_H1 =
   /^(immobili|i nostri immobili|properties|propriet|risultati|annunci|archivi|case in|case e appartamenti|appartamenti in|ville in|cerca|ricerca|vendita immobili|immobili in|elenco|tutti gli immobili|nuove costruzioni$|la più grande|benvenut)/i;
@@ -325,7 +340,7 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
   if (NON_LISTING_PAGE_RE.test(pageUrl.pathname) || /^(agenzia|agenzie|filiale|ufficio di)\b/i.test(title)) {
     return { ok: false, reason: 'articolo/pagina agenzia' };
   }
-  if (GENERIC_H1.test(title) || /\b\d+\s+(risultati|annunci|immobili|proposte)\b/i.test(title)) {
+  if (GENERIC_H1.test(title) || CATEGORY_TITLE_RE.test(title) || /\b\d+\s+(risultati|annunci|immobili|proposte)\b/i.test(title)) {
     return { ok: false, reason: 'pagina elenco' };
   }
   if (/\b(copia|copy)\s*$/i.test(title)) return { ok: false, reason: 'bozza duplicata' };
@@ -412,7 +427,8 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
   }
   if (RENT_AFTER_PRICE.test(afterPrice)) return { ok: false, reason: 'affitto' };
   if (!price) return { ok: false, reason: 'prezzo non trovato' };
-  if (price < 20000 || price > 30000000) return { ok: false, reason: `prezzo fuori scala (${price})` };
+  // i terreni agricoli possono costare poche migliaia di euro
+  if (price < (detectPropertyType(title) === 'TERRENO' || /\/terren[oi]\//i.test(pageUrl.pathname) ? 3000 : 20000) || price > 30000000) return { ok: false, reason: `prezzo fuori scala (${price})` };
 
   // Superficie: etichettata, altrimenti il primo "NN mq" non riferito a terrazzi/balconi/giardini.
   let surface: number | null = null;
@@ -435,10 +451,18 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
     const md = decodeEntities(metaDescRaw).match(/(\d{2,4})\s*(?:mq|m²|m2)\b/i);
     if (md) surface = Number(md[1]);
   }
-  if (!surface || surface < 15 || surface > 10000) return { ok: false, reason: 'superficie non trovata' };
+  // terreni: superfici grandi ("20.000 mq", "2,5 ettari", "1 ha")
+  const isLand = detectPropertyType(title) === 'TERRENO' || /\/terren[oi]\//i.test(pageUrl.pathname);
+  if (isLand) {
+    const ha = windowText.match(/(\d+(?:[.,]\d+)?)\s*(?:ettar[io]|ha)\b/i);
+    const bigSqm = windowText.match(/(\d{1,3}(?:\.\d{3})+|\d{5,7})\s*(?:mq|m²|m2|metri quadr)/i);
+    if (ha) surface = Math.round(Number(ha[1].replace(/\./g, '').replace(',', '.')) * 10000);
+    else if (bigSqm) surface = Number(bigSqm[1].replace(/\./g, ''));
+  }
+  if (!surface || surface < 15 || surface > (isLand ? 5_000_000 : 10000)) return { ok: false, reason: 'superficie non trovata' };
   // Coerenza prezzo/superficie (terreni esclusi): evita prezzi o mq presi dal campo sbagliato
   const sqmPrice = price / surface;
-  if (!/terren/i.test(title) && (sqmPrice < 200 || sqmPrice > 25000)) {
+  if (!isLand && (sqmPrice < 200 || sqmPrice > 25000)) {
     return { ok: false, reason: `dati incoerenti (€${Math.round(sqmPrice)}/mq)` };
   }
 
@@ -506,7 +530,7 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
       rooms: roomsM ? Number(roomsM[1] || roomsM[2]) : undefined,
       bathrooms: bathM ? Number(bathM[1] || bathM[2]) : undefined,
       description: description.slice(0, 2000),
-      propertyType: detectPropertyType(`${labeledType} ${title}`),
+      propertyType: isLand ? 'TERRENO' : detectPropertyType(`${labeledType} ${title}`),
       comune: geo.comune,
       quartiere: geo.quartiere,
       inRomaProvince: geo.inRomaProvince,

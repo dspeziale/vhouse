@@ -14,6 +14,16 @@ import { getAllowedDomains, hostMatches } from '@/lib/connectors/web-crawler';
  */
 
 // Fonti verificate (robots.txt e condizioni d'uso controllati): sovrascrivibili con REFRESH_SEEDS
+// Giro dedicato ai terreni (crawler in modalità "terreni"): sitemap e schede di terreni, lotti, aree edificabili
+export const DEFAULT_LAND_SEEDS = [
+  'https://www.tecnocasa.it/',
+  'https://www.remax.it/vendita-terreni/roma',
+  'https://www.fallcoaste.it/',
+  'https://www.asteannunci.it/aste-immobiliari/terreni/lazio',
+  'https://www.linkimmobiliare.it/',
+  'https://caseromaimmobili.com/',
+];
+
 export const DEFAULT_REFRESH_SEEDS = [
   'https://www.astegiudiziarie.it/',
   'https://www.fallcoaste.it/',
@@ -25,6 +35,8 @@ export const DEFAULT_REFRESH_SEEDS = [
   'https://caseromaimmobili.com/',
   'https://imparatocase.it/case-in-vendita-roma/',
   'https://www.linkimmobiliare.it/',
+  // immobili fuori Roma città (provincia): pagina di ricerca indicata dall'utente
+  'https://www.linkimmobiliare.it/properties-search/?search_mode=macroaree&status=&macrotipo=fuori-roma&mq-min=&mq-max1=&price-min=&price-max=',
   'https://www.immobiliareangiolini.com/',
   'https://www.italcasaroma.com/',
   'https://www.residenze.com/nuove-costruzioni/',
@@ -44,14 +56,17 @@ export function getRefreshConfig() {
     .map((s) => s.trim())
     .filter(Boolean);
   const allowed = getAllowedDomains();
-  const seeds = (seedsEnv.length ? seedsEnv : DEFAULT_REFRESH_SEEDS).filter((s) => {
+  const isAllowed = (s: string) => {
     try {
       const host = new URL(s).hostname;
       return allowed.some((d) => hostMatches(host, d));
     } catch {
       return false;
     }
-  });
+  };
+  const seeds = (seedsEnv.length ? seedsEnv : DEFAULT_REFRESH_SEEDS).filter(isAllowed);
+  const landEnv = (process.env.REFRESH_LAND_SEEDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const landSeeds = process.env.REFRESH_LAND === 'false' ? [] : (landEnv.length ? landEnv : DEFAULT_LAND_SEEDS).filter(isAllowed);
   const time = /^\d{1,2}:\d{2}$/.test(process.env.REFRESH_TIME || '') ? process.env.REFRESH_TIME! : '03:00';
   const days = (process.env.REFRESH_DAYS || 'daily').toLowerCase();
   return {
@@ -62,6 +77,7 @@ export function getRefreshConfig() {
     maxPages: envInt('REFRESH_MAX_PAGES', 100, 1, 100),
     checkLimit: envInt('REFRESH_CHECK_LIMIT', 200, 1, 2000),
     seeds,
+    landSeeds,
   };
 }
 
@@ -182,6 +198,22 @@ async function executeRefresh(
     }
   }
 
+  // 1b. Giro dedicato ai terreni
+  for (const [i, seed] of config.landSeeds.entries()) {
+    job.url = seed;
+    await progress(`terreni ${i + 1}/${config.landSeeds.length}: ${new URL(seed).hostname}`);
+    try {
+      const r = await runCrawl(seed, Math.min(config.maxPages, 60), false, notifyUserId, 'terreni');
+      const s = 'summary' in r ? r.summary : undefined;
+      summary.sites.push({ url: `${seed} (terreni)`, created: s?.created ?? 0, updated: s?.updated ?? 0, merged: s?.merged ?? 0, pages: r.pagesVisited, ...(s ? {} : { message: r.message.slice(0, 200) }) });
+      summary.created += s?.created ?? 0;
+      summary.updated += s?.updated ?? 0;
+      summary.merged += s?.merged ?? 0;
+    } catch (err) {
+      summary.sites.push({ url: `${seed} (terreni)`, created: 0, updated: 0, merged: 0, pages: 0, error: String(err).slice(0, 200) });
+    }
+  }
+
   // 2. Verifica degli annunci non incontrati in questo giro (prima i meno controllati di recente)
   job.url = 'verifica annunci';
   const recheckBefore = new Date(Date.now() - 3 * 86400000);
@@ -214,6 +246,7 @@ async function executeRefresh(
         // reimporto: aggiorna prezzo, storico, score
         await ingestPropertiesForSource('web-crawler', same, notifyUserId).catch(() => undefined);
       } else {
+        if (r.images?.length) await prisma.property.update({ where: { id: l.propertyId }, data: { images: r.images } }).catch(() => undefined);
         await prisma.propertyListing.update({
           where: { id: l.id },
           data: {

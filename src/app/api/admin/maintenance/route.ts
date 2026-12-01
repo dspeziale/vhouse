@@ -6,27 +6,52 @@ import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import { matchNewProperties } from '@/lib/matching';
 import { Prisma } from '@prisma/client';
 import { ListingChecker } from '@/lib/connectors/listing-check';
+import { detectPropertyType } from '@/lib/connectors/listing-extract';
+
+/** Ricalcola la tipologia degli immobili importati segnati come terreno (vecchia regola: bastava la parola nel titolo). */
+async function runRetypeLand(job: MaintenanceJob) {
+  const result: Record<string, number> = { checked: 0, retyped: 0 };
+  const lands = await prisma.property.findMany({
+    where: { propertyType: 'TERRENO', isDemoData: false },
+    select: { id: true, title: true, listings: { select: { originalUrl: true }, take: 1 } },
+  });
+  for (const p of lands) {
+    result.checked++;
+    const url = p.listings[0]?.originalUrl || '';
+    if (/\/terren[oi]\//i.test(url)) continue;
+    const type = detectPropertyType(p.title.replace(/^\[ASTA\]\s*/, ''));
+    if (type !== 'TERRENO') {
+      await prisma.property.update({ where: { id: p.id }, data: { propertyType: type } });
+      result.retyped++;
+    }
+  }
+  job.progress = `tipologie corrette: ${result.retyped}`;
+  return result;
+}
 
 /**
  * Recupera i contatti reali (agente, agenzia, delegato...) degli annunci importati prima
  * dell'estrazione contatti, rileggendo le schede originali. Le richieste alternano i siti
  * così l'intervallo di cortesia per sito non rallenta il totale.
  */
-async function runContactsBackfill(job: MaintenanceJob, all: boolean, auctionsOnly = false) {
-  const result: Record<string, number> = { listings: 0, withContacts: 0, noContacts: 0, withDocuments: 0, documents: 0, failed: 0 };
+async function runContactsBackfill(job: MaintenanceJob, all: boolean, auctionsOnly = false, imagesOnly = false) {
+  const result: Record<string, number> = { listings: 0, withContacts: 0, noContacts: 0, withDocuments: 0, documents: 0, withImages: 0, images: 0, failed: 0 };
   const listings = await prisma.propertyListing.findMany({
     where: {
       originalUrl: { not: null },
-      property: { isDemoData: false },
-      ...(auctionsOnly
+      property: imagesOnly ? { isDemoData: false, images: { isEmpty: true } } : { isDemoData: false },
+      ...(imagesOnly
+        ? {}
+        : auctionsOnly
         ? { OR: ['astegiudiziarie', 'fallcoaste', 'asteannunci'].map((h) => ({ originalUrl: { contains: h } })) }
         : all
           ? {}
           : { contacts: { equals: Prisma.DbNull } }),
     },
-    select: { id: true, originalUrl: true },
+    select: { id: true, originalUrl: true, propertyId: true },
   });
-  const byOrigin = new Map<string, { id: string; originalUrl: string | null }[]>();
+  type Row = { id: string; originalUrl: string | null; propertyId: string };
+  const byOrigin = new Map<string, Row[]>();
   for (const l of listings) {
     try {
       const o = new URL(l.originalUrl!).origin;
@@ -35,7 +60,7 @@ async function runContactsBackfill(job: MaintenanceJob, all: boolean, auctionsOn
       result.failed++;
     }
   }
-  const queue: { id: string; originalUrl: string | null }[] = [];
+  const queue: Row[] = [];
   const lists = [...byOrigin.values()];
   for (let i = 0; lists.some((l) => l.length > i); i++) for (const l of lists) if (l[i]) queue.push(l[i]);
 
@@ -54,6 +79,11 @@ async function runContactsBackfill(job: MaintenanceJob, all: boolean, auctionsOn
           },
         });
       }
+      if (r.images?.length) {
+        await prisma.property.update({ where: { id: l.propertyId }, data: { images: r.images } });
+        result.withImages++;
+        result.images += r.images.length;
+      }
       if (r.contacts?.length) result.withContacts++;
       else result.noContacts++;
       if (r.documents?.length) {
@@ -63,7 +93,7 @@ async function runContactsBackfill(job: MaintenanceJob, all: boolean, auctionsOn
     } catch {
       result.failed++;
     }
-    if (i % 10 === 0) job.progress = `contatti: ${i + 1}/${queue.length} (trovati ${result.withContacts})`;
+    if (i % 10 === 0) job.progress = `schede rilette: ${i + 1}/${queue.length} (contatti ${result.withContacts}, foto ${result.withImages})`;
   }
   return result;
 }
@@ -157,14 +187,16 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (contacts || auctionDocuments
-      ? runContactsBackfill(job, Boolean(all), Boolean(auctionDocuments))
+    void (retypeLand
+      ? runRetypeLand(job)
+      : contacts || auctionDocuments || images
+      ? runContactsBackfill(job, Boolean(all), Boolean(auctionDocuments), Boolean(images))
       : runMaintenance(Boolean(match), job))
       .then(async (result) => {
         job.status = 'DONE';

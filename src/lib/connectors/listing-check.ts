@@ -3,6 +3,7 @@ import { extractPropertiesFromBody, lastExtractionNote } from './url-parser';
 import { extractListingContacts, type ListingContact } from './contact-extract';
 import { htmlToText } from './listing-extract';
 import { AUCTION_HOST_RE, extractListingDocuments, type ListingDocument } from './document-extract';
+import { extractListingImages } from './image-extract';
 import {
   isBotChallengePage,
   isPathAllowed,
@@ -26,6 +27,7 @@ export interface ListingCheckResult {
   /** contatti presenti nella pagina (anche se la scheda non è più estraibile) */
   contacts?: ListingContact[];
   documents?: ListingDocument[];
+  images?: string[];
 }
 
 const MIN_DELAY_MS = 2000;
@@ -109,10 +111,16 @@ export class ListingChecker {
         documents = undefined;
       }
     }
-    if (items.length > 0) return { status: 'ACTIVE', reason: 'online', items, contacts, documents };
+    let images: string[] | undefined;
+    try {
+      images = items[0]?.images ?? extractListingImages(body, finalUrl);
+    } catch {
+      images = undefined;
+    }
+    if (items.length > 0) return { status: 'ACTIVE', reason: 'online', items, contacts, documents, images };
 
     if (/vendut/i.test(note)) return { status: 'SOLD', reason: 'segnato come venduto' };
     // pagina raggiungibile ma senza più i dati dell'immobile: non si deduce nulla
-    return { status: 'UNKNOWN', reason: note || 'dati non estraibili', contacts, documents };
+    return { status: 'UNKNOWN', reason: note || 'dati non estraibili', contacts, documents, images };
   }
 }

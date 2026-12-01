@@ -85,6 +85,7 @@ export async function ingestPropertiesForSource(
             price: item.price,
             pricePerSqm,
             lastVerifiedAt: new Date(),
+            ...(item.images?.length ? { images: item.images } : {}),
             status:
               priceChanged && item.price < oldPrice
                 ? 'PRICE_REDUCED'

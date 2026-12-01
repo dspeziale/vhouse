@@ -19,7 +19,11 @@ export async function GET(req: Request) {
       prisma.refreshRun.count(),
     ]);
     return NextResponse.json({
-      config: { ...config, seeds: config.seeds.map((s) => new URL(s).hostname.replace(/^www\./, '')) },
+      config: {
+        ...config,
+        seeds: config.seeds.map((s) => new URL(s).hostname.replace(/^www\./, '')),
+        landSeeds: config.landSeeds.map((s) => new URL(s).hostname.replace(/^www\./, '')),
+      },
       nextRunAt: config.enabled ? next : null,
       running: isRefreshRunning(),
       runs,

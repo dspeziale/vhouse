@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Bookmark, Building2, Clock, FileText, Gavel, MapPin, Phone, Sparkles, TrendingDown } from 'lucide-react';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
+import PropertyPhoto from '@/components/PropertyPhoto';
 
 export interface PropertyItem {
   id: string;
@@ -18,6 +19,7 @@ export interface PropertyItem {
   quartiere: string | null;
   status: string;
   daysOnMarket: number;
+  images?: string[];
   createdAt: string;
   isDemoData: boolean;
   latestScore: number | null;
@@ -90,6 +92,14 @@ export default function PropertyCard({
         score >= 75 ? 'border-teal-300' : 'border-slate-200'
       }`}
     >
+      <div className="relative h-40 w-full overflow-hidden bg-slate-100">
+        <PropertyPhoto src={p.images?.[0]} alt={title} icon={TypeIcon} className="h-full w-full transition duration-300 group-hover:scale-[1.03]" />
+        {(p.images?.length || 0) > 1 && (
+          <span className="absolute bottom-2 right-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur">
+            {p.images!.length} foto
+          </span>
+        )}
+      </div>
       <div className={`h-1 w-full ${isAuction ? 'bg-amber-400' : score >= 75 ? 'bg-teal-500' : 'bg-slate-200'}`} />
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start gap-3">

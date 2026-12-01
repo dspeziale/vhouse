@@ -73,7 +73,11 @@ const MAX_SUB_SITEMAPS = 6;
 
 export interface CrawlOptions {
   maxPages?: number;
+  /** 'terreni': priorità a schede e sitemap di terreni, lotti e aree edificabili */
+  focus?: 'terreni';
 }
+
+const LAND_URL_RE = /terren|agricol|edificabil|appezzament|\blott[oi]\b/i;
 
 export interface CrawlPageLog {
   url: string;
@@ -241,8 +245,9 @@ export function isSitemapUrl(u: string): boolean {
   }
 }
 
-export function rankSubSitemaps(subs: string[]): string[] {
-  const score = (u: string) => (LISTING_SITEMAP_RE.test(u) ? 2 : 0) - (TAXONOMY_SITEMAP_RE.test(u) ? 3 : 0);
+export function rankSubSitemaps(subs: string[], focus?: CrawlOptions['focus']): string[] {
+  const score = (u: string) =>
+    (LISTING_SITEMAP_RE.test(u) ? 2 : 0) - (TAXONOMY_SITEMAP_RE.test(u) ? 3 : 0) + (focus === 'terreni' && LAND_URL_RE.test(u) ? 5 : 0);
   return subs
     .map((u) => ({ u, s: score(u) }))
     .filter((x) => x.s > 0)
@@ -432,7 +437,15 @@ export async function crawlAuthorizedSite(rawUrl: string, options: CrawlOptions 
     }
     url.hash = '';
     const key = url.toString();
-    if (seen.has(key)) return;
+    if (seen.has(key)) {
+      // già in coda (es. dalla sitemap): se ora vale di più, si alza la priorità
+      if (bonus > 0) {
+        const queued = queue.find((q) => q.url === key);
+        const s = scoreUrl(key, fromListingSitemap);
+        if (queued && s !== null && s + bonus > queued.score) queued.score = s + bonus;
+      }
+      return;
+    }
     if (url.host === seed.host) {
       if (!isPathAllowed(robots.rules, url)) return;
       if (localePrefix && !url.pathname.startsWith(localePrefix)) return;
@@ -442,7 +455,9 @@ export async function crawlAuthorizedSite(rawUrl: string, options: CrawlOptions 
     const s = scoreUrl(key, fromListingSitemap);
     if (s === null) return;
     seen.add(key);
-    queue.push({ url: key, score: s + bonus });
+    // modalità terreni: le schede di terreni passano davanti a tutto il resto
+    const focusBonus = options.focus === 'terreni' ? (LAND_URL_RE.test(key) ? 12 : -3) : 0;
+    queue.push({ url: key, score: s + bonus + focusBonus });
   };
 
   // 1) Sitemap: si scelgono le sotto-sitemap degli annunci
@@ -464,8 +479,8 @@ export async function crawlAuthorizedSite(rawUrl: string, options: CrawlOptions 
       const rootIsListing = LISTING_SITEMAP_RE.test(sm) && !TAXONOMY_SITEMAP_RE.test(sm);
       for (const p of pageLocs) enqueue(p, rootIsListing);
 
-      for (const sub of rankSubSitemaps(subs)) {
-        if (subFetched >= MAX_SUB_SITEMAPS) break;
+      for (const sub of rankSubSitemaps(subs, options.focus)) {
+        if (subFetched >= (options.focus ? MAX_SUB_SITEMAPS * 2 : MAX_SUB_SITEMAPS)) break;
         await sleep(crawlDelayMs);
         subFetched++;
         const subLocs = await fetchSitemap(sub).catch(() => null);
@@ -478,6 +493,12 @@ export async function crawlAuthorizedSite(rawUrl: string, options: CrawlOptions 
 
   // 2) La pagina di partenza viene visitata per prima
   const seedKey = seed.toString();
+  // partenza da una pagina di ricerca specifica (non la home): le sue schede e le sue pagine successive
+  // passano davanti alla sitemap, così si importa proprio quella ricerca
+  const pageBase = (u: URL) => u.pathname.replace(/\/page\/\d+\/?$/, '/').replace(/\/$/, '');
+  const seedIsSearch = pageBase(seed) !== '' || seed.search.length > 1;
+  const isSeedListing = (u: URL) =>
+    seedIsSearch && u.host === seed.host && pageBase(u) === pageBase(seed) && [...seed.searchParams.keys()].every((k) => u.searchParams.has(k));
   const existing = queue.find((q) => q.url === seedKey);
   if (existing) existing.score = 1000;
   else {
@@ -547,8 +568,8 @@ export async function crawlAuthorizedSite(rawUrl: string, options: CrawlOptions 
       }
       if (itemKeys.has(it.externalId)) continue;
       itemKeys.add(it.externalId);
-      // niente foto: i diritti sulle immagini non sono verificati
-      items.push({ ...it, images: [], originalUrl: it.originalUrl || pageUrl.toString() });
+      // foto: solo link alle immagini originali, mostrate con rimando all'annuncio
+      items.push({ ...it, originalUrl: it.originalUrl || pageUrl.toString() });
       added++;
     }
     pages.push({ url, status: res.status, itemsFound: added, note });
@@ -560,12 +581,18 @@ export async function crawlAuthorizedSite(rawUrl: string, options: CrawlOptions 
         found.length === 0 &&
         (/^pagina elenco/.test(note || '') || (note === 'prezzo non trovato' && !/\d{3,}/.test(lastSeg)));
       if (fromListPage) listPagePaths.push(pageUrl.pathname.replace(/\/$/, ''));
+      const onSeedListing = isSeedListing(pageUrl);
       for (const l of extractLinks(body, pageUrl, sameSite)) {
-        if (!LISTING_URL_HINTS.test(l)) continue;
+        if (onSeedListing && isSeedListing(new URL(l))) {
+          enqueue(l, false, 14); // pagina successiva della stessa ricerca
+          continue;
+        }
+        if (!LISTING_URL_HINTS.test(l) && !onSeedListing) continue;
         // bonus solo ai link con aspetto di scheda (ID numerico/uuid o slug lungo), non ad altri elenchi
         const linkLast = new URL(l).pathname.split('/').filter(Boolean).pop() || '';
         const looksLikeDetail = /\d{3,}/.test(linkLast) || (linkLast.match(/-/g) || []).length >= 3;
         let bonus = fromListPage && looksLikeDetail ? 5 : 0;
+        if (onSeedListing && looksLikeDetail) bonus = 15;
         // sotto-elenchi (es. /roma/municipio-roma-i sotto /roma): niente bonus, priorità più bassa
         const lPath = new URL(l).pathname.replace(/\/$/, '');
         if (listPagePaths.some((p) => lPath.startsWith(`${p}/`) || lPath.startsWith(`${p}?`))) bonus = -4;

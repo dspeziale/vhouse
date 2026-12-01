@@ -24,7 +24,7 @@ interface RefreshRunItem {
 }
 
 interface RefreshState {
-  config: { enabled: boolean; time: string; days: string; maxPages: number; checkLimit: number; seeds: string[] };
+  config: { enabled: boolean; time: string; days: string; maxPages: number; checkLimit: number; seeds: string[]; landSeeds?: string[] };
   nextRunAt: string | null;
   running: boolean;
   runs: RefreshRunItem[];
@@ -106,6 +106,7 @@ export default function RefreshPanel() {
             {state.config.enabled ? (
               <>
                 Ogni esecuzione ri-scansiona {state.config.seeds.length} fonti (fino a {state.config.maxPages} pagine ciascuna)
+                {state.config.landSeeds?.length ? `, più un giro dedicato ai terreni su ${state.config.landSeeds.length} siti,` : ''}
                 per nuovi annunci e variazioni di prezzo. Poi ricontrolla fino a {state.config.checkLimit} annunci non più
                 incontrati: quelli ritirati o venduti escono dalle viste. Pianificazione: {daysLabel(state.config.days)} alle{' '}
                 {state.config.time}.

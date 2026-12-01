@@ -1,5 +1,6 @@
 import { extractListingContacts } from './contact-extract';
 import { AUCTION_HOST_RE, extractListingDocuments } from './document-extract';
+import { extractListingImages } from './image-extract';
 import type { NormalizedPropertyInput } from './types';
 import type { PropertyType } from '@prisma/client';
 import crypto from 'crypto';
@@ -329,6 +330,12 @@ export function extractPropertiesFromBody(
       if (contacts.length) items[0].contacts = contacts;
     } catch {
       // contatti non estraibili: l'annuncio resta valido
+    }
+    try {
+      const images = extractListingImages(body, parsed);
+      if (images.length) items[0].images = images;
+    } catch {
+      // foto non estraibili
     }
     if (AUCTION_HOST_RE.test(parsed.hostname)) {
       try {

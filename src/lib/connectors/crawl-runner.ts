@@ -46,9 +46,9 @@ export async function ensureCrawlerSource() {
   });
 }
 
-export async function runCrawl(url: string, maxPages: number | undefined, dryRun: boolean, userId?: string) {
+export async function runCrawl(url: string, maxPages: number | undefined, dryRun: boolean, userId?: string, focus?: 'terreni') {
   const source = await ensureCrawlerSource();
-  const result = await crawlAuthorizedSite(url.trim(), { maxPages });
+  const result = await crawlAuthorizedSite(url.trim(), { maxPages, focus });
 
   const warningText = result.warnings.length ? ' ' + result.warnings.join(' ') : '';
   const crawlInfo = {

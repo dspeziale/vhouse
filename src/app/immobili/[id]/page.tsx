@@ -8,6 +8,7 @@ import AppShell from '@/components/AppShell';
 import ListingContactsCard, { type ListingContact } from '@/components/ListingContactsCard';
 import ListingDocumentsCard, { type ListingDocument } from '@/components/ListingDocumentsCard';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
+import PhotoGallery from '@/components/PhotoGallery';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -73,6 +74,7 @@ interface PropertyDetail {
   privateNotes: string | null;
   isDemoData: boolean;
   latestScore: number | null;
+  images: string[];
   features: {
     hasElevator: boolean;
     hasBalcony: boolean;
@@ -464,6 +466,8 @@ function PropertyDetailContent() {
             </button>
           </div>
         )}
+
+        <PhotoGallery images={property.images || []} title={title} sourceUrl={property.listings.find((l) => l.originalUrl)?.originalUrl} />
 
         {/* Dati principali */}
         <section className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100/80 p-2 sm:grid-cols-4 xl:grid-cols-7">
