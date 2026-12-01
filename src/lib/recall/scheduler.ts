@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { currentOmiSemester, omiSemesterLabel } from '@/lib/omi';
 
 /**
  * Promemoria dei richiami: ogni mattina (dalle 08:00, ora di Roma) una notifica per agente e
@@ -50,6 +51,31 @@ export async function sendRecallReminders(): Promise<number> {
   return targets.length;
 }
 
+/**
+ * Promemoria OMI: quando esce un nuovo semestre (aprile e ottobre) e nessuna zona è ancora aggiornata,
+ * una notifica agli amministratori e agli agenti, una volta per semestre.
+ */
+export async function sendOmiReminder(): Promise<number> {
+  const semester = currentOmiSemester();
+  const updated = await prisma.location.count({ where: { omiSemester: { startsWith: semester } } });
+  if (updated > 0) return 0;
+  const title = `Quotazioni OMI ${omiSemesterLabel(semester)}`;
+  const users = await prisma.user.findMany({ where: { isActive: true, role: { in: ['ADMIN', 'AGENT'] } }, select: { id: true } });
+  const already = new Set((await prisma.notification.findMany({ where: { type: 'PROMEMORIA', title }, select: { userId: true } })).map((n) => n.userId));
+  const targets = users.filter((u) => !already.has(u.id));
+  if (!targets.length) return 0;
+  await prisma.notification.createMany({
+    data: targets.map((u) => ({
+      userId: u.id,
+      type: 'PROMEMORIA' as const,
+      title,
+      message: `È disponibile il ${omiSemesterLabel(semester)} dell’Osservatorio del Mercato Immobiliare: aggiorna le quotazioni delle zone per tenere allineato l’Opportunity Score.`,
+      linkUrl: '/analisi/omi',
+    })),
+  });
+  return targets.length;
+}
+
 export function startRecallScheduler() {
   if (started) return;
   started = true;
@@ -61,6 +87,8 @@ export function startRecallScheduler() {
       lastKey = dateKey;
       const n = await sendRecallReminders();
       if (n) console.log(`[Richiami] promemoria inviati a ${n} utenti`);
+      const o = await sendOmiReminder().catch(() => 0);
+      if (o) console.log(`[OMI] promemoria semestrale inviato a ${o} utenti`);
     } catch (err) {
       console.error('[Richiami] errore:', err);
     }

@@ -1,0 +1,1495 @@
+{
+ "source": "OpenStreetMap contributors, ODbL 1.0 — perimetri delle zone toponomastiche e CAP degli indirizzi",
+ "generatedAt": "2026-12-01",
+ "zones": [
+  {
+   "code": "R.I",
+   "name": "Monti",
+   "officialName": "Rione I Monti",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00184",
+   "postalCodes": [
+    "00184",
+    "00185",
+    "00187"
+   ],
+   "latitude": 41.896495,
+   "longitude": 12.494481
+  },
+  {
+   "code": "R.II",
+   "name": "Trevi",
+   "officialName": "Rione II Trevi",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00187",
+   "postalCodes": [
+    "00186",
+    "00187"
+   ],
+   "latitude": 41.903303,
+   "longitude": 12.488373
+  },
+  {
+   "code": "R.III",
+   "name": "Colonna",
+   "officialName": "Rione III Colonna",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00187",
+   "postalCodes": [
+    "00186",
+    "00187"
+   ],
+   "latitude": 41.903177,
+   "longitude": 12.483313
+  },
+  {
+   "code": "R.IV",
+   "name": "Campo Marzio",
+   "officialName": "Rione IV Campo Marzio",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00187",
+   "postalCodes": [
+    "00186",
+    "00187",
+    "00196"
+   ],
+   "latitude": 41.905585,
+   "longitude": 12.481257
+  },
+  {
+   "code": "R.V",
+   "name": "Ponte",
+   "officialName": "Rione V Ponte",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00186",
+   "postalCodes": [
+    "00186"
+   ],
+   "latitude": 41.899323,
+   "longitude": 12.467957
+  },
+  {
+   "code": "R.VI",
+   "name": "Parione",
+   "officialName": "Rione VI Parione",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00186",
+   "postalCodes": [
+    "00186"
+   ],
+   "latitude": 41.897499,
+   "longitude": 12.47148
+  },
+  {
+   "code": "R.VII",
+   "name": "Regola",
+   "officialName": "Rione VII Regola",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00186",
+   "postalCodes": [
+    "00186"
+   ],
+   "latitude": 41.894766,
+   "longitude": 12.470443
+  },
+  {
+   "code": "R.VIII",
+   "name": "Sant'Eustachio",
+   "officialName": "Rione VIII Sant'Eustachio",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00186",
+   "postalCodes": [
+    "00186"
+   ],
+   "latitude": 41.898301,
+   "longitude": 12.475383
+  },
+  {
+   "code": "R.IX",
+   "name": "Pigna",
+   "officialName": "Rione IX Pigna",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00186",
+   "postalCodes": [
+    "00186",
+    "00187"
+   ],
+   "latitude": 41.896963,
+   "longitude": 12.478532
+  },
+  {
+   "code": "R.X",
+   "name": "Campitelli",
+   "officialName": "Rione X Campitelli",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00186",
+   "postalCodes": [
+    "00186"
+   ],
+   "latitude": 41.892377,
+   "longitude": 12.483073
+  },
+  {
+   "code": "R.XI",
+   "name": "Sant'Angelo",
+   "officialName": "Rione XI Sant'Angelo",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00186",
+   "postalCodes": [
+    "00186"
+   ],
+   "latitude": 41.89349,
+   "longitude": 12.478069
+  },
+  {
+   "code": "R.XII",
+   "name": "Ripa",
+   "officialName": "Rione XII Ripa",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00153",
+   "postalCodes": [
+    "00153",
+    "00186"
+   ],
+   "latitude": 41.884491,
+   "longitude": 12.482009
+  },
+  {
+   "code": "R.XIII",
+   "name": "Trastevere",
+   "officialName": "Rione XIII Trastevere",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00153",
+   "postalCodes": [
+    "00153",
+    "00165"
+   ],
+   "latitude": 41.889416,
+   "longitude": 12.470032
+  },
+  {
+   "code": "R.XIV",
+   "name": "Borgo",
+   "officialName": "Rione XIV Borgo",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00193",
+   "postalCodes": [
+    "00120",
+    "00193"
+   ],
+   "latitude": 41.902474,
+   "longitude": 12.460158
+  },
+  {
+   "code": "R.XV",
+   "name": "Esquilino",
+   "officialName": "Rione XV Esquilino",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00185",
+   "postalCodes": [
+    "00185"
+   ],
+   "latitude": 41.895258,
+   "longitude": 12.504954
+  },
+  {
+   "code": "R.XVI",
+   "name": "Ludovisi",
+   "officialName": "Rione XVI Ludovisi",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00187",
+   "postalCodes": [
+    "00187"
+   ],
+   "latitude": 41.907146,
+   "longitude": 12.489837
+  },
+  {
+   "code": "R.XVII",
+   "name": "Sallustiano",
+   "officialName": "Rione XVII Sallustiano",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00187",
+   "postalCodes": [
+    "00187"
+   ],
+   "latitude": 41.906867,
+   "longitude": 12.496322
+  },
+  {
+   "code": "R.XVIII",
+   "name": "Castro Pretorio",
+   "officialName": "Rione XVIII Castro Pretorio",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00185",
+   "postalCodes": [
+    "00184",
+    "00185",
+    "00187"
+   ],
+   "latitude": 41.902472,
+   "longitude": 12.499671
+  },
+  {
+   "code": "R.XIX",
+   "name": "Celio",
+   "officialName": "Rione XIX Celio",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00184",
+   "postalCodes": [
+    "00183",
+    "00184"
+   ],
+   "latitude": 41.887596,
+   "longitude": 12.495557
+  },
+  {
+   "code": "R.XX",
+   "name": "Testaccio",
+   "officialName": "Rione XX Testaccio",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00153",
+   "postalCodes": [
+    "00153"
+   ],
+   "latitude": 41.878466,
+   "longitude": 12.475709
+  },
+  {
+   "code": "R.XXI",
+   "name": "San Saba",
+   "officialName": "Rione XXI San Saba",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00153",
+   "postalCodes": [
+    "00153"
+   ],
+   "latitude": 41.878867,
+   "longitude": 12.483769
+  },
+  {
+   "code": "R.XXII",
+   "name": "Prati",
+   "officialName": "Rione XXII Prati",
+   "kind": "Rione",
+   "municipio": "Municipio I",
+   "cap": "00192",
+   "postalCodes": [
+    "00192",
+    "00193"
+   ],
+   "latitude": 41.908469,
+   "longitude": 12.464203
+  },
+  {
+   "code": "Q.I",
+   "name": "Flaminio",
+   "officialName": "Quartiere I Flaminio",
+   "kind": "Quartiere",
+   "municipio": "Municipio II",
+   "cap": "00196",
+   "postalCodes": [
+    "00196"
+   ],
+   "latitude": 41.928024,
+   "longitude": 12.467247
+  },
+  {
+   "code": "Q.II",
+   "name": "Parioli",
+   "officialName": "Quartiere II Parioli",
+   "kind": "Quartiere",
+   "municipio": "Municipio II",
+   "cap": "00196",
+   "postalCodes": [
+    "00196",
+    "00197",
+    "00198",
+    "00199"
+   ],
+   "latitude": 41.929761,
+   "longitude": 12.481783
+  },
+  {
+   "code": "Q.III",
+   "name": "Pinciano",
+   "officialName": "Quartiere III Pinciano",
+   "kind": "Quartiere",
+   "municipio": "Municipio II",
+   "cap": "00198",
+   "postalCodes": [
+    "00196",
+    "00197",
+    "00198"
+   ],
+   "latitude": 41.91727,
+   "longitude": 12.486932
+  },
+  {
+   "code": "Q.IV",
+   "name": "Salario",
+   "officialName": "Quartiere IV Salario",
+   "kind": "Quartiere",
+   "municipio": "Municipio II",
+   "cap": "00198",
+   "postalCodes": [
+    "00198"
+   ],
+   "latitude": 41.911534,
+   "longitude": 12.50142
+  },
+  {
+   "code": "Q.V",
+   "name": "Nomentano",
+   "officialName": "Quartiere V Nomentano",
+   "kind": "Quartiere",
+   "municipio": "Municipio II",
+   "cap": "00161",
+   "postalCodes": [
+    "00161",
+    "00162",
+    "00185",
+    "00198"
+   ],
+   "latitude": 41.911828,
+   "longitude": 12.51759
+  },
+  {
+   "code": "Q.VI",
+   "name": "Tiburtino",
+   "officialName": "Quartiere VI Tiburtino",
+   "kind": "Quartiere",
+   "municipio": "Municipio II",
+   "cap": "00185",
+   "postalCodes": [
+    "00159",
+    "00161",
+    "00176",
+    "00185"
+   ],
+   "latitude": 41.898467,
+   "longitude": 12.520938
+  },
+  {
+   "code": "Q.VII",
+   "name": "Prenestino-Labicano",
+   "officialName": "Quartiere VII Prenestino-Labicano",
+   "kind": "Quartiere",
+   "municipio": "Municipio V",
+   "cap": "00176",
+   "postalCodes": [
+    "00171",
+    "00172",
+    "00176",
+    "00177",
+    "00182"
+   ],
+   "latitude": 41.888185,
+   "longitude": 12.537794
+  },
+  {
+   "code": "Q.VIII",
+   "name": "Tuscolano",
+   "officialName": "Quartiere VIII Tuscolano",
+   "kind": "Quartiere",
+   "municipio": "Municipio VII",
+   "cap": "00181",
+   "postalCodes": [
+    "00174",
+    "00175",
+    "00176",
+    "00177",
+    "00178",
+    "00179",
+    "00181",
+    "00182",
+    "00183"
+   ],
+   "latitude": 41.873432,
+   "longitude": 12.530676
+  },
+  {
+   "code": "Q.IX",
+   "name": "Appio-Latino",
+   "officialName": "Quartiere IX Appio-Latino",
+   "kind": "Quartiere",
+   "municipio": "Municipio VII",
+   "cap": "00183",
+   "postalCodes": [
+    "00179",
+    "00181",
+    "00183"
+   ],
+   "latitude": 41.877605,
+   "longitude": 12.511309
+  },
+  {
+   "code": "Q.X",
+   "name": "Ostiense",
+   "officialName": "Quartiere X Ostiense",
+   "kind": "Quartiere",
+   "municipio": "Municipio VIII",
+   "cap": "00154",
+   "postalCodes": [
+    "00145",
+    "00146",
+    "00147",
+    "00154"
+   ],
+   "latitude": 41.8668,
+   "longitude": 12.486451
+  },
+  {
+   "code": "Q.XI",
+   "name": "Portuense",
+   "officialName": "Quartiere XI Portuense",
+   "kind": "Quartiere",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.861506,
+   "longitude": 12.461508
+  },
+  {
+   "code": "Q.XII",
+   "name": "Gianicolense",
+   "officialName": "Quartiere XII Gianicolense",
+   "kind": "Quartiere",
+   "municipio": "Municipio I",
+   "cap": "00153",
+   "postalCodes": [],
+   "latitude": 41.883976,
+   "longitude": 12.470082
+  },
+  {
+   "code": "Q.XIII",
+   "name": "Aurelio",
+   "officialName": "Quartiere XIII Aurelio",
+   "kind": "Quartiere",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.900696,
+   "longitude": 12.442881
+  },
+  {
+   "code": "Q.XIV",
+   "name": "Trionfale",
+   "officialName": "Quartiere XIV Trionfale",
+   "kind": "Quartiere",
+   "municipio": "Municipio I",
+   "cap": "00192",
+   "postalCodes": [
+    "00136",
+    "00165",
+    "00192",
+    "00195"
+   ],
+   "latitude": 41.908163,
+   "longitude": 12.449641
+  },
+  {
+   "code": "Q.XV",
+   "name": "Della Vittoria",
+   "officialName": "Quartiere XV della Vittoria",
+   "kind": "Quartiere",
+   "municipio": "Municipio I",
+   "cap": "00195",
+   "postalCodes": [
+    "00136",
+    "00195"
+   ],
+   "latitude": 41.916403,
+   "longitude": 12.462793
+  },
+  {
+   "code": "Q.XVI",
+   "name": "Monte Sacro",
+   "officialName": "Quartiere XVI Monte Sacro",
+   "kind": "Quartiere",
+   "municipio": "Municipio III",
+   "cap": "00141",
+   "postalCodes": [
+    "00139",
+    "00141",
+    "00144"
+   ],
+   "latitude": 41.939352,
+   "longitude": 12.528547
+  },
+  {
+   "code": "Q.XVII",
+   "name": "Trieste",
+   "officialName": "Quartiere XVII Trieste",
+   "kind": "Quartiere",
+   "municipio": "Municipio II",
+   "cap": "00199",
+   "postalCodes": [
+    "00162",
+    "00198",
+    "00199"
+   ],
+   "latitude": 41.923267,
+   "longitude": 12.51115
+  },
+  {
+   "code": "Q.XVIII",
+   "name": "Tor di Quinto",
+   "officialName": "Quartiere XVIII Tor di Quinto",
+   "kind": "Quartiere",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.943455,
+   "longitude": 12.479463
+  },
+  {
+   "code": "Q.XIX",
+   "name": "Prenestino-Centocelle",
+   "officialName": "Quartiere XIX Prenestino-Centocelle",
+   "kind": "Quartiere",
+   "municipio": "Municipio V",
+   "cap": "00172",
+   "postalCodes": [
+    "00171",
+    "00172"
+   ],
+   "latitude": 41.884955,
+   "longitude": 12.564747
+  },
+  {
+   "code": "Q.XX",
+   "name": "Ardeatino",
+   "officialName": "Quartiere XX Ardeatino",
+   "kind": "Quartiere",
+   "municipio": "Municipio VIII",
+   "cap": "00147",
+   "postalCodes": [
+    "00142",
+    "00143",
+    "00147",
+    "00179"
+   ],
+   "latitude": 41.846387,
+   "longitude": 12.492091
+  },
+  {
+   "code": "Q.XXI",
+   "name": "Pietralata",
+   "officialName": "Quartiere XXI Pietralata",
+   "kind": "Quartiere",
+   "municipio": "Municipio IV",
+   "cap": "00157",
+   "postalCodes": [
+    "00157",
+    "00158",
+    "00159"
+   ],
+   "latitude": 41.915421,
+   "longitude": 12.545303
+  },
+  {
+   "code": "Q.XXII",
+   "name": "Collatino",
+   "officialName": "Quartiere XXII Collatino",
+   "kind": "Quartiere",
+   "municipio": "Municipio IV",
+   "cap": "00159",
+   "postalCodes": [
+    "00155",
+    "00159",
+    "00171",
+    "00177"
+   ],
+   "latitude": 41.902944,
+   "longitude": 12.542911
+  },
+  {
+   "code": "Q.XXIII",
+   "name": "Alessandrino",
+   "officialName": "Quartiere XXIII Alessandrino",
+   "kind": "Quartiere",
+   "municipio": "Municipio V",
+   "cap": "00172",
+   "postalCodes": [
+    "00169",
+    "00171",
+    "00172"
+   ],
+   "latitude": 41.882139,
+   "longitude": 12.579595
+  },
+  {
+   "code": "Q.XXIV",
+   "name": "Don Bosco",
+   "officialName": "Quartiere XXIV Don Bosco",
+   "kind": "Quartiere",
+   "municipio": "Municipio VII",
+   "cap": "00169",
+   "postalCodes": [
+    "00169",
+    "00173",
+    "00174",
+    "00175"
+   ],
+   "latitude": 41.862574,
+   "longitude": 12.570636
+  },
+  {
+   "code": "Q.XXV",
+   "name": "Appio Claudio",
+   "officialName": "Quartiere XXV Appio Claudio",
+   "kind": "Quartiere",
+   "municipio": "Municipio VII",
+   "cap": "00174",
+   "postalCodes": [
+    "00173",
+    "00174",
+    "00178"
+   ],
+   "latitude": 41.852606,
+   "longitude": 12.563513
+  },
+  {
+   "code": "Q.XXVI",
+   "name": "Appio-Pignatelli",
+   "officialName": "Quartiere XXVI Appio-Pignatelli",
+   "kind": "Quartiere",
+   "municipio": "Municipio VII",
+   "cap": "00178",
+   "postalCodes": [
+    "00178"
+   ],
+   "latitude": 41.845348,
+   "longitude": 12.546228
+  },
+  {
+   "code": "Q.XXVII",
+   "name": "Primavalle",
+   "officialName": "Quartiere XXVII Primavalle",
+   "kind": "Quartiere",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.92126,
+   "longitude": 12.414047
+  },
+  {
+   "code": "Q.XXVIII",
+   "name": "Monte Sacro Alto",
+   "officialName": "Quartiere XXVIII Monte Sacro Alto",
+   "kind": "Quartiere",
+   "municipio": "Municipio III",
+   "cap": "00137",
+   "postalCodes": [
+    "00137",
+    "00139",
+    "00141"
+   ],
+   "latitude": 41.946268,
+   "longitude": 12.555532
+  },
+  {
+   "code": "Q.XXIX",
+   "name": "Ponte Mammolo",
+   "officialName": "Quartiere XXIX Ponte Mammolo",
+   "kind": "Quartiere",
+   "municipio": "Municipio IV",
+   "cap": "00156",
+   "postalCodes": [
+    "00137",
+    "00156"
+   ],
+   "latitude": 41.933787,
+   "longitude": 12.567955
+  },
+  {
+   "code": "Q.XXX",
+   "name": "San Basilio",
+   "officialName": "Quartiere XXX San Basilio",
+   "kind": "Quartiere",
+   "municipio": "Municipio IV",
+   "cap": "00156",
+   "postalCodes": [
+    "00137",
+    "00156"
+   ],
+   "latitude": 41.942974,
+   "longitude": 12.57618
+  },
+  {
+   "code": "Q.XXXI",
+   "name": "Giuliano-Dalmata",
+   "officialName": "Quartiere XXXI Giuliano-Dalmata",
+   "kind": "Quartiere",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.811357,
+   "longitude": 12.498556
+  },
+  {
+   "code": "Q.XXXII",
+   "name": "E.U.R.",
+   "officialName": "Europa",
+   "kind": "Quartiere",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.830666,
+   "longitude": 12.465399
+  },
+  {
+   "code": "Q.XXXIII",
+   "name": "Lido di Ostia Ponente",
+   "officialName": "Quartiere XXXIII Lido di Ostia Ponente",
+   "kind": "Quartiere",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.741119,
+   "longitude": 12.262214
+  },
+  {
+   "code": "Q.XXXIV",
+   "name": "Lido di Ostia Levante",
+   "officialName": "Quartiere XXXIV Lido di Ostia Levante",
+   "kind": "Quartiere",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.729057,
+   "longitude": 12.291589
+  },
+  {
+   "code": "Q.XXXV",
+   "name": "Lido di Castel Fusano",
+   "officialName": "Quartiere XXXV Lido di Castel Fusano",
+   "kind": "Quartiere",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.716523,
+   "longitude": 12.328258
+  },
+  {
+   "code": "S.I",
+   "name": "Tor di Quinto",
+   "officialName": "Suburbio I Tor di Quinto",
+   "kind": "Suburbio",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.959195,
+   "longitude": 12.465894
+  },
+  {
+   "code": "S.VII",
+   "name": "Portuense",
+   "officialName": "Suburbio VII Portuense",
+   "kind": "Suburbio",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.841618,
+   "longitude": 12.433745
+  },
+  {
+   "code": "S.VIII",
+   "name": "Gianicolense",
+   "officialName": "Suburbio VIII Gianicolense",
+   "kind": "Suburbio",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.867313,
+   "longitude": 12.410225
+  },
+  {
+   "code": "S.IX",
+   "name": "Aurelio",
+   "officialName": "Suburbio IX Aurelio",
+   "kind": "Suburbio",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.899446,
+   "longitude": 12.405374
+  },
+  {
+   "code": "S.X",
+   "name": "Trionfale",
+   "officialName": "Suburbio X Trionfale",
+   "kind": "Suburbio",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.935504,
+   "longitude": 12.400973
+  },
+  {
+   "code": "S.XI",
+   "name": "Della Vittoria",
+   "officialName": "Suburbio XI della Vittoria",
+   "kind": "Suburbio",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.948073,
+   "longitude": 12.437595
+  },
+  {
+   "code": "Z.I",
+   "name": "Val Melaina",
+   "officialName": "Zona I Val Melaina",
+   "kind": "Zona",
+   "municipio": "Municipio III",
+   "cap": "00139",
+   "postalCodes": [
+    "00138",
+    "00139"
+   ],
+   "latitude": 41.953724,
+   "longitude": 12.524282
+  },
+  {
+   "code": "Z.II",
+   "name": "Castel Giubileo",
+   "officialName": "Zona II Castel Giubileo",
+   "kind": "Zona",
+   "municipio": "Municipio III",
+   "cap": "00138",
+   "postalCodes": [
+    "00138",
+    "00139"
+   ],
+   "latitude": 41.974102,
+   "longitude": 12.516524
+  },
+  {
+   "code": "Z.III",
+   "name": "Marcigliana",
+   "officialName": "Zona III Marcigliana",
+   "kind": "Zona",
+   "municipio": "Municipio III",
+   "cap": "00138",
+   "postalCodes": [
+    "00138",
+    "00139"
+   ],
+   "latitude": 41.999804,
+   "longitude": 12.525738
+  },
+  {
+   "code": "Z.IV",
+   "name": "Casal Boccone",
+   "officialName": "Zona IV Casal Boccone",
+   "kind": "Zona",
+   "municipio": "Municipio III",
+   "cap": "00139",
+   "postalCodes": [
+    "00137",
+    "00139"
+   ],
+   "latitude": 41.959022,
+   "longitude": 12.547184
+  },
+  {
+   "code": "Z.V",
+   "name": "Tor San Giovanni",
+   "officialName": "Zona V Tor San Giovanni",
+   "kind": "Zona",
+   "municipio": "Municipio III",
+   "cap": "00139",
+   "postalCodes": [
+    "00137",
+    "00139"
+   ],
+   "latitude": 41.978038,
+   "longitude": 12.561629
+  },
+  {
+   "code": "Z.VI",
+   "name": "Settecamini",
+   "officialName": "Zona VI Settecamini",
+   "kind": "Zona",
+   "municipio": "Municipio IV",
+   "cap": "00131",
+   "postalCodes": [
+    "00131",
+    "00137"
+   ],
+   "latitude": 41.940476,
+   "longitude": 12.61782
+  },
+  {
+   "code": "Z.VII",
+   "name": "Tor Cervara",
+   "officialName": "Zona VII Tor Cervara",
+   "kind": "Zona",
+   "municipio": "Municipio IV",
+   "cap": "00155",
+   "postalCodes": [
+    "00155",
+    "00156"
+   ],
+   "latitude": 41.912726,
+   "longitude": 12.578249
+  },
+  {
+   "code": "Z.VIII",
+   "name": "Tor Sapienza",
+   "officialName": "Zona VIII Tor Sapienza",
+   "kind": "Zona",
+   "municipio": "Municipio V",
+   "cap": "00155",
+   "postalCodes": [
+    "00155",
+    "00171"
+   ],
+   "latitude": 41.903886,
+   "longitude": 12.599563
+  },
+  {
+   "code": "Z.IX",
+   "name": "Acqua Vergine",
+   "officialName": "Zona IX Acqua Vergine",
+   "kind": "Zona",
+   "municipio": "Municipio VI",
+   "cap": "00132",
+   "postalCodes": [
+    "00132"
+   ],
+   "latitude": 41.895237,
+   "longitude": 12.634315
+  },
+  {
+   "code": "Z.X",
+   "name": "Lunghezza",
+   "officialName": "Zona X Lunghezza",
+   "kind": "Zona",
+   "municipio": "Municipio VI",
+   "cap": "00132",
+   "postalCodes": [
+    "00132"
+   ],
+   "latitude": 41.911193,
+   "longitude": 12.681238
+  },
+  {
+   "code": "Z.XI",
+   "name": "San Vittorino",
+   "officialName": "Zona XI San Vittorino",
+   "kind": "Zona",
+   "municipio": "Municipio VI",
+   "cap": "00132",
+   "postalCodes": [
+    "00132"
+   ],
+   "latitude": 41.915919,
+   "longitude": 12.772046
+  },
+  {
+   "code": "Z.XII",
+   "name": "Torre Spaccata",
+   "officialName": "Zona XII Torre Spaccata",
+   "kind": "Zona",
+   "municipio": "Municipio VI",
+   "cap": "00169",
+   "postalCodes": [
+    "00155",
+    "00169"
+   ],
+   "latitude": 41.874043,
+   "longitude": 12.600173
+  },
+  {
+   "code": "Z.XIII",
+   "name": "Torre Angela",
+   "officialName": "Zona XIII Torre Angela",
+   "kind": "Zona",
+   "municipio": "Municipio VI",
+   "cap": "00132",
+   "postalCodes": [
+    "00132",
+    "00133"
+   ],
+   "latitude": 41.885615,
+   "longitude": 12.638659
+  },
+  {
+   "code": "Z.XIV",
+   "name": "Borghesiana",
+   "officialName": "Zona XIV Borghesiana",
+   "kind": "Zona",
+   "municipio": "Municipio VI",
+   "cap": "00132",
+   "postalCodes": [
+    "00132",
+    "00133"
+   ],
+   "latitude": 41.860597,
+   "longitude": 12.689654
+  },
+  {
+   "code": "Z.XV",
+   "name": "Torre Maura",
+   "officialName": "Zona XV Torre Maura",
+   "kind": "Zona",
+   "municipio": "Municipio VI",
+   "cap": "00169",
+   "postalCodes": [
+    "00169",
+    "00173"
+   ],
+   "latitude": 41.857712,
+   "longitude": 12.592309
+  },
+  {
+   "code": "Z.XVI",
+   "name": "Torrenova",
+   "officialName": "Zona XVI Torrenova",
+   "kind": "Zona",
+   "municipio": "Municipio VII",
+   "cap": "00173",
+   "postalCodes": [
+    "00133",
+    "00173"
+   ],
+   "latitude": 41.849431,
+   "longitude": 12.602461
+  },
+  {
+   "code": "Z.XVII",
+   "name": "Torre Gaia",
+   "officialName": "Zona XVII Torre Gaia",
+   "kind": "Zona",
+   "municipio": "Municipio VII",
+   "cap": "00133",
+   "postalCodes": [
+    "00044",
+    "00133"
+   ],
+   "latitude": 41.842188,
+   "longitude": 12.630207
+  },
+  {
+   "code": "Z.XVIII",
+   "name": "Capannelle",
+   "officialName": "Zona XVIII Capannelle",
+   "kind": "Zona",
+   "municipio": "Municipio VII",
+   "cap": "00173",
+   "postalCodes": [
+    "00173",
+    "00178"
+   ],
+   "latitude": 41.837141,
+   "longitude": 12.584563
+  },
+  {
+   "code": "Z.XIX",
+   "name": "Casal Morena",
+   "officialName": "Zona XIX Casal Morena",
+   "kind": "Zona",
+   "municipio": "Municipio VII",
+   "cap": "00118",
+   "postalCodes": [
+    "00118",
+    "00173",
+    "00178"
+   ],
+   "latitude": 41.817813,
+   "longitude": 12.608007
+  },
+  {
+   "code": "Z.XX",
+   "name": "Aeroporto di Ciampino",
+   "officialName": "Zona XX Aeroporto di Ciampino",
+   "kind": "Zona",
+   "municipio": "Municipio VII",
+   "cap": "00178",
+   "postalCodes": [
+    "00043",
+    "00178"
+   ],
+   "latitude": 41.821696,
+   "longitude": 12.583953
+  },
+  {
+   "code": "Z.XXI",
+   "name": "Torricola",
+   "officialName": "Zona XXI Torricola",
+   "kind": "Zona",
+   "municipio": "Municipio VIII",
+   "cap": "00178",
+   "postalCodes": [
+    "00178"
+   ],
+   "latitude": 41.821535,
+   "longitude": 12.546857
+  },
+  {
+   "code": "Z.XXII",
+   "name": "Cecchignola",
+   "officialName": "Zona XXII Cecchignola",
+   "kind": "Zona",
+   "municipio": "Municipio VIII",
+   "cap": "00178",
+   "postalCodes": [],
+   "latitude": 41.820089,
+   "longitude": 12.528665
+  },
+  {
+   "code": "Z.XXIII",
+   "name": "Castel di Leva",
+   "officialName": "Zona XXIII Castel di Leva",
+   "kind": "Zona",
+   "municipio": "Municipio VIII",
+   "cap": "00134",
+   "postalCodes": [],
+   "latitude": 41.796512,
+   "longitude": 12.540132
+  },
+  {
+   "code": "Z.XXIV",
+   "name": "Fonte Ostiense",
+   "officialName": "Zona XXIV Fonte Ostiense",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.809131,
+   "longitude": 12.469993
+  },
+  {
+   "code": "Z.XXV",
+   "name": "Vallerano",
+   "officialName": "Zona XXV Vallerano",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.783346,
+   "longitude": 12.459271
+  },
+  {
+   "code": "Z.XXVI",
+   "name": "Castel di Decima",
+   "officialName": "Zona XXVI Castel di Decima",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.731679,
+   "longitude": 12.478582
+  },
+  {
+   "code": "Z.XXVII",
+   "name": "Torrino",
+   "officialName": "Zona XXVII Torrino",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.815701,
+   "longitude": 12.441606
+  },
+  {
+   "code": "Z.XXVIII",
+   "name": "Tor de' Cenci",
+   "officialName": "Zona XXVIII Tor de' Cenci",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.785033,
+   "longitude": 12.430502
+  },
+  {
+   "code": "Z.XXIX",
+   "name": "Castel Porziano",
+   "officialName": "Zona XXIX Castel Porziano",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.71963,
+   "longitude": 12.414761
+  },
+  {
+   "code": "Z.XXX",
+   "name": "Castel Fusano",
+   "officialName": "Zona XXX Castel Fusano",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.733069,
+   "longitude": 12.350425
+  },
+  {
+   "code": "Z.XXXI",
+   "name": "Mezzocammino",
+   "officialName": "Zona XXXI Mezzocammino",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.795667,
+   "longitude": 12.416781
+  },
+  {
+   "code": "Z.XXXII",
+   "name": "Acilia Nord",
+   "officialName": "Zona XXXII Acilia Nord",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.787858,
+   "longitude": 12.357325
+  },
+  {
+   "code": "Z.XXXIII",
+   "name": "Acilia Sud",
+   "officialName": "Zona XXXIII Acilia Sud",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.774871,
+   "longitude": 12.378651
+  },
+  {
+   "code": "Z.XXXIV",
+   "name": "Casal Palocco",
+   "officialName": "Zona XXXIV Casal Palocco",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.754365,
+   "longitude": 12.326854
+  },
+  {
+   "code": "Z.XXXV",
+   "name": "Ostia Antica",
+   "officialName": "Zona XXXV Ostia Antica",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.773075,
+   "longitude": 12.306724
+  },
+  {
+   "code": "Z.XXXIX",
+   "name": "Tor di Valle",
+   "officialName": "Zona XXXIX Tor di Valle",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.82036,
+   "longitude": 12.434385
+  },
+  {
+   "code": "Z.XL",
+   "name": "Magliana Vecchia",
+   "officialName": "Zona XL Magliana Vecchia",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.825593,
+   "longitude": 12.402361
+  },
+  {
+   "code": "Z.XLI",
+   "name": "Ponte Galeria",
+   "officialName": "Zona XLI Ponte Galeria",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.824336,
+   "longitude": 12.35047
+  },
+  {
+   "code": "Z.XLIII",
+   "name": "Maccarese Nord",
+   "officialName": "Zona XLIII Maccarese Nord",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.878115,
+   "longitude": 12.249856
+  },
+  {
+   "code": "Z.XLIV",
+   "name": "La Pisana",
+   "officialName": "Zona XLIV La Pisana",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.85949,
+   "longitude": 12.390881
+  },
+  {
+   "code": "Z.XLV",
+   "name": "Castel di Guido",
+   "officialName": "Zona XLV Castel di Guido",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.900391,
+   "longitude": 12.312992
+  },
+  {
+   "code": "Z.XLVIII",
+   "name": "Casalotti",
+   "officialName": "Zona XLVIII Casalotti",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.934857,
+   "longitude": 12.345959
+  },
+  {
+   "code": "Z.XLIX",
+   "name": "Santa Maria di Galeria",
+   "officialName": "Zona XLIX Santa Maria di Galeria",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 42.001218,
+   "longitude": 12.290024
+  },
+  {
+   "code": "Z.L",
+   "name": "Ottavia",
+   "officialName": "Zona L Ottavia",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.951664,
+   "longitude": 12.396658
+  },
+  {
+   "code": "Z.LI",
+   "name": "La Storta",
+   "officialName": "Zona LI La Storta",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 42.009959,
+   "longitude": 12.372392
+  },
+  {
+   "code": "Z.LII",
+   "name": "Cesano",
+   "officialName": "Zona LII Cesano",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 42.067467,
+   "longitude": 12.32655
+  },
+  {
+   "code": "Z.LIII",
+   "name": "Tomba di Nerone",
+   "officialName": "Zona LIII Tomba di Nerone",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.96669,
+   "longitude": 12.440825
+  },
+  {
+   "code": "Z.LIV",
+   "name": "La Giustiniana",
+   "officialName": "Zona LIV La Giustiniana",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.989194,
+   "longitude": 12.422754
+  },
+  {
+   "code": "Z.LV",
+   "name": "Isola Farnese",
+   "officialName": "Zona LV Isola Farnese",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 42.027969,
+   "longitude": 12.410932
+  },
+  {
+   "code": "Z.LVI",
+   "name": "Grottarossa",
+   "officialName": "Zona LVI Grottarossa",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.970725,
+   "longitude": 12.475253
+  },
+  {
+   "code": "Z.LVII",
+   "name": "Labaro",
+   "officialName": "Zona LVII Labaro",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 41.994601,
+   "longitude": 12.47013
+  },
+  {
+   "code": "Z.LVIII",
+   "name": "Prima Porta",
+   "officialName": "Zona LVIII Prima Porta",
+   "kind": "Zona",
+   "municipio": null,
+   "cap": null,
+   "postalCodes": [],
+   "latitude": 42.035222,
+   "longitude": 12.480539
+  }
+ ]
+}

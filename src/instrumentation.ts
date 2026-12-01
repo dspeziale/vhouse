@@ -8,5 +8,16 @@ export async function register() {
     startRecallScheduler();
     const { startTelegramBot } = await import('@/lib/telegram/bot');
     startTelegramBot();
+    // zone di Roma con i CAP: caricate una volta, o di nuovo se il file dati ha più zone di quelle in anagrafica
+    setTimeout(async () => {
+      try {
+        const { prisma } = await import('@/lib/prisma');
+        const { importRomaZones, ROMA_ZONES } = await import('@/lib/roma-zones');
+        const have = await prisma.location.count({ where: { toponymCode: { not: null } } });
+        if (have < ROMA_ZONES.length) console.log('[zone] import zone di Roma', await importRomaZones());
+      } catch (err) {
+        console.error('[zone] import non riuscito', err);
+      }
+    }, 15_000);
   }
 }

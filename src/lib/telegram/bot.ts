@@ -15,6 +15,7 @@ const ICON: Record<string, string> = {
   APPUNTAMENTO_IMMINENTE: '📅',
   RICONTATTO: '📞',
   TRATTATIVA_FERMA: '⏳',
+  PROMEMORIA: '📌',
 };
 
 const HELP = [

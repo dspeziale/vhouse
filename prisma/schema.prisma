@@ -595,6 +595,7 @@ enum NotificationType {
   APPUNTAMENTO_IMMINENTE
   RICONTATTO
   TRATTATIVA_FERMA
+  PROMEMORIA
 }
 
 model Notification {

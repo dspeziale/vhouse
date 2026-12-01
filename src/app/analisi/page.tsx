@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
-import { PageHero, Panel } from '@/components/crm/ui';
+import { PageHero, Panel, heroGhostBtn } from '@/components/crm/ui';
 import DataTable from '@/components/DataTable';
 import { PROPERTY_TYPES, TYPE_LABEL } from '@/components/PropertyFilters';
-import { BarChart3, Building2, Euro, Info, MapPin, Search, TrendingDown, type LucideIcon } from 'lucide-react';
+import { BarChart3, Building2, Euro, Info, Landmark, MapPin, Search, TrendingDown, type LucideIcon } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 interface MarketData {
@@ -126,6 +126,11 @@ export default function MarketIntelligencePage() {
           eyebrow="Analisi di mercato"
           title={quartiere ? `Zona ${quartiere}` : 'Roma e provincia'}
           subtitle="Basata sui prezzi richiesti degli immobili nel database; le quotazioni OMI sono un riferimento indicativo."
+          actions={
+            <Link href="/analisi/omi" className={heroGhostBtn}>
+              <Landmark className="h-4 w-4" /> Quotazioni OMI
+            </Link>
+          }
         >
           <div className="flex flex-col gap-3 lg:flex-row">
             <select

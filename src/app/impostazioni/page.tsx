@@ -12,6 +12,9 @@ interface LocationItem {
   name: string;
   type: string;
   municipio: string | null;
+  toponymCode: string | null;
+  cap: string | null;
+  postalCodes: string[];
   _count: { properties: number };
 }
 
@@ -48,6 +51,17 @@ export default function ImpostazioniPage() {
     };
   }, [reloadKey]);
 
+  const [importingZones, setImportingZones] = useState(false);
+  async function importZones() {
+    setImportingZones(true);
+    const res = await fetch('/api/admin/zones', { method: 'POST' });
+    const d = await res.json().catch(() => ({}));
+    setImportingZones(false);
+    if (!res.ok) return setMsg(d.error || 'Aggiornamento delle zone non riuscito');
+    setMsg(`Zone di Roma: ${d.created} nuove, ${d.updated} aggiornate con i CAP, ${d.propertiesLinked} immobili collegati.`);
+    setReloadKey((k) => k + 1);
+  }
+
   async function addZone(e: FormEvent) {
     e.preventDefault();
     if (!zoneName.trim()) return;
@@ -73,7 +87,15 @@ export default function ImpostazioniPage() {
   const shown = useMemo(() => {
     const t = zoneQuery.trim().toLowerCase();
     return locations
-      .filter((l) => l.type === zoneType && (!t || l.name.toLowerCase().includes(t) || (l.municipio || '').toLowerCase().includes(t)))
+      .filter(
+        (l) =>
+          l.type === zoneType &&
+          (!t ||
+            l.name.toLowerCase().includes(t) ||
+            (l.municipio || '').toLowerCase().includes(t) ||
+            (l.toponymCode || '').toLowerCase().includes(t) ||
+            (l.postalCodes || []).some((c) => c.includes(t)))
+      )
       .sort((a, b) => b._count.properties - a._count.properties || a.name.localeCompare(b.name, 'it'));
   }, [locations, zoneQuery, zoneType]);
 
@@ -168,7 +190,7 @@ export default function ImpostazioniPage() {
               </div>
               <div className="relative w-full sm:w-56">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input value={zoneQuery} onChange={(e) => setZoneQuery(e.target.value)} placeholder="Cerca…" className={`${inputCls} py-2 pl-9`} />
+                <input value={zoneQuery} onChange={(e) => setZoneQuery(e.target.value)} placeholder="Cerca nome, municipio o CAP…" className={`${inputCls} py-2 pl-9`} />
               </div>
             </div>
             <form onSubmit={addZone} className="flex flex-wrap gap-2">
@@ -187,14 +209,32 @@ export default function ImpostazioniPage() {
                 href={l.type === 'COMUNE' ? `/ricerca?comune=${encodeURIComponent(l.name)}` : `/ricerca?quartiere=${encodeURIComponent(l.name)}`}
                 className="group rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 transition hover:border-teal-400 hover:bg-white"
               >
-                <p className="truncate text-xs font-bold text-[#0B192C] group-hover:text-teal-700">{l.name}</p>
+                <p className="truncate text-xs font-bold text-[#0B192C] group-hover:text-teal-700">
+                  {l.toponymCode && <span className="mr-1 font-mono text-[10px] font-semibold text-slate-400">{l.toponymCode}</span>}
+                  {l.name}
+                </p>
                 <p className="truncate text-[10px] text-slate-500">
                   {l.municipio || (l.type === 'COMUNE' ? 'Comune' : 'Zona')} · <span className="font-semibold tabular-nums">{l._count.properties}</span> immobili
                 </p>
+                {l.postalCodes?.length > 0 && (
+                  <p className="truncate text-[10px] tabular-nums text-teal-700" title={`CAP: ${l.postalCodes.join(', ')}`}>
+                    CAP {l.postalCodes.join(' · ')}
+                  </p>
+                )}
               </Link>
             ))}
           </div>
           {shown.length === 0 && <p className="mt-4 text-center text-xs text-slate-500">Nessuna zona trovata.</p>}
+          {zoneType === 'QUARTIERE' && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+              <span>Zone toponomastiche di Roma Capitale (rioni, quartieri, suburbi, zone dell’Agro) e CAP: © OpenStreetMap contributors, ODbL.</span>
+              {user?.role === 'ADMIN' && (
+                <button onClick={importZones} disabled={importingZones} className="rounded-lg border border-slate-200 px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                  {importingZones ? 'Aggiornamento…' : 'Aggiorna zone e CAP'}
+                </button>
+              )}
+            </div>
+          )}
         </Panel>
       </div>
     </AppShell>
