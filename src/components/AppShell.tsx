@@ -99,9 +99,13 @@ export default function AppShell({
       .catch(() => {});
   }, [pathname]);
 
+  const [loggingOut, setLoggingOut] = useState(false);
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/login');
+    setLoggingOut(true);
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    // replace: con "indietro" non si torna alla pagina protetta; refresh svuota la cache del router
+    router.replace('/login');
+    router.refresh();
   }
 
   return (
@@ -210,10 +214,12 @@ export default function AppShell({
               </div>
               <button
                 onClick={handleLogout}
-                title="Disconnetti"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+                disabled={loggingOut}
+                title="Esci"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-300 hover:bg-white/10 hover:text-white transition disabled:opacity-50"
               >
                 <LogOut className="h-3.5 w-3.5" />
+                Esci
               </button>
             </div>
           )}
@@ -280,6 +286,15 @@ export default function AppShell({
                 </span>
               )}
             </Link>
+            <button
+              onClick={handleLogout}
+              disabled={loggingOut}
+              title={user ? `Esci (${user.email})` : 'Esci'}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition disabled:opacity-50"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">{loggingOut ? 'Uscita…' : 'Esci'}</span>
+            </button>
           </div>
         </header>
 
