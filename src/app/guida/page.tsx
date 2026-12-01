@@ -605,10 +605,10 @@ const SECTIONS: Section[] = [
         <Table
           head={['Classe', 'Richiamo', 'Per chi']}
           rows={[
-            ['A', 'ogni settimana', 'Caldi: pronti a vendere o comprare'],
-            ['B', 'ogni 15 giorni', 'Interessati, da seguire'],
-            ['C', 'ogni mese', 'Tiepidi'],
-            ['D', 'ogni 3 mesi', 'Freddi o di lungo periodo'],
+            ['A · Caldo', 'ogni settimana', 'Motivazione forte: pronto a vendere o comprare'],
+            ['B · Tiepido', 'ogni mese', 'Interessato ma senza fretta'],
+            ['C · Indeciso', 'ogni 2 mesi', 'Non ha ancora deciso (es. ha un immobile ma non una motivazione forte)'],
+            ['D · Freddo', 'ogni 3 mesi', 'Di lungo periodo'],
           ]}
         />
         <List

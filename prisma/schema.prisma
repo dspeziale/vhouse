@@ -451,7 +451,7 @@ model Contact {
   gdprConsentAt      DateTime?       @map("gdpr_consent_at")
   commercialStatus   String          @default("ATTIVO") @map("commercial_status")
   nextActivityAt     DateTime?       @map("next_activity_at")
-  // classe A/B/C/D: frequenza dei richiami (A 7 giorni, B 15, C 30, D 90)
+  // classe A/B/C/D: frequenza dei richiami (A caldo 7 giorni, B tiepido 30, C indeciso 60, D freddo 90)
   rating             String?
   address            String?
   lastContactedAt    DateTime?       @map("last_contacted_at")

@@ -50,8 +50,8 @@ const OUTCOMES: [string, string][] = [
 
 export const RATING_INFO: Record<string, { label: string; freq: string; tone: string }> = {
   A: { label: 'Caldo', freq: 'richiamo ogni settimana', tone: 'bg-rose-500 text-white' },
-  B: { label: 'Tiepido', freq: 'richiamo ogni 15 giorni', tone: 'bg-amber-500 text-white' },
-  C: { label: 'Indeciso', freq: 'richiamo ogni mese', tone: 'bg-sky-500 text-white' },
+  B: { label: 'Tiepido', freq: 'richiamo ogni mese', tone: 'bg-amber-500 text-white' },
+  C: { label: 'Indeciso', freq: 'richiamo ogni 2 mesi', tone: 'bg-sky-500 text-white' },
   D: { label: 'Freddo', freq: 'richiamo ogni 3 mesi', tone: 'bg-slate-500 text-white' },
 };
 

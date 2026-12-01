@@ -568,8 +568,8 @@ function ContactDetailContent() {
               <div className="grid grid-cols-4 gap-1.5">
                 {[
                   ['A', 'ogni 7 gg'],
-                  ['B', 'ogni 15 gg'],
-                  ['C', 'ogni mese'],
+                  ['B', 'ogni mese'],
+                  ['C', 'ogni 2 mesi'],
                   ['D', 'ogni 3 mesi'],
                 ].map(([r, hint]) => {
                   const active = contact.rating === r;

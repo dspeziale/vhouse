@@ -325,7 +325,7 @@ export default function ContattiPage() {
         <PageHero
           eyebrow="Rubrica"
           title={`${groupCount(GROUPS[0]).toLocaleString('it-IT')} contatti`}
-          subtitle="Classifica i contatti A–D: ti ricordiamo quando richiamarli (A ogni settimana, B ogni 15 giorni, C ogni mese, D ogni 3 mesi)."
+          subtitle="Classifica i contatti A–D: ti ricordiamo quando richiamarli (A caldo ogni settimana, B tiepido ogni mese, C indeciso ogni 2 mesi, D freddo ogni 3 mesi)."
           actions={
             <>
               <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-white/10">
@@ -565,8 +565,8 @@ export default function ContattiPage() {
                 <select value={form.rating} onChange={(e) => setForm({ ...form, rating: e.target.value })} className={inputCls}>
                   <option value="">Nessuna</option>
                   <option value="A">A · ogni settimana</option>
-                  <option value="B">B · ogni 15 giorni</option>
-                  <option value="C">C · ogni mese</option>
+                  <option value="B">B · ogni mese</option>
+                  <option value="C">C · ogni 2 mesi</option>
                   <option value="D">D · ogni 3 mesi</option>
                 </select>
               </Field>

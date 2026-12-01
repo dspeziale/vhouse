@@ -1,3 +1,4 @@
+import { nextRecall } from '@/lib/contact-rating';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
@@ -57,6 +58,28 @@ async function runUnmergeImports(job: MaintenanceJob, dryRun: boolean) {
       result.removed += r.count;
     }
   }
+  return result;
+}
+
+/**
+ * Nuove frequenze dei richiami (B ogni mese, C ogni 2 mesi): sposta in avanti il prossimo richiamo dei contatti
+ * B e C calcolato con le vecchie frequenze. Non anticipa mai una data già fissata.
+ */
+async function runRecalcRecalls(job: MaintenanceJob) {
+  const result: Record<string, number> = { checked: 0, moved: 0 };
+  const contacts = await prisma.contact.findMany({
+    where: { rating: { in: ['B', 'C'] } },
+    select: { id: true, rating: true, lastContactedAt: true, createdAt: true, nextActivityAt: true },
+  });
+  for (const c of contacts) {
+    result.checked++;
+    const next = nextRecall(c.rating, c.lastContactedAt ?? c.createdAt);
+    if (next && (!c.nextActivityAt || next > c.nextActivityAt)) {
+      await prisma.contact.update({ where: { id: c.id }, data: { nextActivityAt: next } });
+      result.moved++;
+    }
+  }
+  job.progress = `richiami spostati: ${result.moved}`;
   return result;
 }
 
@@ -260,13 +283,15 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (unmergeImports
+    void (recalcRecalls
+      ? runRecalcRecalls(job)
+      : unmergeImports
       ? runUnmergeImports(job, Boolean(dryRun))
       : cleanTexts
       ? runCleanText(job)

@@ -27,7 +27,7 @@ export async function POST(
       include: { user: { select: { name: true } } },
     });
 
-    // ultimo contatto e prossimo richiamo secondo la classe (A 7 gg, B 15, C 30, D 90)
+    // ultimo contatto e prossimo richiamo secondo la classe (A 7 gg, B 30, C 60, D 90)
     const contact = await prisma.contact.findUnique({ where: { id }, select: { rating: true } });
     const now = new Date();
     await prisma.contact.update({

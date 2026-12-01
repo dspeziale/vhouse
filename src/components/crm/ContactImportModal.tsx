@@ -313,8 +313,8 @@ export default function ContactImportModal({
               <select value={rating} onChange={(e) => setRating(e.target.value)} className={inputCls}>
                 <option value="">Nessuna</option>
                 <option value="A">A · ogni settimana</option>
-                <option value="B">B · ogni 15 giorni</option>
-                <option value="C">C · ogni mese</option>
+                <option value="B">B · ogni mese</option>
+                <option value="C">C · ogni 2 mesi</option>
                 <option value="D">D · ogni 3 mesi</option>
               </select>
             </Field>

@@ -2,12 +2,13 @@
 export const RATINGS = ['A', 'B', 'C', 'D'] as const;
 export type Rating = (typeof RATINGS)[number];
 
-export const RECALL_DAYS: Record<Rating, number> = { A: 7, B: 15, C: 30, D: 90 };
+// A caldo, B tiepido, C indeciso, D freddo
+export const RECALL_DAYS: Record<Rating, number> = { A: 7, B: 30, C: 60, D: 90 };
 
 export const RATING_LABEL: Record<Rating, string> = {
   A: 'ogni settimana',
-  B: 'ogni 15 giorni',
-  C: 'ogni mese',
+  B: 'ogni mese',
+  C: 'ogni 2 mesi',
   D: 'ogni 3 mesi',
 };
 
