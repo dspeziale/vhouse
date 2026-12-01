@@ -192,6 +192,8 @@ const SORT_OPTIONS = [
   { value: 'price_desc', label: 'Prezzo più alto' },
   { value: 'sqm_asc', label: '€/mq più basso' },
   { value: 'surface_desc', label: 'Più grandi' },
+  { value: 'zone_asc', label: 'Più sotto la media zona' },
+  { value: 'zone_desc', label: 'Più sopra la media zona' },
 ];
 
 const eur = (v: string) => `€${Number(v).toLocaleString('it-IT')}`;

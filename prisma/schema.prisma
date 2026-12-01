@@ -225,6 +225,9 @@ model Property {
   privateNotes         String?           @map("private_notes") @db.Text
   dedupFingerprint     String?           @map("dedup_fingerprint")
   latestScore          Int?              @map("latest_score") // ultimo Opportunity Score (denormalizzato per ordinamento/filtri)
+  // scostamento del €/mq dalla media della zona (negativo = sotto la media); null se la zona non ha un riferimento affidabile
+  zoneDeviationPct     Float?            @map("zone_deviation_pct")
+  zoneAvgSqm           Float?            @map("zone_avg_sqm")
   isDemoData           Boolean           @default(false) @map("is_demo_data")
   createdAt            DateTime          @default(now()) @map("created_at")
   updatedAt            DateTime          @updatedAt @map("updated_at")
@@ -244,6 +247,7 @@ model Property {
   @@index([price, surfaceSqm])
   @@index([dedupFingerprint])
   @@index([latestScore])
+  @@index([zoneDeviationPct])
   @@map("properties")
 }
 

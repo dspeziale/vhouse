@@ -70,6 +70,8 @@ export async function GET(req: Request) {
     else if (sortBy === 'price_desc') orderBy = { price: 'desc' };
     else if (sortBy === 'sqm_asc') orderBy = { pricePerSqm: 'asc' };
     else if (sortBy === 'surface_desc') orderBy = { surfaceSqm: 'desc' };
+    else if (sortBy === 'zone_asc') orderBy = [{ zoneDeviationPct: { sort: 'asc', nulls: 'last' } }, { latestScore: { sort: 'desc', nulls: 'last' } }];
+    else if (sortBy === 'zone_desc') orderBy = [{ zoneDeviationPct: { sort: 'desc', nulls: 'last' } }, { latestScore: { sort: 'desc', nulls: 'last' } }];
 
     const properties = await prisma.property.findMany({
       where,

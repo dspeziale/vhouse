@@ -9,6 +9,57 @@ import { ListingChecker } from '@/lib/connectors/listing-check';
 import { fillMissingDetails } from '@/lib/connectors/fill-details';
 import { cleanText, detectPropertyType } from '@/lib/connectors/listing-extract';
 
+/**
+ * Scollega gli annunci degli elenchi importati uniti per errore a un altro immobile: contratto diverso
+ * (affitto unito a una vendita) o privato con un telefono diverso. Gli annunci scollegati vengono rimossi
+ * e ricreati come immobili a sé al successivo import dello stesso file (stesso externalId).
+ */
+async function runUnmergeImports(job: MaintenanceJob, dryRun: boolean) {
+  const result: Record<string, number> = { checked: 0, contract: 0, phone: 0, removed: 0 };
+  const key = (p: unknown) => {
+    const d = String(p || '').replace(/\D/g, '');
+    return d.length >= 6 ? d.slice(-9) : null;
+  };
+  const listings = await prisma.propertyListing.findMany({
+    where: { source: { code: 'import-elenchi' } },
+    select: {
+      id: true,
+      rawPrice: true,
+      contacts: true,
+      createdAt: true,
+      property: { select: { contractType: true, advertiserPhone: true, listings: { select: { id: true }, orderBy: { createdAt: 'asc' }, take: 1 } } },
+    },
+  });
+  const toRemove: string[] = [];
+  for (const l of listings) {
+    // l'annuncio che ha creato l'immobile non è un'unione
+    if (l.property.listings[0]?.id === l.id) continue;
+    result.checked++;
+    const contract = (l.rawPrice ?? 0) > 0 && (l.rawPrice ?? 0) <= 15000 ? 'AFFITTO' : 'VENDITA';
+    if (contract !== l.property.contractType) {
+      result.contract++;
+      toRemove.push(l.id);
+      continue;
+    }
+    const contacts = Array.isArray(l.contacts) ? (l.contacts as { mobile?: string; phone?: string }[]) : [];
+    const first = contacts.find((c) => c?.mobile || c?.phone);
+    const lp = key(first?.mobile || first?.phone);
+    const pp = key(l.property.advertiserPhone);
+    if (lp && pp && lp !== pp) {
+      result.phone++;
+      toRemove.push(l.id);
+    }
+  }
+  job.progress = `da scollegare: ${toRemove.length}`;
+  if (!dryRun && toRemove.length) {
+    for (let i = 0; i < toRemove.length; i += 500) {
+      const r = await prisma.propertyListing.deleteMany({ where: { id: { in: toRemove.slice(i, i + 500) } } });
+      result.removed += r.count;
+    }
+  }
+  return result;
+}
+
 /** Converte le entità HTML rimaste in titoli e descrizioni già salvati. */
 async function runCleanText(job: MaintenanceJob) {
   const result: Record<string, number> = { checked: 0, cleaned: 0 };
@@ -209,13 +260,15 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (cleanTexts
+    void (unmergeImports
+      ? runUnmergeImports(job, Boolean(dryRun))
+      : cleanTexts
       ? runCleanText(job)
       : retypeLand
       ? runRetypeLand(job)

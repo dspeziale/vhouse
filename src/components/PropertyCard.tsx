@@ -31,6 +31,8 @@ export interface PropertyItem {
   createdAt: string;
   isDemoData: boolean;
   latestScore: number | null;
+  zoneDeviationPct?: number | null;
+  zoneAvgSqm?: number | null;
   aiAnalyses: Array<{ opportunityScore: number; deviationPct: number }>;
   favorites: Array<{ id: string }>;
   listings: Array<{ originalUrl?: string | null; source: { name: string }; contacts?: unknown[] | null; documents?: unknown[] | null }>;
@@ -84,7 +86,9 @@ export default function PropertyCard({
   hideFavorite?: boolean;
 }) {
   const score = p.latestScore ?? p.aiAnalyses[0]?.opportunityScore ?? 0;
-  const dev = p.aiAnalyses[0]?.deviationPct ?? 0;
+  // media della zona quando c'è un riferimento di zona affidabile, altrimenti gli immobili simili del comune
+  const zoneRef = p.zoneDeviationPct != null;
+  const dev = Math.round(zoneRef ? p.zoneDeviationPct! : (p.aiAnalyses[0]?.deviationPct ?? 0));
   const isFav = p.favorites.length > 0;
   const isAuction = p.title.startsWith('[ASTA]');
   const title = p.title.replace(/^\[ASTA\]\s*/, '');
@@ -171,10 +175,14 @@ export default function PropertyCard({
               className={`rounded-lg px-2 py-1 text-[11px] font-bold tabular-nums ${
                 dev < 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
               }`}
-              title="Scostamento del prezzo al mq rispetto agli immobili simili"
+              title={
+                zoneRef
+                  ? `Prezzo al mq rispetto alla media della zona${p.zoneAvgSqm ? ` (€${p.zoneAvgSqm.toLocaleString('it-IT')}/mq)` : ''}`
+                  : 'Prezzo al mq rispetto agli immobili simili del comune (la zona non ha abbastanza dati)'
+              }
             >
               {dev > 0 ? '+' : ''}
-              {dev}% vs zona
+              {dev}% {zoneRef ? 'media zona' : 'vs simili'}
             </span>
           )}
         </div>

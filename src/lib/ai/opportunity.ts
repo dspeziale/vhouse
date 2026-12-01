@@ -73,13 +73,17 @@ export async function analyzePropertyOpportunity(
   let confidenceLevel: 'ALTA' | 'MEDIA' | 'BASSA' = 'BASSA';
   // fattore di attenuazione dello scostamento quando il riferimento non è la zona
   let deviationFactor = 1;
+  // il riferimento è la zona (comparabili di zona o OMI), non il comune
+  let zoneBased = false;
 
   if (zoneComparables.length >= 3) {
     zoneAvgAskingSqm = median(zoneComparables.map((c) => c.pricePerSqm));
     confidenceLevel = zoneComparables.length >= 6 ? 'ALTA' : 'MEDIA';
+    zoneBased = true;
   } else if (property.contractType === 'VENDITA' && property.location?.omiMinSqm && property.location?.omiMaxSqm) {
     zoneAvgAskingSqm = (property.location.omiMinSqm + property.location.omiMaxSqm) / 2;
     confidenceLevel = 'MEDIA';
+    zoneBased = true;
   } else if (comuneComparables.length >= 3) {
     // riferimento comunale: troppo eterogeneo (es. tutta Roma) per un segnale pieno
     comparables = comuneComparables;
@@ -291,7 +295,14 @@ IMPORTANTE: Distingui sempre tra "prezzo richiesto" e "prezzo effettivo di compr
   });
 
   // ultimo score sull'immobile: usato per ordinare e filtrare nel database
-  await prisma.property.update({ where: { id: property.id }, data: { latestScore: opportunityScore } });
+  await prisma.property.update({
+    where: { id: property.id },
+    data: {
+      latestScore: opportunityScore,
+      zoneDeviationPct: zoneBased && property.pricePerSqm > 0 ? deviationPct : null,
+      zoneAvgSqm: zoneBased ? Math.round(zoneAvgAskingSqm) : null,
+    },
+  });
 
   return analysis;
 }

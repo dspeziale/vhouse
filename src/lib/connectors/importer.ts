@@ -18,6 +18,12 @@ export interface ImportSummary {
   createdIds?: string[];
 }
 
+/** Ultime 9 cifre del numero: confronta lo stesso telefono scritto con o senza prefisso. */
+function phoneKeyOf(phone: string | null | undefined): string | null {
+  const d = (phone || '').replace(/\D/g, '');
+  return d.length >= 6 ? d.slice(-9) : null;
+}
+
 export async function ingestPropertiesForSource(
   sourceCode: string,
   items: NormalizedPropertyInput[],
@@ -139,16 +145,21 @@ export async function ingestPropertiesForSource(
       }
 
       // 2. Check for cross-portal duplicate by fingerprint
+      // stesso contratto: un affitto non è mai lo stesso immobile di una vendita
       const candidates = await prisma.property.findMany({
-        where: { dedupFingerprint: fingerprint },
+        where: { dedupFingerprint: fingerprint, contractType: item.contractType ?? 'VENDITA' },
         take: 5,
       });
+      const itemPhone = phoneKeyOf(item.advertiserPhone);
 
       let matchedPropertyId: string | null = null;
       let matchConfidence = 1.0;
       let needsReview = false;
 
       for (const candidate of candidates) {
+        // due privati con telefoni diversi sono due immobili diversi, anche se simili
+        const candPhone = phoneKeyOf(candidate.advertiserPhone);
+        if (itemPhone && candPhone && itemPhone !== candPhone) continue;
         const res = computeDedupConfidence(
           {
             comune: item.comune,
