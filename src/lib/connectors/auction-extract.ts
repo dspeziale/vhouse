@@ -190,6 +190,9 @@ function layoutFrom(text: string): string | undefined {
   while ((m = re.exec(text)) && parts.length < 3) {
     const p = m[1].trim();
     // solo descrizioni di ambienti, non di procedure o diritti
+    // la stessa descrizione compare spesso due volte nella pagina
+    const key = p.toLowerCase().replace(/\W+/g, ' ').slice(0, 60);
+    if (parts.some((x) => x.toLowerCase().replace(/\W+/g, ' ').slice(0, 60) === key)) continue;
     if (/(ingresso|soggiorno|cucin|camer|bagn|vani|disimpegn|ripostigl|balcon|terrazz|salone|studio|corridoio|cantina|box|piano terra|piano primo|giardino|taverna|soppalco|w\.?c)/i.test(p)) parts.push(p);
   }
   return parts.length ? clip(parts.join('; '), 400) : undefined;
