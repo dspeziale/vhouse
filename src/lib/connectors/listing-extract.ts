@@ -198,19 +198,33 @@ export function detectPropertyType(text: string): PropertyType {
   return best?.type ?? 'APPARTAMENTO';
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  euro: '€', nbsp: ' ', amp: '&', quot: '"', apos: "'", hellip: '…', ndash: '–', mdash: '—', lt: '<', gt: '>',
+  rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', laquo: '«', raquo: '»', deg: '°', middot: '·', bull: '•',
+  agrave: 'à', aacute: 'á', egrave: 'è', eacute: 'é', igrave: 'ì', iacute: 'í', ograve: 'ò', oacute: 'ó', ugrave: 'ù', uacute: 'ú',
+  Agrave: 'À', Egrave: 'È', Eacute: 'É', Igrave: 'Ì', Ograve: 'Ò', Ugrave: 'Ù', sup2: '²', times: '×', copy: '©', reg: '®',
+};
+
+/** Converte le entità HTML (anche doppie, es. "&amp;#8217;") nei caratteri corrispondenti. */
 export function decodeEntities(s: string): string {
-  return s
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-    .replace(/&euro;/gi, '€')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&apos;|&#39;/gi, "'")
-    .replace(/&hellip;/gi, '…')
-    .replace(/&ndash;|&mdash;/gi, '-')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>');
+  let out = s;
+  for (let i = 0; i < 3; i++) {
+    const next = out
+      .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+      .replace(/&([a-z][a-z0-9]{1,7});/gi, (m, name) => NAMED_ENTITIES[name] ?? NAMED_ENTITIES[name.toLowerCase()] ?? m);
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+/** Testo pulito da salvare: entità convertite, tag rimossi, spazi compattati (a capo mantenuti). */
+export function cleanText(s: string): string {
+  return decodeEntities(s.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' '))
+    .replace(/[ \t\u00a0]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .trim();
 }
 
 export function htmlToText(html: string): string {

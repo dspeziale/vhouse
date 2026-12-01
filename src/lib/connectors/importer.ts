@@ -5,6 +5,7 @@ import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import type { NormalizedPropertyInput } from './types';
 import { approximateCoordinates } from './geo-fallback';
 import { matchNewProperties } from '@/lib/matching';
+import { cleanText } from './listing-extract';
 
 export interface ImportSummary {
   fetched: number;
@@ -38,7 +39,9 @@ export async function ingestPropertiesForSource(
   let errors = 0;
   const createdIds: string[] = [];
 
-  for (const item of items) {
+  for (const raw of items) {
+    // titoli e descrizioni senza entità HTML (es. "d&#8217;epoca")
+    const item = { ...raw, title: cleanText(raw.title), description: cleanText(raw.description || '') };
     try {
       const pricePerSqm = Math.round(item.price / Math.max(item.surfaceSqm, 1));
       const fingerprint = buildDedupFingerprint({

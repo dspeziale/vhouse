@@ -6,7 +6,27 @@ import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import { matchNewProperties } from '@/lib/matching';
 import { Prisma } from '@prisma/client';
 import { ListingChecker } from '@/lib/connectors/listing-check';
-import { detectPropertyType } from '@/lib/connectors/listing-extract';
+import { cleanText, detectPropertyType } from '@/lib/connectors/listing-extract';
+
+/** Converte le entità HTML rimaste in titoli e descrizioni già salvati. */
+async function runCleanText(job: MaintenanceJob) {
+  const result: Record<string, number> = { checked: 0, cleaned: 0 };
+  const rows = await prisma.property.findMany({
+    where: { OR: [{ title: { contains: '&' } }, { description: { contains: '&' } }] },
+    select: { id: true, title: true, description: true },
+  });
+  for (const p of rows) {
+    result.checked++;
+    const title = cleanText(p.title);
+    const description = cleanText(p.description);
+    if (title !== p.title || description !== p.description) {
+      await prisma.property.update({ where: { id: p.id }, data: { title, description } });
+      result.cleaned++;
+    }
+  }
+  job.progress = `testi puliti: ${result.cleaned}`;
+  return result;
+}
 
 /** Ricalcola la tipologia degli immobili importati segnati come terreno (vecchia regola: bastava la parola nel titolo). */
 async function runRetypeLand(job: MaintenanceJob) {
@@ -187,13 +207,15 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (retypeLand
+    void (cleanTexts
+      ? runCleanText(job)
+      : retypeLand
       ? runRetypeLand(job)
       : contacts || auctionDocuments || images
       ? runContactsBackfill(job, Boolean(all), Boolean(auctionDocuments), Boolean(images))
