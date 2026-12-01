@@ -36,11 +36,14 @@ export async function GET(
         comune: property.comune,
         ...(property.quartiere ? { quartiere: property.quartiere } : {}),
         status: { in: ['ACTIVE', 'PRICE_REDUCED'] },
+        propertyType: property.propertyType,
       },
       include: {
         aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 },
       },
-      take: 4,
+      // stessa tipologia e zona, prima i migliori per score
+      orderBy: { latestScore: { sort: 'desc', nulls: 'last' } },
+      take: 6,
     });
 
     return NextResponse.json({ property, comparables });

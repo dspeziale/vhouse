@@ -62,7 +62,17 @@ export function ScoreRing({ score }: { score: number }) {
   );
 }
 
-export default function PropertyCard({ p, now, onToggleFavorite }: { p: PropertyItem; now: number; onToggleFavorite: (id: string) => void }) {
+export default function PropertyCard({
+  p,
+  now,
+  onToggleFavorite,
+  hideFavorite = false,
+}: {
+  p: PropertyItem;
+  now: number;
+  onToggleFavorite: (id: string) => void;
+  hideFavorite?: boolean;
+}) {
   const score = p.latestScore ?? p.aiAnalyses[0]?.opportunityScore ?? 0;
   const dev = p.aiAnalyses[0]?.deviationPct ?? 0;
   const isFav = p.favorites.length > 0;
@@ -177,6 +187,7 @@ export default function PropertyCard({ p, now, onToggleFavorite }: { p: Property
               </span>
             )}
           </div>
+          {!hideFavorite && (
           <button
             onClick={() => onToggleFavorite(p.id)}
             className={`relative z-10 rounded-lg p-1.5 transition ${
@@ -186,6 +197,7 @@ export default function PropertyCard({ p, now, onToggleFavorite }: { p: Property
           >
             <Bookmark className="h-4 w-4" fill={isFav ? 'currentColor' : 'none'} />
           </button>
+          )}
         </div>
       </div>
     </article>

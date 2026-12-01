@@ -68,6 +68,18 @@ export async function GET() {
       }),
     ]);
 
+    // Indicatori aggiuntivi per la nuova dashboard
+    const ACTIVE = { status: { notIn: ['ARCHIVED', 'REMOVED'] as ('ARCHIVED' | 'REMOVED')[] } };
+    const [auctionsCount, removedCount, scored, lastRefresh] = await Promise.all([
+      prisma.property.count({ where: { ...ACTIVE, title: { startsWith: '[ASTA]' } } }),
+      prisma.property.count({ where: { status: 'REMOVED' } }),
+      prisma.property.findMany({ where: { ...ACTIVE, latestScore: { not: null } }, select: { latestScore: true } }),
+      prisma.refreshRun.findFirst({ where: { status: { in: ['DONE', 'RUNNING'] } }, orderBy: { startedAt: 'desc' } }),
+    ]);
+    // distribuzione degli Opportunity Score in fasce di 10 punti
+    const scoreBuckets = Array.from({ length: 10 }, (_, i) => ({ from: i * 10, to: i * 10 + 9, count: 0 }));
+    for (const p of scored) scoreBuckets[Math.min(9, Math.floor((p.latestScore ?? 0) / 10))].count++;
+
     // Aggregate average asking price/sqm by zone
     const zonePrices = await prisma.property.groupBy({
       by: ['quartiere'],
@@ -101,7 +113,11 @@ export async function GET() {
         upcomingAppointments,
         acquiredMandatesCount,
         pendingTasksCount,
+        auctionsCount,
+        removedCount,
       },
+      scoreBuckets,
+      lastRefresh,
       zoneChart: zonePrices
         .map((z) => ({
           quartiere: z.quartiere || 'Altro',

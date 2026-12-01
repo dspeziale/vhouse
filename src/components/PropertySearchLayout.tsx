@@ -23,7 +23,7 @@ interface LocationOption {
 
 export interface PropertySearch<T> {
   filters: FilterState;
-  setFilters: (f: FilterState) => void;
+  setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
   /** filtri di partenza della pagina (usati da "Azzera") */
   defaults: FilterState;
   items: T[];
@@ -91,6 +91,22 @@ export function usePropertySearch<T>(opts: {
       clearTimeout(t);
     };
   }, [query, extraQuery, endpoint, itemsKey, reloadKey]);
+
+  // filtri passati nell'indirizzo (es. dalla dashboard: /ricerca?view=auctions&q=Prati)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const u = new URLSearchParams(window.location.search);
+      const patch: Partial<FilterState> = {};
+      const view = u.get('view');
+      if (view && ['all', 'market', 'auctions', 'reduced', 'new', 'favorites'].includes(view)) patch.view = view as FilterState['view'];
+      if (u.get('q')) patch.q = u.get('q')!;
+      if (u.get('minScore')) patch.minScore = u.get('minScore')!;
+      if (u.get('quartiere')) patch.quartiere = u.get('quartiere')!;
+      if (u.get('comune')) patch.comune = u.get('comune')!;
+      if (Object.keys(patch).length) setFilters((f) => ({ ...f, ...patch }));
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     fetch('/api/locations')

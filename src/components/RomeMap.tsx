@@ -25,11 +25,14 @@ import { MAP_COLORS } from '@/lib/map-colors';
 export default function RomeMap({
   properties,
   fitToResults = false,
+  maxZoom = 15,
   className = 'h-[580px]',
 }: {
   properties: MapProperty[];
   /** centra e zooma sugli immobili mostrati (utile quando ci sono filtri attivi) */
   fitToResults?: boolean;
+  /** zoom massimo quando si centra sui risultati */
+  maxZoom?: number;
   className?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -93,9 +96,9 @@ export default function RomeMap({
     });
 
     if (fitToResults && points.length > 0) {
-      map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 15 });
+      map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom });
     }
-  }, [properties, fitToResults]);
+  }, [properties, fitToResults, maxZoom]);
 
   return <div ref={containerRef} className={`w-full overflow-hidden rounded-2xl border border-slate-200 shadow-xs ${className}`} />;
 }

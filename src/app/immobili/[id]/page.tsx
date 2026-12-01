@@ -1,22 +1,49 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import ListingContactsCard, { type ListingContact } from '@/components/ListingContactsCard';
 import ListingDocumentsCard, { type ListingDocument } from '@/components/ListingDocumentsCard';
+import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import {
+  AlertTriangle,
   ArrowLeft,
+  ArrowUpFromLine,
+  Bath,
+  BedDouble,
   Bookmark,
+  Building2,
+  CalendarDays,
+  Car,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Fence,
+  Flower2,
+  Gavel,
+  Layers,
+  MapPin,
+  PhoneCall,
   Radar,
   RefreshCw,
-  ExternalLink,
-  MapPin,
-  CheckCircle2,
-  AlertTriangle,
+  Ruler,
   Save,
+  Sparkles,
+  Sun,
+  ThumbsDown,
+  TrendingDown,
+  Wrench,
+  Zap,
+  type LucideIcon,
 } from 'lucide-react';
+
+const RomeMap = dynamic(() => import('@/components/RomeMap'), {
+  ssr: false,
+  loading: () => <div className="h-56 w-full animate-pulse rounded-xl bg-slate-200" />,
+});
 
 interface PropertyDetail {
   id: string;
@@ -36,6 +63,8 @@ interface PropertyDetail {
   comune: string;
   municipio: string | null;
   quartiere: string | null;
+  latitude: number | null;
+  longitude: number | null;
   description: string;
   status: string;
   publishedAt: string;
@@ -43,6 +72,7 @@ interface PropertyDetail {
   daysOnMarket: number;
   privateNotes: string | null;
   isDemoData: boolean;
+  latestScore: number | null;
   features: {
     hasElevator: boolean;
     hasBalcony: boolean;
@@ -57,6 +87,7 @@ interface PropertyDetail {
     rawPrice: number;
     dedupConfidence: number;
     isActive?: boolean;
+    lastSeenAt?: string;
     contacts?: ListingContact[] | null;
     documents?: ListingDocument[] | null;
     source: { name: string; type: string };
@@ -87,6 +118,129 @@ interface PropertyDetail {
   opportunities: Array<{ id: string; status: string }>;
 }
 
+interface Comparable {
+  id: string;
+  title: string;
+  price: number;
+  pricePerSqm: number;
+  surfaceSqm: number;
+  quartiere: string | null;
+  latestScore?: number | null;
+}
+
+const CONDITION_LABEL: Record<string, string> = {
+  NUOVA_COSTRUZIONE: 'Nuova costruzione',
+  RISTRUTTURATO: 'Ristrutturato',
+  OTTIMO: 'Ottimo',
+  BUONO: 'Buono',
+  ABITABILE: 'Abitabile',
+  DA_RISTRUTTURARE: 'Da ristrutturare',
+};
+const STATUS_LABEL: Record<string, { label: string; tone: string }> = {
+  ACTIVE: { label: 'Sul mercato', tone: 'bg-emerald-400/15 text-emerald-200' },
+  PRICE_REDUCED: { label: 'Prezzo ribassato', tone: 'bg-rose-400/20 text-rose-200' },
+  UNDER_OFFER: { label: 'In trattativa', tone: 'bg-amber-400/20 text-amber-200' },
+  REMOVED: { label: 'Ritirato dal mercato', tone: 'bg-violet-400/20 text-violet-200' },
+  ARCHIVED: { label: 'Archiviato', tone: 'bg-white/10 text-slate-300' },
+};
+const OPPORTUNITY_LABEL: Record<string, string> = {
+  NEW: 'In osservazione',
+  ANALYZING: 'In Opportunità',
+  CONTACTED: 'Contattato',
+  DISCARDED: 'Scartato',
+};
+const CONFIDENCE_LABEL: Record<string, string> = { ALTA: 'alta', MEDIA: 'media', BASSA: 'bassa' };
+
+const eur = (n: number) => `€${n.toLocaleString('it-IT')}`;
+
+/** Dati dell'asta scritti dall'importatore in testa alla descrizione ("ASTA GIUDIZIARIA · prezzo base … . "). */
+function splitDescription(description: string) {
+  let text = description;
+  let auction: { label: string; value: string }[] | null = null;
+  const m = text.match(/^ASTA GIUDIZIARIA((?: · [^·\n]+?)+)\.\s/);
+  if (m) {
+    auction = m[1]
+      .split(' · ')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const known: [RegExp, string][] = [
+          [/^prezzo base\s+/i, 'Prezzo base'],
+          [/^offerta minima\s+/i, 'Offerta minima'],
+          [/^tribunale di\s+/i, 'Tribunale'],
+          [/^proc\.\s*/i, 'Procedura'],
+          [/^data asta\s+/i, 'Data asta'],
+        ];
+        for (const [re, label] of known) if (re.test(part)) return { label, value: part.replace(re, '') };
+        return { label: 'Info', value: part };
+      });
+    text = text.slice(m[0].length);
+  }
+  // i contatti hanno la loro scheda: la riga "Contatti:" non si ripete nel testo
+  text = text.replace(/\n?Contatti:[\s\S]*$/, '').trim();
+  return { auction, text };
+}
+
+function BigScore({ score }: { score: number }) {
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  const color = score >= 75 ? '#2dd4bf' : score >= 60 ? '#5eead4' : '#94a3b8';
+  return (
+    <div className="relative h-24 w-24 shrink-0" title={`Opportunity Score ${score}/100`}>
+      <svg viewBox="0 0 60 60" className="h-24 w-24 -rotate-90">
+        <circle cx="30" cy="30" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="5" />
+        <circle
+          cx="30"
+          cy="30"
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeDasharray={`${(score / 100) * c} ${c}`}
+        />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center text-center">
+        <span>
+          <span className="block text-[26px] font-extrabold leading-none tabular-nums text-white">{score}</span>
+          <span className="block text-[9px] font-bold uppercase tracking-widest text-teal-200">score</span>
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function Card({ title, icon: Icon, action, children, tone = 'default' }: { title: string; icon: LucideIcon; action?: ReactNode; children: ReactNode; tone?: 'default' | 'teal' }) {
+  return (
+    <section className={`rounded-2xl border bg-white p-5 shadow-xs ${tone === 'teal' ? 'border-teal-200' : 'border-slate-200'}`}>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#0B192C]">
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-teal-50 text-teal-700">
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+          {title}
+        </h3>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Fact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-teal-700">
+        <Icon className="h-4 w-4" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[11px] text-slate-500">{label}</span>
+        <span className="block truncate text-sm font-bold text-[#0B192C]">{value}</span>
+      </span>
+    </div>
+  );
+}
+
 export default function PropertyDetailPage() {
   return (
     <Suspense fallback={<div className="p-8 text-sm text-slate-500">Caricamento...</div>}>
@@ -98,37 +252,37 @@ export default function PropertyDetailPage() {
 function PropertyDetailContent() {
   const params = useParams<{ id: string }>();
   const [property, setProperty] = useState<PropertyDetail | null>(null);
-  const [comparables, setComparables] = useState<Array<{
-    id: string;
-    title: string;
-    price: number;
-    pricePerSqm: number;
-    surfaceSqm: number;
-    quartiere: string | null;
-  }>>([]);
+  const [comparables, setComparables] = useState<Comparable[]>([]);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
-
-  async function load() {
-    setLoading(true);
-    const res = await fetch(`/api/properties/${params.id}`);
-    if (res.ok) {
-      const data = await res.json();
-      setProperty(data.property);
-      setComparables(data.comparables || []);
-      setNotes(data.property?.privateNotes || '');
-    }
-    setLoading(false);
-  }
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (params.id) load();
-  }, [params.id]);
+    if (!params.id) return;
+    let cancelled = false;
+    fetch(`/api/properties/${params.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        if (data) {
+          setProperty(data.property);
+          setComparables(data.comparables || []);
+          setNotes(data.property?.privateNotes || '');
+        }
+        setLoading(false);
+      })
+      .catch(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [params.id, reloadKey]);
+
+  const reload = () => setReloadKey((k) => k + 1);
 
   async function toggleFavorite() {
     await fetch(`/api/properties/${params.id}/favorite`, { method: 'POST' });
-    load();
+    reload();
   }
 
   async function saveOpportunity(status = 'NEW') {
@@ -138,16 +292,16 @@ function PropertyDetailContent() {
       body: JSON.stringify({ status }),
     });
     if (res.ok) {
-      setMsg(`Immobile salvato in Opportunity Radar (${status}).`);
-      load();
+      setMsg(`Stato aggiornato: ${OPPORTUNITY_LABEL[status] || status}.`);
+      reload();
     }
   }
 
   async function rerunAi() {
     const res = await fetch(`/api/properties/${params.id}/analyze`, { method: 'POST' });
     if (res.ok) {
-      setMsg('Analisi AI e Opportunity Score aggiornati.');
-      load();
+      setMsg('Opportunity Score ricalcolato.');
+      reload();
     }
   }
 
@@ -162,8 +316,11 @@ function PropertyDetailContent() {
 
   if (loading) {
     return (
-      <AppShell title="Scheda Immobile" subtitle="Caricamento dettagli...">
-        <div className="h-64 rounded-2xl bg-slate-200 animate-pulse" />
+      <AppShell title="Scheda immobile" subtitle="Caricamento…">
+        <div className="space-y-5 animate-pulse">
+          <div className="h-64 rounded-3xl bg-slate-200" />
+          <div className="h-24 rounded-2xl bg-slate-200" />
+        </div>
       </AppShell>
     );
   }
@@ -179,356 +336,404 @@ function PropertyDetailContent() {
   }
 
   const ai = property.aiAnalyses[0];
+  const score = property.latestScore ?? ai?.opportunityScore ?? 0;
   const isFav = property.favorites.length > 0;
+  const isAuction = property.title.startsWith('[ASTA]');
+  const title = property.title.replace(/^\[ASTA\]\s*/, '');
+  const { auction, text } = splitDescription(property.description);
+  const TypeIcon = TYPE_ICON[property.propertyType] || Building2;
+  const status = STATUS_LABEL[property.status] || STATUS_LABEL.ACTIVE;
+  const oppStatus = property.opportunities[0]?.status;
+  const place = property.quartiere ? `${property.quartiere}, ${property.comune}` : property.comune;
+  const features = [
+    property.features?.hasElevator && { icon: ArrowUpFromLine, label: 'Ascensore' },
+    property.features?.hasBalcony && { icon: Fence, label: 'Balcone' },
+    property.features?.hasTerrace && { icon: Sun, label: 'Terrazzo' },
+    property.features?.hasGarden && { icon: Flower2, label: 'Giardino' },
+    property.features?.hasGarage && { icon: Car, label: 'Box auto' },
+    property.features?.hasParking && { icon: Car, label: 'Posto auto' },
+  ].filter(Boolean) as { icon: LucideIcon; label: string }[];
+  const maxSqm = ai ? Math.max(property.pricePerSqm, ai.zoneAvgAskingSqm, 1) : 1;
+  const history = [...property.priceHistory].sort((a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime());
 
   return (
-    <AppShell
-      title={property.title}
-      subtitle={`${property.quartiere || property.comune} • ${property.propertyType} • ${property.surfaceSqm} mq`}
-    >
+    <AppShell title={title} subtitle={`${place} · ${TYPE_LABEL[property.propertyType] || property.propertyType} · ${property.surfaceSqm} mq`}>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/ricerca"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0B192C]"
-          >
-            <ArrowLeft className="h-4 w-4" /> Torna alla ricerca
-          </Link>
+        {/* Hero */}
+        <section className="relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 shadow-lg sm:p-7">
+          <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-teal-500/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl" />
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={toggleFavorite}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-                isFav
-                  ? 'border-teal-600 bg-teal-50 text-teal-800'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <Bookmark className="h-4 w-4" fill={isFav ? 'currentColor' : 'none'} />
-              {isFav ? 'Salvato' : 'Salva nei preferiti'}
-            </button>
-            <button
-              onClick={() => saveOpportunity('ANALYZING')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700"
-            >
-              <Radar className="h-4 w-4" /> Aggiungi a Opportunità
-            </button>
-            <button
-              onClick={() => saveOpportunity('CONTACTED')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132844]"
-            >
-              Segna come contattato
-            </button>
-            <button
-              onClick={() => saveOpportunity('DISCARDED')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Non interessante
-            </button>
-          </div>
-        </div>
+          <div className="relative">
+            <Link href="/ricerca" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white">
+              <ArrowLeft className="h-4 w-4" /> Torna alla ricerca
+            </Link>
 
-        {msg && (
-          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs text-teal-900">
-            {msg}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Column */}
-          <div className="lg:col-span-2 space-y-6">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    {property.isDemoData && (
-                      <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        DATI DEMO
-                      </span>
-                    )}
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                      {property.status}
+            <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+              <div className="min-w-0">
+                <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-100">
+                    <TypeIcon className="h-3 w-3" /> {TYPE_LABEL[property.propertyType] || property.propertyType}
+                  </span>
+                  {isAuction && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-950">
+                      <Gavel className="h-3 w-3" /> Asta giudiziaria
                     </span>
-                    <span className="text-xs text-slate-500">
-                      Online da {property.daysOnMarket} giorni
+                  )}
+                  <span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${status.tone}`}>{status.label}</span>
+                  {oppStatus && (
+                    <span className="rounded-md bg-teal-400/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-teal-100">
+                      {OPPORTUNITY_LABEL[oppStatus] || oppStatus}
                     </span>
-                  </div>
-                  <p className="text-3xl font-bold text-[#0B192C]">
-                    €{property.price.toLocaleString('it-IT')}
-                    <span className="ml-2 text-sm font-medium text-slate-500">
-                      (prezzo richiesto • €{property.pricePerSqm.toLocaleString('it-IT')}/mq)
-                    </span>
-                  </p>
+                  )}
+                  {property.isDemoData && (
+                    <span className="rounded-md bg-white/10 px-2 py-1 text-[10px] font-bold uppercase text-slate-300">Dati demo</span>
+                  )}
                 </div>
-
-                <div className="text-right text-xs text-slate-500">
-                  <p className="flex items-center justify-end gap-1 font-medium text-slate-700">
-                    <MapPin className="h-3.5 w-3.5 text-teal-600" />
-                    {property.quartiere || property.comune}
-                    {property.municipio ? `, ${property.municipio}` : ''}
-                  </p>
-                  <p>
-                    {property.isAddressVerified && property.address
-                      ? property.address
-                      : 'Indirizzo esatto non pubblico (posizione approssimativa)'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 rounded-xl bg-slate-50 p-4 text-center">
-                <div>
-                  <p className="text-[11px] text-slate-500">Superficie</p>
-                  <p className="text-sm font-bold">{property.surfaceSqm} mq</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-slate-500">Locali</p>
-                  <p className="text-sm font-bold">{property.rooms ?? '—'}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-slate-500">Piano</p>
-                  <p className="text-sm font-bold">{property.floor ?? '—'}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-slate-500">Stato</p>
-                  <p className="text-sm font-bold">{property.condition}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-slate-500">Classe Energ.</p>
-                  <p className="text-sm font-bold">{property.energyClass ?? '—'}</p>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-bold text-[#0B192C] mb-1.5">Descrizione</h3>
-                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                  {property.description}
+                <h1 className="text-xl font-extrabold leading-tight tracking-tight text-white sm:text-2xl">{title}</h1>
+                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-slate-300">
+                  <MapPin className="h-4 w-4 shrink-0 text-teal-300" />
+                  {place}
+                  {property.municipio ? ` · ${property.municipio}` : ''}
                 </p>
+
+                <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{isAuction ? 'Prezzo base' : 'Prezzo richiesto'}</p>
+                    <p className="text-4xl font-extrabold tabular-nums tracking-tight text-white">{eur(property.price)}</p>
+                  </div>
+                  <div className="pb-1">
+                    <p className="text-sm font-bold tabular-nums text-slate-200">{eur(property.pricePerSqm)}/mq</p>
+                    {ai && ai.deviationPct !== 0 && (
+                      <p className={`text-xs font-bold tabular-nums ${ai.deviationPct < 0 ? 'text-emerald-300' : 'text-slate-400'}`}>
+                        {ai.deviationPct > 0 ? '+' : ''}
+                        {ai.deviationPct}% rispetto alla zona
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {property.features?.hasElevator && <FeatureBadge label="Ascensore" />}
-                {property.features?.hasBalcony && <FeatureBadge label="Balcone" />}
-                {property.features?.hasTerrace && <FeatureBadge label="Terrazzo" />}
-                {property.features?.hasGarden && <FeatureBadge label="Giardino" />}
-                {property.features?.hasGarage && <FeatureBadge label="Box auto" />}
-                {property.features?.hasParking && <FeatureBadge label="Posto auto" />}
-              </div>
-            </div>
-
-            {/* Price History */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-              <h3 className="text-sm font-bold text-[#0B192C] mb-3">
-                Storico variazioni prezzo richiesto
-              </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-left text-slate-500">
-                      <th className="py-2">Data</th>
-                      <th className="py-2">Prezzo</th>
-                      <th className="py-2">€/mq</th>
-                      <th className="py-2">Variazione</th>
-                      <th className="py-2">Nota</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {property.priceHistory.map((h) => (
-                      <tr key={h.id}>
-                        <td className="py-2.5">
-                          {new Date(h.recordedAt).toLocaleDateString('it-IT')}
-                        </td>
-                        <td className="py-2.5 font-semibold">
-                          €{h.price.toLocaleString('it-IT')}
-                        </td>
-                        <td className="py-2.5">€{h.pricePerSqm.toLocaleString('it-IT')}</td>
-                        <td className="py-2.5">
-                          {h.changePct !== null ? (
-                            <span
-                              className={`font-bold ${
-                                h.changePct < 0 ? 'text-teal-700' : 'text-rose-600'
-                              }`}
-                            >
-                              {h.changePct > 0 ? '+' : ''}
-                              {h.changePct}%
-                            </span>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className="py-2.5 text-slate-500">{h.note || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="flex items-center gap-4 lg:flex-col lg:items-end">
+                <BigScore score={score} />
+                {ai?.estimatedNegotiation && (
+                  <p className="max-w-[220px] text-xs text-slate-300 lg:text-right">
+                    Margine di trattativa stimato <strong className="text-white">{ai.estimatedNegotiation.replace(/\s*\(.*\)$/, '')}</strong>
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* Private Notes */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-              <h3 className="text-sm font-bold text-[#0B192C] mb-2">
-                Note private dell&apos;agente (non pubbliche)
-              </h3>
-              <textarea
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Inserisci valutazioni personali, contatti proprietario, esiti sopralluogo..."
-                className="w-full rounded-lg border border-slate-300 p-3 text-sm mb-2"
-              />
+            <div className="mt-6 flex flex-wrap gap-2 border-t border-white/10 pt-5">
               <button
-                onClick={saveNotes}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132844]"
+                onClick={toggleFavorite}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
+                  isFav ? 'bg-white text-teal-700' : 'border border-white/15 bg-white/5 text-white hover:bg-white/10'
+                }`}
               >
-                <Save className="h-3.5 w-3.5" /> Salva note
+                <Bookmark className="h-4 w-4" fill={isFav ? 'currentColor' : 'none'} />
+                {isFav ? 'Salvato' : 'Salva'}
+              </button>
+              <button
+                onClick={() => saveOpportunity('ANALYZING')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-500 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-teal-400"
+              >
+                <Radar className="h-4 w-4" /> Aggiungi a Opportunità
+              </button>
+              <button
+                onClick={() => saveOpportunity('CONTACTED')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-white/10"
+              >
+                <PhoneCall className="h-4 w-4" /> Segna come contattato
+              </button>
+              <button
+                onClick={() => saveOpportunity('DISCARDED')}
+                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:bg-white/5 hover:text-white"
+              >
+                <ThumbsDown className="h-4 w-4" /> Non interessante
               </button>
             </div>
           </div>
+        </section>
 
-          {/* Right Column: AI Opportunity Radar & Sources */}
-          <div className="space-y-6">
+        {msg && (
+          <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs text-teal-900">
+            <span>{msg}</span>
+            <button onClick={() => setMsg(null)} className="font-bold text-teal-700">
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* Dati principali */}
+        <section className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100/80 p-2 sm:grid-cols-4 xl:grid-cols-7">
+          <Fact icon={Ruler} label="Superficie" value={`${property.surfaceSqm} mq`} />
+          <Fact icon={Layers} label="Locali" value={property.rooms ?? '—'} />
+          <Fact icon={BedDouble} label="Camere" value={property.bedrooms ?? '—'} />
+          <Fact icon={Bath} label="Bagni" value={property.bathrooms ?? '—'} />
+          <Fact icon={Building2} label="Piano" value={property.floor ?? '—'} />
+          <Fact icon={Wrench} label="Stato" value={CONDITION_LABEL[property.condition] || property.condition} />
+          <Fact icon={Zap} label="Classe energetica" value={property.energyClass ?? '—'} />
+        </section>
+
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          {/* Colonna principale */}
+          <div className="min-w-0 space-y-6">
+            {auction && (
+              <Card title="Dati dell’asta" icon={Gavel}>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {auction.map((a, i) => (
+                    <div
+                      key={`${a.label}-${i}`}
+                      className={`rounded-xl px-3 py-2.5 ${a.label === 'Data asta' ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-slate-50'}`}
+                    >
+                      <p className="text-[11px] text-slate-500">{a.label}</p>
+                      <p className="text-sm font-extrabold tabular-nums text-[#0B192C]">{a.value}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-[11px] text-slate-500">
+                  Prima di offrire leggi perizia e avviso di vendita: stato di occupazione, abusi e oneri sono descritti lì.
+                </p>
+              </Card>
+            )}
+
+            <Card title="Descrizione" icon={Sparkles}>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{text || '—'}</p>
+              {features.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {features.map((f) => (
+                    <span
+                      key={f.label}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800"
+                    >
+                      <f.icon className="h-3.5 w-3.5" /> {f.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card
+              title="Perché questo score"
+              icon={Radar}
+              tone="teal"
+              action={
+                <button onClick={rerunAi} className="inline-flex items-center gap-1 text-xs font-bold text-teal-700 hover:underline">
+                  <RefreshCw className="h-3 w-3" /> Ricalcola
+                </button>
+              }
+            >
+              {ai ? (
+                <div className="space-y-4">
+                  <div className="space-y-2.5 rounded-xl bg-slate-50 p-4">
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-700">Questo immobile</span>
+                        <span className="font-extrabold tabular-nums text-[#0B192C]">{eur(property.pricePerSqm)}/mq</span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-slate-200">
+                        <div className="h-2.5 rounded-full bg-teal-600" style={{ width: `${(property.pricePerSqm / maxSqm) * 100}%` }} />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-700">Immobili simili in zona (mediana)</span>
+                        <span className="font-extrabold tabular-nums text-[#0B192C]">{eur(ai.zoneAvgAskingSqm)}/mq</span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-slate-200">
+                        <div className="h-2.5 rounded-full bg-slate-500" style={{ width: `${(ai.zoneAvgAskingSqm / maxSqm) * 100}%` }} />
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Attendibilità del confronto: <strong className="text-slate-700">{CONFIDENCE_LABEL[ai.confidenceLevel] || ai.confidenceLevel}</strong>
+                      {' · '}aggiornato il {new Date(ai.analyzedAt).toLocaleDateString('it-IT')}
+                    </p>
+                  </div>
+
+                  <p className="text-sm leading-relaxed text-slate-700">{ai.summary}</p>
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {ai.strengths.length > 0 && (
+                      <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3.5">
+                        <p className="mb-2 text-xs font-extrabold text-emerald-800">Punti di forza</p>
+                        <ul className="space-y-1.5">
+                          {ai.strengths.map((s, i) => (
+                            <li key={i} className="flex items-start gap-1.5 text-xs text-slate-700">
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                              {s}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {ai.risks.length > 0 && (
+                      <div className="rounded-xl border border-amber-100 bg-amber-50/50 p-3.5">
+                        <p className="mb-2 text-xs font-extrabold text-amber-800">Da verificare</p>
+                        <ul className="space-y-1.5">
+                          {ai.risks.map((r, i) => (
+                            <li key={i} className="flex items-start gap-1.5 text-xs text-slate-700">
+                              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                              {r}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                  <p className="border-t border-slate-100 pt-2 text-[10px] text-slate-400">{ai.disclaimer}</p>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">Nessuna analisi disponibile: premi “Ricalcola”.</p>
+              )}
+            </Card>
+
+            <Card title="Storia del prezzo" icon={TrendingDown}>
+              <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1">
+                  <CalendarDays className="h-3.5 w-3.5" /> Pubblicato il {new Date(property.publishedAt).toLocaleDateString('it-IT')}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" /> Online da {property.daysOnMarket} giorni
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <RefreshCw className="h-3.5 w-3.5" /> Verificato il {new Date(property.lastVerifiedAt).toLocaleDateString('it-IT')}
+                </span>
+              </div>
+              <ol className="mt-4 space-y-0">
+                {history.map((h, i) => (
+                  <li key={h.id} className="relative flex gap-3 pb-4 last:pb-0">
+                    {i < history.length - 1 && <span className="absolute left-[7px] top-4 h-full w-px bg-slate-200" />}
+                    <span
+                      className={`relative mt-1 h-[15px] w-[15px] shrink-0 rounded-full border-[3px] border-white ring-1 ${
+                        h.changePct !== null && h.changePct < 0 ? 'bg-emerald-500 ring-emerald-200' : 'bg-slate-400 ring-slate-200'
+                      }`}
+                    />
+                    <div className="flex flex-1 flex-wrap items-baseline justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-extrabold tabular-nums text-[#0B192C]">
+                          {eur(h.price)}{' '}
+                          <span className="text-xs font-semibold text-slate-500">· {eur(h.pricePerSqm)}/mq</span>
+                        </p>
+                        <p className="text-[11px] text-slate-500">{h.note || '—'}</p>
+                      </div>
+                      <div className="text-right">
+                        {h.changePct !== null && (
+                          <p className={`text-xs font-extrabold tabular-nums ${h.changePct < 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                            {h.changePct > 0 ? '+' : ''}
+                            {h.changePct}%
+                          </p>
+                        )}
+                        <p className="text-[11px] tabular-nums text-slate-400">{new Date(h.recordedAt).toLocaleDateString('it-IT')}</p>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+
+            {comparables.length > 0 && (
+              <Card title="Immobili simili nella stessa zona" icon={Building2}>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {comparables.map((c) => {
+                    const diff = Math.round(((c.pricePerSqm - property.pricePerSqm) / Math.max(property.pricePerSqm, 1)) * 100);
+                    return (
+                      <Link
+                        key={c.id}
+                        href={`/immobili/${c.id}`}
+                        className="group rounded-xl border border-slate-100 bg-slate-50 p-3 transition hover:border-teal-500 hover:bg-white"
+                      >
+                        <p className="truncate text-xs font-bold text-slate-800 group-hover:text-teal-700">{c.title.replace(/^\[ASTA\]\s*/, '')}</p>
+                        <div className="mt-1 flex items-baseline justify-between gap-2">
+                          <p className="text-sm font-extrabold tabular-nums text-[#0B192C]">{eur(c.price)}</p>
+                          <p className="text-[11px] tabular-nums text-slate-500">
+                            {c.surfaceSqm} mq · {eur(c.pricePerSqm)}/mq{' '}
+                            <span className={`font-bold ${diff > 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
+                              ({diff > 0 ? '+' : ''}
+                              {diff}%)
+                            </span>
+                          </p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-[11px] text-slate-500">Tra parentesi: quanto costa in più (o in meno) al mq rispetto a questo immobile.</p>
+              </Card>
+            )}
+          </div>
+
+          {/* Colonna laterale */}
+          <aside className="space-y-6 lg:sticky lg:top-20">
             <ListingDocumentsCard listings={property.listings} />
 
             <ListingContactsCard listings={property.listings} propertyTitle={property.title} propertyId={property.id} />
 
-            <div className="rounded-2xl border border-teal-200 bg-white p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-1.5">
-                  <Radar className="h-4 w-4 text-teal-600" /> Opportunity Score AI
-                </h3>
-                <button
-                  onClick={rerunAi}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
-                >
-                  <RefreshCw className="h-3 w-3" /> Ricalcola
-                </button>
+            <Card title="Posizione" icon={MapPin}>
+              {property.latitude && property.longitude ? (
+                <RomeMap properties={[property]} fitToResults maxZoom={13} className="h-56" />
+              ) : (
+                <div className="grid h-24 place-items-center rounded-xl bg-slate-50 text-xs text-slate-400">Posizione non disponibile</div>
+              )}
+              <p className="mt-2 text-[11px] text-slate-500">
+                {property.isAddressVerified && property.address
+                  ? property.address
+                  : 'Posizione indicativa della zona: l’indirizzo esatto non è pubblico.'}
+              </p>
+            </Card>
+
+            <Card title="Note private" icon={Save}>
+              <textarea
+                rows={4}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Valutazioni, contatti col proprietario, esito del sopralluogo… (visibili solo al team)"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm placeholder:text-slate-400 focus:border-teal-600 focus:bg-white focus:outline-none"
+              />
+              <button
+                onClick={saveNotes}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-[#0B192C] px-3.5 py-2 text-xs font-bold text-white hover:bg-teal-700"
+              >
+                <Save className="h-3.5 w-3.5" /> Salva note
+              </button>
+            </Card>
+
+            <Card title="Fonti" icon={ExternalLink}>
+              <div className="space-y-1.5">
+                {property.listings.map((l) => {
+                  let host = l.source.name;
+                  try {
+                    if (l.originalUrl) host = new URL(l.originalUrl).hostname.replace(/^www\./, '');
+                  } catch {
+                    // URL non valido
+                  }
+                  return (
+                    <div key={l.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-slate-800">{host}</p>
+                        <p className="text-[10px] text-slate-500">
+                          {l.isActive === false ? 'Annuncio non più online' : 'Annuncio online'} · corrispondenza{' '}
+                          {Math.round(l.dedupConfidence * 100)}%
+                        </p>
+                      </div>
+                      {l.originalUrl && (
+                        <a
+                          href={l.originalUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 font-bold text-teal-700 hover:underline"
+                        >
+                          Apri <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-
-              {ai ? (
-                <>
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#0B192C] text-2xl font-bold text-teal-400">
-                      {ai.opportunityScore}
-                    </div>
-                    <div className="text-xs space-y-0.5">
-                      <p className="font-semibold text-slate-900">
-                        Media richiesta zona: €{ai.zoneAvgAskingSqm.toLocaleString('it-IT')}/mq
-                      </p>
-                      <p
-                        className={`font-bold ${
-                          ai.deviationPct < 0 ? 'text-teal-700' : 'text-amber-700'
-                        }`}
-                      >
-                        Scostamento: {ai.deviationPct > 0 ? '+' : ''}
-                        {ai.deviationPct}%
-                      </p>
-                      <p className="text-slate-500">
-                        Attendibilità: <strong>{ai.confidenceLevel}</strong>
-                      </p>
-                    </div>
-                  </div>
-
-                  {ai.estimatedNegotiation && (
-                    <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                      <span className="text-slate-500">Margine trattativa stimato: </span>
-                      <strong className="text-[#0B192C]">{ai.estimatedNegotiation}</strong>
-                    </div>
-                  )}
-
-                  <p className="text-xs text-slate-700 leading-relaxed">{ai.summary}</p>
-
-                  {ai.strengths.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-[11px] font-bold text-teal-800">Punti di forza</p>
-                      {ai.strengths.map((s, i) => (
-                        <p key={i} className="flex items-start gap-1.5 text-xs text-slate-700">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-teal-600 shrink-0 mt-0.5" />
-                          {s}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-
-                  {ai.risks.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-[11px] font-bold text-amber-800">Criticità / Verifiche</p>
-                      {ai.risks.map((r, i) => (
-                        <p key={i} className="flex items-start gap-1.5 text-xs text-slate-700">
-                          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
-                          {r}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-
-                  <p className="border-t border-slate-100 pt-2 text-[10px] text-slate-400">
-                    {ai.disclaimer}
-                  </p>
-                </>
-              ) : (
-                <p className="text-xs text-slate-500">Nessuna analisi disponibile.</p>
-              )}
-            </div>
-
-            {/* Sources & Deduplication */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
-              <h3 className="text-sm font-bold text-[#0B192C]">Fonti collegate</h3>
-              {property.listings.map((l) => (
-                <div
-                  key={l.id}
-                  className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs"
-                >
-                  <div>
-                    <p className="font-semibold text-slate-800">{l.source.name}</p>
-                    <p className="text-[10px] text-slate-500">
-                      Affidabilità deduplica: {Math.round(l.dedupConfidence * 100)}%
-                    </p>
-                  </div>
-                  {l.originalUrl && (
-                    <a
-                      href={l.originalUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-teal-700 hover:underline flex items-center gap-1"
-                    >
-                      Link <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* Similar properties */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
-              <h3 className="text-sm font-bold text-[#0B192C]">Comparabili nella stessa zona</h3>
-              {comparables.length === 0 ? (
-                <p className="text-xs text-slate-500">Nessun comparabile in zona.</p>
-              ) : (
-                comparables.map((c) => (
-                  <Link
-                    key={c.id}
-                    href={`/immobili/${c.id}`}
-                    className="block rounded-lg border border-slate-100 p-2.5 hover:border-teal-500 transition"
-                  >
-                    <p className="text-xs font-semibold text-slate-900 truncate">{c.title}</p>
-                    <p className="text-[11px] text-slate-500">
-                      €{c.price.toLocaleString('it-IT')} • {c.surfaceSqm} mq • €
-                      {c.pricePerSqm.toLocaleString('it-IT')}/mq
-                    </p>
-                  </Link>
-                ))
-              )}
-            </div>
-          </div>
+            </Card>
+          </aside>
         </div>
       </div>
     </AppShell>
-  );
-}
-
-function FeatureBadge({ label }: { label: string }) {
-  return (
-    <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800">
-      {label}
-    </span>
   );
 }
