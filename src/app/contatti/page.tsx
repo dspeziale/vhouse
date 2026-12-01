@@ -50,6 +50,7 @@ interface ContactItem {
   id: string;
   firstName: string;
   lastName: string;
+  contractIntent?: string | null;
   phone: string | null;
   email: string | null;
   category: string;
@@ -116,6 +117,11 @@ function ContactCard({ c, now, onRate }: { c: ContactItem; now: number; onRate: 
           <div className="mt-1 flex flex-wrap items-center gap-1">
             <RatingBadge rating={c.rating} />
             <CategoryBadge category={c.category} />
+            {c.contractIntent && (
+              <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${c.contractIntent === 'LOCAZIONE' ? 'bg-indigo-50 text-indigo-700' : 'bg-teal-50 text-teal-700'}`}>
+                {c.contractIntent === 'LOCAZIONE' ? 'Affitto' : 'Vendita'}
+              </span>
+            )}
             {c.commercialStatus && c.commercialStatus !== 'ATTIVO' && (
               <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">{c.commercialStatus}</span>
             )}
@@ -226,6 +232,7 @@ export default function ContattiPage() {
   const [group, setGroup] = useState('');
   const [rating, setRating] = useState('');
   const [due, setDue] = useState('');
+  const [intent, setIntent] = useState('');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('nextActivityAt:asc');
   const [page, setPage] = useState(1);
@@ -249,7 +256,7 @@ export default function ContattiPage() {
     return () => clearTimeout(t);
   }, []);
 
-  const filterKey = `${q}|${group}|${rating}|${due}|${sort}`;
+  const filterKey = `${q}|${group}|${rating}|${due}|${intent}|${sort}`;
   const [lastKey, setLastKey] = useState(filterKey);
   if (lastKey !== filterKey) {
     setLastKey(filterKey);
@@ -265,6 +272,7 @@ export default function ContattiPage() {
       if (group) params.set('group', group);
       if (rating) params.set('rating', rating);
       if (due) params.set('due', due);
+      if (intent) params.set('intent', intent);
       fetch(`/api/contacts?${params.toString()}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -283,7 +291,7 @@ export default function ContattiPage() {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [q, group, rating, due, sort, page, reloadKey]);
+  }, [q, group, rating, due, intent, sort, page, reloadKey]);
 
   async function setContactRating(id: string, r: string | null) {
     setContacts((list) => list.map((c) => (c.id === id ? { ...c, rating: r } : c)));
@@ -413,6 +421,23 @@ export default function ContattiPage() {
             >
               {r === 'none' ? 'Senza classe' : <><RatingBadge rating={r} /> Classe {r}</>}
               <span className={`tabular-nums ${rating === r ? 'text-slate-300' : 'text-slate-400'}`}>{counts.rating[r] || 0}</span>
+            </button>
+          ))}
+          <span className="mx-1 h-5 w-px bg-slate-200" />
+          {(
+            [
+              ['VENDITA', 'Vendita'],
+              ['LOCAZIONE', 'Affitto'],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              onClick={() => setIntent(intent === v ? '' : v)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                intent === v ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-400'
+              }`}
+            >
+              {label}
             </button>
           ))}
         </div>

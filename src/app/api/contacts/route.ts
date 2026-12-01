@@ -42,6 +42,7 @@ export async function GET(req: Request) {
     const group = params.get('group');
     const rating = params.get('rating');
     const due = params.get('due'); // 'today' | 'overdue'
+    const intent = params.get('intent'); // VENDITA | LOCAZIONE
     const q = params.get('q')?.trim();
 
     const categories = category ? [category] : group && CATEGORY_GROUPS[group] ? CATEGORY_GROUPS[group] : null;
@@ -68,6 +69,7 @@ export async function GET(req: Request) {
     const where: Prisma.ContactWhereInput = {
       ...base,
       ...(rating ? { rating: rating === 'none' ? null : rating } : {}),
+      ...(intent === 'VENDITA' || intent === 'LOCAZIONE' ? { contractIntent: intent } : {}),
       ...(due === 'today' ? { nextActivityAt: { lte: endOfToday } } : due === 'overdue' ? { nextActivityAt: { lt: startOfToday } } : {}),
     };
 
