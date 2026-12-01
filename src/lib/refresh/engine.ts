@@ -214,7 +214,14 @@ async function executeRefresh(
         // reimporto: aggiorna prezzo, storico, score
         await ingestPropertiesForSource('web-crawler', same, notifyUserId).catch(() => undefined);
       } else {
-        await prisma.propertyListing.update({ where: { id: l.id }, data: { lastSeenAt: now, lastCheckedAt: now } });
+        await prisma.propertyListing.update({
+          where: { id: l.id },
+          data: {
+            lastSeenAt: now,
+            lastCheckedAt: now,
+            ...(r.contacts?.length ? { contacts: r.contacts as unknown as Prisma.InputJsonValue } : {}),
+          },
+        });
       }
       continue;
     }

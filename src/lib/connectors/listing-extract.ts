@@ -278,9 +278,9 @@ export function removeDebtorNames(s: string): string {
   return s.replace(DEBTOR_RE, '$1: [non pubblicabile]');
 }
 
-/** Estrae i referenti da contattare con eventuali telefono ed email vicini al nome. */
-export function extractContacts(text: string): string[] {
-  const out: string[] = [];
+/** Referenti da contattare (delegati, custodi, curatori...) con telefono ed email vicini al nome. */
+export function extractContactsStructured(text: string): { role: string; name: string; phone?: string; email?: string }[] {
+  const out: { role: string; name: string; phone?: string; email?: string }[] = [];
   const seen = new Set<string>();
   for (const m of text.matchAll(CONTACT_ROLE_RE)) {
     const role = m[1].charAt(0).toUpperCase() + m[1].slice(1);
@@ -289,16 +289,19 @@ export function extractContacts(text: string): string[] {
     const after = text.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 250);
     const phone = after.match(/(?:tel\.?|telefono|cell\.?|cellulare|mobile)?\s*:?\s*((?:\+39\s?)?(?:0\d{1,3}|3\d{2})[\s./-]?\d{3,4}[\s./-]?\d{2,4}(?:[\s./-]?\d{2,3})?)/i)?.[1];
     const email = after.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)?.[0];
-    const entry = [`${role}: ${name}`, phone ? `tel. ${phone.trim()}` : null, email ? `email ${email}` : null]
-      .filter(Boolean)
-      .join(', ');
     const key = `${role}|${name}`.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      out.push(entry);
-    }
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ role, name, phone: phone?.trim(), email });
   }
   return out.slice(0, 5);
+}
+
+/** Referenti in forma testuale (riga "Contatti:" della descrizione). */
+export function extractContacts(text: string): string[] {
+  return extractContactsStructured(text).map((c) =>
+    [`${c.role}: ${c.name}`, c.phone ? `tel. ${c.phone}` : null, c.email ? `email ${c.email}` : null].filter(Boolean).join(', ')
+  );
 }
 
 export function isRentalUrlOrTitle(s: string): boolean {

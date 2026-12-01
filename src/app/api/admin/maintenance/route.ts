@@ -4,6 +4,56 @@ import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import { matchNewProperties } from '@/lib/matching';
+import { Prisma } from '@prisma/client';
+import { ListingChecker } from '@/lib/connectors/listing-check';
+
+/**
+ * Recupera i contatti reali (agente, agenzia, delegato...) degli annunci importati prima
+ * dell'estrazione contatti, rileggendo le schede originali. Le richieste alternano i siti
+ * così l'intervallo di cortesia per sito non rallenta il totale.
+ */
+async function runContactsBackfill(job: MaintenanceJob, all: boolean) {
+  const result: Record<string, number> = { listings: 0, withContacts: 0, noContacts: 0, failed: 0 };
+  const listings = await prisma.propertyListing.findMany({
+    where: {
+      originalUrl: { not: null },
+      property: { isDemoData: false },
+      ...(all ? {} : { contacts: { equals: Prisma.DbNull } }),
+    },
+    select: { id: true, originalUrl: true },
+  });
+  const byOrigin = new Map<string, { id: string; originalUrl: string | null }[]>();
+  for (const l of listings) {
+    try {
+      const o = new URL(l.originalUrl!).origin;
+      byOrigin.set(o, [...(byOrigin.get(o) || []), l]);
+    } catch {
+      result.failed++;
+    }
+  }
+  const queue: { id: string; originalUrl: string | null }[] = [];
+  const lists = [...byOrigin.values()];
+  for (let i = 0; lists.some((l) => l.length > i); i++) for (const l of lists) if (l[i]) queue.push(l[i]);
+
+  const checker = new ListingChecker();
+  for (const [i, l] of queue.entries()) {
+    result.listings++;
+    try {
+      const r = await checker.check(l.originalUrl!);
+      if (r.contacts?.length) {
+        await prisma.propertyListing.update({
+          where: { id: l.id },
+          data: { contacts: r.contacts as unknown as Prisma.InputJsonValue, lastCheckedAt: new Date() },
+        });
+        result.withContacts++;
+      } else result.noContacts++;
+    } catch {
+      result.failed++;
+    }
+    if (i % 10 === 0) job.progress = `contatti: ${i + 1}/${queue.length} (trovati ${result.withContacts})`;
+  }
+  return result;
+}
 
 export const maxDuration = 600;
 
@@ -94,13 +144,13 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void runMaintenance(Boolean(match), job)
+    void (contacts ? runContactsBackfill(job, Boolean(all)) : runMaintenance(Boolean(match), job))
       .then(async (result) => {
         job.status = 'DONE';
         job.result = result;

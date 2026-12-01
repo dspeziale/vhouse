@@ -1,3 +1,4 @@
+import { extractListingContacts } from './contact-extract';
 import type { NormalizedPropertyInput } from './types';
 import type { PropertyType } from '@prisma/client';
 import crypto from 'crypto';
@@ -6,6 +7,7 @@ import {
   detectGeo,
   detectPropertyType,
   extractListingFromHtml,
+  htmlToText,
   isRentalUrlOrTitle,
 } from './listing-extract';
 
@@ -316,6 +318,16 @@ export function extractPropertiesFromBody(
         isDemoData: false,
         areaDetected: geo.inRomaProvince,
       });
+    }
+  }
+
+  // scheda singola HTML: contatti reali di chi pubblica l'annuncio
+  if (items.length === 1 && !contentType.includes('json') && /<html|<body|<h1/i.test(body)) {
+    try {
+      const contacts = extractListingContacts(body, parsed, htmlToText(body));
+      if (contacts.length) items[0].contacts = contacts;
+    } catch {
+      // contatti non estraibili: l'annuncio resta valido
     }
   }
 

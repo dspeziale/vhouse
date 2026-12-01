@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import type { Prisma } from '@prisma/client';
 import { buildDedupFingerprint, computeDedupConfidence } from '@/lib/dedup';
 import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import type { NormalizedPropertyInput } from './types';
@@ -73,6 +74,7 @@ export async function ingestPropertiesForSource(
             lastSeenAt: new Date(),
             lastCheckedAt: new Date(),
             isActive: true,
+            ...(item.contacts?.length ? { contacts: item.contacts as unknown as Prisma.InputJsonValue } : {}),
           },
         });
 
@@ -174,6 +176,7 @@ export async function ingestPropertiesForSource(
             dedupConfidence: matchConfidence,
             needsDedupReview: needsReview,
             publishedAt: item.publishedAt ?? new Date(),
+            contacts: item.contacts?.length ? (item.contacts as unknown as Prisma.InputJsonValue) : undefined,
           },
         });
         merged++;
@@ -255,6 +258,7 @@ export async function ingestPropertiesForSource(
               rawTitle: item.title,
               rawPrice: item.price,
               publishedAt: item.publishedAt ?? new Date(),
+              contacts: item.contacts?.length ? (item.contacts as unknown as Prisma.InputJsonValue) : undefined,
             },
           },
           priceHistory: {

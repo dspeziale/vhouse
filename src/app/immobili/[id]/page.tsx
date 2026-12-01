@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
+import ListingContactsCard, { type ListingContact } from '@/components/ListingContactsCard';
 import {
   ArrowLeft,
   Bookmark,
@@ -54,6 +55,8 @@ interface PropertyDetail {
     originalUrl: string | null;
     rawPrice: number;
     dedupConfidence: number;
+    isActive?: boolean;
+    contacts?: ListingContact[] | null;
     source: { name: string; type: string };
   }>;
   priceHistory: Array<{
@@ -381,6 +384,8 @@ function PropertyDetailContent() {
 
           {/* Right Column: AI Opportunity Radar & Sources */}
           <div className="space-y-6">
+            <ListingContactsCard listings={property.listings} propertyTitle={property.title} propertyId={property.id} />
+
             <div className="rounded-2xl border border-teal-200 bg-white p-6 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-1.5">

@@ -1,5 +1,7 @@
 import type { NormalizedPropertyInput } from './types';
 import { extractPropertiesFromBody, lastExtractionNote } from './url-parser';
+import { extractListingContacts, type ListingContact } from './contact-extract';
+import { htmlToText } from './listing-extract';
 import {
   isBotChallengePage,
   isPathAllowed,
@@ -20,6 +22,8 @@ export interface ListingCheckResult {
   reason: string;
   /** annuncio ancora online: dati aggiornati (prezzo ecc.) da reimportare */
   items?: NormalizedPropertyInput[];
+  /** contatti presenti nella pagina (anche se la scheda non è più estraibile) */
+  contacts?: ListingContact[];
 }
 
 const MIN_DELAY_MS = 2000;
@@ -88,11 +92,17 @@ export class ListingChecker {
 
     const contentType = res.headers.get('content-type') || 'text/html';
     const items = extractPropertiesFromBody(body, contentType, finalUrl);
-    if (items.length > 0) return { status: 'ACTIVE', reason: 'online', items };
-
     const note = lastExtractionNote || '';
+    let contacts: ListingContact[] | undefined;
+    try {
+      contacts = items[0]?.contacts ?? extractListingContacts(body, finalUrl, htmlToText(body));
+    } catch {
+      contacts = undefined;
+    }
+    if (items.length > 0) return { status: 'ACTIVE', reason: 'online', items, contacts };
+
     if (/vendut/i.test(note)) return { status: 'SOLD', reason: 'segnato come venduto' };
     // pagina raggiungibile ma senza più i dati dell'immobile: non si deduce nulla
-    return { status: 'UNKNOWN', reason: note || 'dati non estraibili' };
+    return { status: 'UNKNOWN', reason: note || 'dati non estraibili', contacts };
   }
 }

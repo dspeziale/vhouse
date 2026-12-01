@@ -248,6 +248,8 @@ model PropertyListing {
   publishedAt          DateTime @default(now()) @map("published_at")
   lastSeenAt           DateTime @default(now()) @map("last_seen_at")
   lastCheckedAt        DateTime? @map("last_checked_at")
+  // contatti reali: [{ role, name, phone, mobile, email, whatsapp, address, url }]
+  contacts             Json?
   createdAt            DateTime @default(now()) @map("created_at")
 
   @@unique([sourceId, externalId])
