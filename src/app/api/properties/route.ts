@@ -63,6 +63,8 @@ export async function GET(req: Request) {
 
     const sortBy = searchParams.get('sortBy') || 'recent';
     const where = buildPropertyWhere(searchParams, session.userId);
+    // "asta più vicina": solo le aste ancora da svolgere
+    if (sortBy === 'auction_soon') where.auctionDate = { ...((where.auctionDate as Prisma.DateTimeNullableFilter) || {}), gte: new Date() };
 
     let orderBy: Prisma.PropertyOrderByWithRelationInput | Prisma.PropertyOrderByWithRelationInput[] = { publishedAt: 'desc' };
     if (sortBy === 'score_desc') orderBy = [{ latestScore: { sort: 'desc', nulls: 'last' } }, { publishedAt: 'desc' }];
@@ -70,6 +72,8 @@ export async function GET(req: Request) {
     else if (sortBy === 'price_desc') orderBy = { price: 'desc' };
     else if (sortBy === 'sqm_asc') orderBy = { pricePerSqm: 'asc' };
     else if (sortBy === 'surface_desc') orderBy = { surfaceSqm: 'desc' };
+    else if (sortBy === 'auction_soon') orderBy = [{ auctionDate: { sort: 'asc', nulls: 'last' } }, { latestScore: { sort: 'desc', nulls: 'last' } }];
+    else if (sortBy === 'auction_discount') orderBy = [{ auctionReductionPct: { sort: 'desc', nulls: 'last' } }, { auctionDate: { sort: 'asc', nulls: 'last' } }];
     else if (sortBy === 'zone_asc') orderBy = [{ zoneDeviationPct: { sort: 'asc', nulls: 'last' } }, { latestScore: { sort: 'desc', nulls: 'last' } }];
     else if (sortBy === 'zone_desc') orderBy = [{ zoneDeviationPct: { sort: 'desc', nulls: 'last' } }, { latestScore: { sort: 'desc', nulls: 'last' } }];
 

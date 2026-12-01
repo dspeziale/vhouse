@@ -6,7 +6,7 @@ import type { NormalizedPropertyInput } from './types';
 import { approximateCoordinates } from './geo-fallback';
 import { matchNewProperties } from '@/lib/matching';
 import { cleanText } from './listing-extract';
-import { fillMissingDetails } from './fill-details';
+import { applyAuctionDetails, fillMissingDetails } from './fill-details';
 
 export interface ImportSummary {
   fetched: number;
@@ -304,6 +304,7 @@ export async function ingestPropertiesForSource(
       });
 
       await analyzePropertyOpportunity(createdProperty.id);
+      if (item.auction) await applyAuctionDetails(createdProperty.id, item.auction).catch(() => undefined);
       createdIds.push(createdProperty.id);
 
       created++;

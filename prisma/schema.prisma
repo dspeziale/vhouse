@@ -234,6 +234,14 @@ model Property {
   // vendita rilevata da un atto (caricamento mensile degli atti, abbinamento confermato o automatico)
   soldPrice            Int?              @map("sold_price")
   soldAt               DateTime?         @map("sold_at")
+  // aste giudiziarie: dati letti dalla scheda del portale (Portale Vendite Pubbliche)
+  auctionDate          DateTime?         @map("auction_date")
+  auctionBasePrice     Int?              @map("auction_base_price")
+  auctionMinOffer      Int?              @map("auction_min_offer")
+  auctionRounds        Int?              @map("auction_rounds") // vendite precedenti andate deserte (ribassi)
+  auctionReductionPct  Float?            @map("auction_reduction_pct")
+  occupancy            String?           // LIBERO, OCCUPATO_DEBITORE, OCCUPATO_TERZI, OCCUPATO
+  auctionDetails       Json?             @map("auction_details")
   isDemoData           Boolean           @default(false) @map("is_demo_data")
   createdAt            DateTime          @default(now()) @map("created_at")
   updatedAt            DateTime          @updatedAt @map("updated_at")
@@ -255,6 +263,7 @@ model Property {
   @@index([dedupFingerprint])
   @@index([latestScore])
   @@index([zoneDeviationPct])
+  @@index([auctionDate])
   @@map("properties")
 }
 

@@ -102,6 +102,14 @@ export function buildPropertyWhere(
   if (flag('longOnMarket')) where.daysOnMarket = { gte: 90 };
   if (flag('onlyAuctions')) and.push({ title: { startsWith: '[ASTA]' } });
   if (flag('excludeAuctions')) and.push({ NOT: { title: { startsWith: '[ASTA]' } } });
+  // aste: occupazione, numero di ribassi, asta entro N giorni
+  const occ = get('occupancy')?.toUpperCase();
+  if (occ === 'LIBERO' || occ === 'OCCUPATO_DEBITORE' || occ === 'OCCUPATO_TERZI') where.occupancy = occ;
+  else if (occ === 'OCCUPATO_ANY') where.occupancy = { in: ['OCCUPATO_DEBITORE', 'OCCUPATO_TERZI', 'OCCUPATO'] };
+  const minRounds = Number(get('minRounds'));
+  if (minRounds > 0) where.auctionRounds = { gte: minRounds };
+  const within = Number(get('auctionWithin'));
+  if (within > 0) where.auctionDate = { gte: new Date(), lte: new Date(Date.now() + within * 86400000) };
   if (flag('onlyFavorites') && userId) where.favorites = { some: { userId } };
   if (flag('onlyAiOpportunities')) where.latestScore = { gte: 75 };
   else if (minScore !== undefined) where.latestScore = { gte: minScore };

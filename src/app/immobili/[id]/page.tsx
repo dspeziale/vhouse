@@ -7,6 +7,8 @@ import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import ListingContactsCard, { type ListingContact } from '@/components/ListingContactsCard';
 import ListingDocumentsCard, { type ListingDocument } from '@/components/ListingDocumentsCard';
+import AuctionDetailsCard from '@/components/AuctionDetailsCard';
+import type { AuctionDetails } from '@/lib/connectors/auction-extract';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import PhotoGallery from '@/components/PhotoGallery';
 import {
@@ -76,6 +78,7 @@ interface PropertyDetail {
   latestScore: number | null;
   soldPrice?: number | null;
   soldAt?: string | null;
+  auctionDetails?: AuctionDetails | null;
   images: string[];
   contractType: 'VENDITA' | 'AFFITTO';
   advertiserType: 'AGENZIA' | 'PRIVATO';
@@ -726,6 +729,8 @@ function PropertyDetailContent() {
 
           {/* Colonna laterale */}
           <aside className="space-y-6 lg:sticky lg:top-20">
+            {property.auctionDetails && <AuctionDetailsCard details={property.auctionDetails} />}
+
             <ListingDocumentsCard listings={property.listings} />
 
             <ListingContactsCard listings={property.listings} propertyTitle={property.title} propertyId={property.id} />

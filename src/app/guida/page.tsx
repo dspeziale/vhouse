@@ -15,6 +15,7 @@ import {
   Database,
   FileSpreadsheet,
   Gauge,
+  Gavel,
   HelpCircle,
   Home,
   Landmark,
@@ -304,6 +305,45 @@ const SECTIONS: Section[] = [
           ]}
         />
         <P>Dalla scheda puoi salvarlo nei preferiti, aggiungerlo a un venditore o proporlo a un acquirente.</P>
+      </>
+    ),
+  },
+  {
+    id: 'aste',
+    title: 'Aste giudiziarie',
+    icon: Gavel,
+    group: 'Immobili',
+    keywords: 'aste prezzo base offerta minima ribassi occupato debitore libero terzi perizia custode delegato tribunale procedura lotto composizione stato',
+    body: (
+      <>
+        <P>
+          Per gli immobili all’asta l’app legge dalla scheda del portale (Aste Giudiziarie, Fallco Aste, Asteannunci) i dati della vendita e li mostra nel riquadro
+          “Dettagli dell’asta” della scheda immobile.
+        </P>
+        <Table
+          head={['Dato', 'Cosa trovi']}
+          rows={[
+            ['Prezzi', 'Prezzo base, offerta minima (di solito il 75% del base), rilancio minimo, valore di stima'],
+            ['Date', 'Data dell’asta con i giorni che mancano e termine per presentare le offerte'],
+            ['Ribassi', 'Storico delle vendite andate deserte con il prezzo di ciascuna e il ribasso totale dal primo prezzo'],
+            ['Occupazione', 'Libero, occupato dal debitore, occupato da terzi; se è stato emesso l’ordine di liberazione'],
+            ['Stato e composizione', 'Stato di manutenzione e ambienti descritti nella scheda (ingresso, soggiorno, camere, bagni…)'],
+            ['Conformità', 'Se la scheda segnala conformità o difformità urbanistiche/catastali'],
+            ['Procedura', 'Tribunale, numero di procedura, lotto, giudice, delegato alla vendita, custode, categoria catastale'],
+          ]}
+        />
+        <H>Filtri e ordinamenti</H>
+        <List
+          items={[
+            'Nella ricerca scegli la vista “Aste giudiziarie”: compaiono i filtri per occupazione (libero, occupato dal debitore, occupato da terzi), numero di ribassi (1+, 2+, 3+) e data (entro 7 o 30 giorni).',
+            'Ordina per “Asta più vicina” (solo aste ancora da svolgere) o “Asta: ribasso maggiore”.',
+            'Sulle card trovi occupazione, ribassi e data dell’asta a colpo d’occhio.',
+          ]}
+        />
+        <Tip tone="amber">
+          Un immobile “occupato dal debitore” di norma viene liberato dal custode; “occupato da terzi” richiede di verificare in perizia se il contratto è opponibile. I dati
+          sono letti in automatico: fanno fede avviso di vendita e perizia (nei Documenti della scheda).
+        </Tip>
       </>
     ),
   },

@@ -33,6 +33,10 @@ export interface PropertyItem {
   latestScore: number | null;
   zoneDeviationPct?: number | null;
   soldAt?: string | null;
+  auctionDate?: string | null;
+  auctionRounds?: number | null;
+  auctionReductionPct?: number | null;
+  occupancy?: string | null;
   zoneAvgSqm?: number | null;
   aiAnalyses: Array<{ opportunityScore: number; deviationPct: number }>;
   favorites: Array<{ id: string }>;
@@ -136,6 +140,26 @@ export default function PropertyCard({
               {isAuction && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
                   <Gavel className="h-3 w-3" /> Asta
+                </span>
+              )}
+              {isAuction && p.occupancy && (
+                <span
+                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                    p.occupancy === 'LIBERO' ? 'bg-emerald-50 text-emerald-700' : p.occupancy === 'OCCUPATO_TERZI' ? 'bg-rose-50 text-rose-700' : 'bg-orange-50 text-orange-700'
+                  }`}
+                >
+                  {p.occupancy === 'LIBERO' ? 'Libero' : p.occupancy === 'OCCUPATO_DEBITORE' ? 'Occ. debitore' : p.occupancy === 'OCCUPATO_TERZI' ? 'Occ. terzi' : 'Occupato'}
+                </span>
+              )}
+              {isAuction && (p.auctionRounds ?? 0) > 0 && (
+                <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-rose-700">
+                  {p.auctionRounds} {p.auctionRounds === 1 ? 'ribasso' : 'ribassi'}
+                  {p.auctionReductionPct ? ` −${Math.round(p.auctionReductionPct)}%` : ''}
+                </span>
+              )}
+              {isAuction && p.auctionDate && (
+                <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-amber-800">
+                  Asta {new Date(p.auctionDate).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}
                 </span>
               )}
               {p.status === 'PRICE_REDUCED' && (

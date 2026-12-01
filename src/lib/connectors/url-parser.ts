@@ -2,6 +2,7 @@ import { extractListingContacts } from './contact-extract';
 import { AUCTION_HOST_RE, extractListingDocuments } from './document-extract';
 import { extractListingImages } from './image-extract';
 import { extractListingDetails } from './details-extract';
+import { extractAuctionDetails } from './auction-extract';
 import type { NormalizedPropertyInput } from './types';
 import type { PropertyType } from '@prisma/client';
 import crypto from 'crypto';
@@ -352,6 +353,17 @@ export function extractPropertiesFromBody(
         if (documents.length) items[0].documents = documents;
       } catch {
         // documenti non estraibili
+      }
+      try {
+        const auction = extractAuctionDetails(body);
+        if (auction) {
+          items[0].auction = auction;
+          // stato, piano e vani dichiarati nella perizia completano le caratteristiche mancanti
+          const it = items[0] as unknown as Record<string, unknown>;
+          if (auction.condition && (it.condition === undefined || it.condition === 'BUONO')) it.condition = auction.condition;
+        }
+      } catch {
+        // dettagli d'asta non estraibili
       }
     }
   }

@@ -64,6 +64,12 @@ export interface FilterState {
   contract: string;
   /** '' tutti | AGENZIA | PRIVATO */
   advertiser: string;
+  /** aste: '' | LIBERO | OCCUPATO_DEBITORE | OCCUPATO_TERZI | OCCUPATO_ANY */
+  occupancy: string;
+  /** aste: almeno N ribassi */
+  minRounds: string;
+  /** aste entro N giorni */
+  auctionWithin: string;
 }
 
 export const EMPTY_FILTERS: FilterState = {
@@ -86,6 +92,9 @@ export const EMPTY_FILTERS: FilterState = {
   sortBy: 'score_desc',
   contract: 'VENDITA',
   advertiser: '',
+  occupancy: '',
+  minRounds: '',
+  auctionWithin: '',
 };
 
 const VIEW_FLAG: Record<QuickView, string | null> = {
@@ -120,6 +129,11 @@ export function filtersToParams(f: FilterState): Record<string, string> {
   if (f.longOnMarket) p.longOnMarket = 'true';
   p.contract = f.contract || 'VENDITA';
   if (f.advertiser) p.advertiser = f.advertiser;
+  if (f.view === 'auctions') {
+    set('occupancy', f.occupancy || '');
+    set('minRounds', f.minRounds || '');
+    set('auctionWithin', f.auctionWithin || '');
+  }
   const flag = VIEW_FLAG[f.view];
   if (flag) p[flag] = 'true';
   p.sortBy = f.sortBy;
@@ -193,6 +207,8 @@ const SORT_OPTIONS = [
   { value: 'sqm_asc', label: '€/mq più basso' },
   { value: 'surface_desc', label: 'Più grandi' },
   { value: 'zone_asc', label: 'Più sotto la media zona' },
+  { value: 'auction_soon', label: 'Asta più vicina' },
+  { value: 'auction_discount', label: 'Asta: ribasso maggiore' },
   { value: 'zone_desc', label: 'Più sopra la media zona' },
 ];
 
@@ -237,6 +253,10 @@ export function activeChips(f: FilterState): ActiveChip[] {
     chips.push({ key: `c-${c}`, label: CONDITION_LABEL[c] || c, clear: (s) => ({ ...s, conditions: s.conditions.filter((y) => y !== c) }) });
   if (f.longOnMarket) chips.push({ key: 'long', label: 'Online da 90+ giorni', clear: (s) => ({ ...s, longOnMarket: false }) });
   if (f.contract && f.contract !== 'VENDITA') chips.push({ key: 'contract', label: f.contract === 'AFFITTO' ? 'Affitti' : 'Vendite e affitti', clear: (s) => ({ ...s, contract: 'VENDITA' }) });
+  const OCC: Record<string, string> = { LIBERO: 'Asta: libero', OCCUPATO_DEBITORE: 'Occupato dal debitore', OCCUPATO_TERZI: 'Occupato da terzi', OCCUPATO_ANY: 'Occupato' };
+  if (f.view === 'auctions' && f.occupancy) chips.push({ key: 'occ', label: OCC[f.occupancy] || f.occupancy, clear: (s) => ({ ...s, occupancy: '' }) });
+  if (f.view === 'auctions' && f.minRounds) chips.push({ key: 'rounds', label: `${f.minRounds}+ ribassi`, clear: (s) => ({ ...s, minRounds: '' }) });
+  if (f.view === 'auctions' && f.auctionWithin) chips.push({ key: 'within', label: `Asta entro ${f.auctionWithin} giorni`, clear: (s) => ({ ...s, auctionWithin: '' }) });
   if (f.advertiser) chips.push({ key: 'adv', label: f.advertiser === 'PRIVATO' ? 'Solo privati' : 'Solo agenzie', clear: (s) => ({ ...s, advertiser: '' }) });
   return chips;
 }
@@ -379,6 +399,41 @@ export function SearchHero({
           );
         })}
       </div>
+
+      {filters.view === 'auctions' && (
+        <div className="relative mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-amber-300">Aste</span>
+          <Segmented
+            value={filters.occupancy || ''}
+            onChange={(v) => onChange({ ...filters, occupancy: v })}
+            options={[
+              ['', 'Qualsiasi occupazione'],
+              ['LIBERO', 'Libero'],
+              ['OCCUPATO_DEBITORE', 'Occupato dal debitore'],
+              ['OCCUPATO_TERZI', 'Occupato da terzi'],
+            ]}
+          />
+          <Segmented
+            value={filters.minRounds || ''}
+            onChange={(v) => onChange({ ...filters, minRounds: v })}
+            options={[
+              ['', 'Tutti'],
+              ['1', '1+ ribassi'],
+              ['2', '2+ ribassi'],
+              ['3', '3+ ribassi'],
+            ]}
+          />
+          <Segmented
+            value={filters.auctionWithin || ''}
+            onChange={(v) => onChange({ ...filters, auctionWithin: v })}
+            options={[
+              ['', 'Qualsiasi data'],
+              ['7', 'Entro 7 giorni'],
+              ['30', 'Entro 30 giorni'],
+            ]}
+          />
+        </div>
+      )}
     </div>
   );
 }
