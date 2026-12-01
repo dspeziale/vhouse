@@ -6,5 +6,7 @@ export async function register() {
     startPropertyRefreshScheduler();
     const { startRecallScheduler } = await import('@/lib/recall/scheduler');
     startRecallScheduler();
+    const { startTelegramBot } = await import('@/lib/telegram/bot');
+    startTelegramBot();
   }
 }

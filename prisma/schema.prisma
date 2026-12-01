@@ -24,6 +24,12 @@ model User {
   lastLoginAt  DateTime? @map("last_login_at")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
+  // notifiche su Telegram: chat collegata con il codice monouso generato in Impostazioni
+  telegramChatId      String?   @unique @map("telegram_chat_id")
+  telegramUsername    String?   @map("telegram_username")
+  telegramLinkedAt    DateTime? @map("telegram_linked_at")
+  telegramLinkCode    String?   @unique @map("telegram_link_code")
+  telegramLinkExpires DateTime? @map("telegram_link_expires")
 
   savedSearches  SavedSearch[]
   favorites      Favorite[]
@@ -579,6 +585,7 @@ model Notification {
   linkUrl   String?          @map("link_url")
   isRead    Boolean          @default(false) @map("is_read")
   emailSent Boolean          @default(false) @map("email_sent")
+  telegramSentAt DateTime?   @map("telegram_sent_at")
   createdAt DateTime         @default(now()) @map("created_at")
 
   @@index([userId, isRead, createdAt])

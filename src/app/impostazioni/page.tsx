@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
+import TelegramPanel from './TelegramPanel';
 import { PageHero, Panel, inputCls } from '@/components/crm/ui';
 import { CalendarClock, Database, Download, KeyRound, MapPin, Plug, Plus, Search, ShieldCheck, UserRound } from 'lucide-react';
 
@@ -17,6 +18,7 @@ interface LocationItem {
 const INTEGRATIONS = [
   { key: 'SCRAPER_ALLOWED_DOMAINS', label: 'Siti da cui importare', desc: 'Domini delle agenzie e dei portali d’asta che il crawler può leggere.' },
   { key: 'REFRESH_TIME / REFRESH_DAYS', label: 'Aggiornamento automatico', desc: 'Orario e giorni dell’aggiornamento degli immobili (default ogni notte alle 03:00).' },
+  { key: 'TELEGRAM_BOT_TOKEN', label: 'Bot Telegram', desc: 'Notifiche su Telegram e comandi /oggi, /opportunita, /stato. Token da @BotFather.' },
   { key: 'GEMINI_API_KEY', label: 'Sintesi AI avanzata', desc: 'Testi più ricchi nelle analisi e nell’assistente AI.' },
   { key: 'FEED_XML_URL', label: 'Feed di un’agenzia', desc: 'Collega un feed JSON/XML autorizzato di agenzia o costruttore.' },
   { key: 'SMTP_HOST / SMTP_USER / SMTP_PASS', label: 'Email', desc: 'Invio via email degli alert e delle ricerche salvate.' },
@@ -134,6 +136,8 @@ export default function ImpostazioniPage() {
             </div>
           </Panel>
         </div>
+
+        <TelegramPanel />
 
         <Panel title="Servizi collegabili" icon={Plug}>
           <p className="mb-3 text-xs text-slate-500">Si attivano impostando le variabili d’ambiente sul server (Coolify) e riavviando l’applicazione.</p>

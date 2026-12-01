@@ -62,4 +62,5 @@ Piattaforma privata di intelligence immobiliare, Opportunity Radar, Market Intel
   - `REFRESH_SEEDS`: elenco delle fonti; di default le fonti verificate, filtrate su `SCRAPER_ALLOWED_DOMAINS`.
 
   Nelle ricerche `includeRemoved=true` mostra anche gli annunci ritirati.
+- `TELEGRAM_BOT_TOKEN` (token da @BotFather) e `APP_URL`: attivano il **bot Telegram**. Ogni utente collega la propria chat da Impostazioni → Notifiche Telegram (link monouso, valido 15 minuti). Tutte le notifiche dell'app vengono inoltrate su Telegram. Comandi del bot: `/oggi` (contatti da richiamare), `/opportunita`, `/stato`, `/stop`. Il bot riceve con long polling, quindi non serve un webhook.
 - `IMMOBILIARE_API_KEY`, `IDEALISTA_API_KEY`, `CASA_IT_API_KEY`, `WIKICASA_API_KEY`: Richiedono accordi B2B/API ufficiali.
