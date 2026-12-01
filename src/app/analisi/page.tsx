@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import { PageHero, Panel } from '@/components/crm/ui';
+import DataTable from '@/components/DataTable';
 import { PROPERTY_TYPES, TYPE_LABEL } from '@/components/PropertyFilters';
-import { ArrowDownUp, BarChart3, Building2, Euro, Info, MapPin, Search, TrendingDown, type LucideIcon } from 'lucide-react';
+import { BarChart3, Building2, Euro, Info, MapPin, Search, TrendingDown, type LucideIcon } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 interface MarketData {
@@ -26,7 +27,7 @@ interface MarketData {
   }>;
 }
 
-type SortKey = 'activeCount' | 'avgAskingSqm' | 'name';
+type ZoneRow = MarketData['zoneSummary'][number];
 
 const CHART = { bar: '#0d9488', grid: '#e2e8f0', axis: '#64748b' };
 const eur = (n: number) => `€${n.toLocaleString('it-IT')}`;
@@ -86,7 +87,6 @@ export default function MarketIntelligencePage() {
   const [quartiere, setQuartiere] = useState('');
   const [propertyType, setPropertyType] = useState('');
   const [zoneQuery, setZoneQuery] = useState('');
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'activeCount', dir: -1 });
 
   useEffect(() => {
     let cancelled = false;
@@ -116,26 +116,8 @@ export default function MarketIntelligencePage() {
     [data]
   );
 
-  const zoneRows = useMemo(() => {
-    const t = zoneQuery.trim().toLowerCase();
-    const rows = (data?.zoneSummary || []).filter((z) => !t || z.name.toLowerCase().includes(t) || (z.municipio || '').toLowerCase().includes(t));
-    return rows.sort((a, b) => {
-      if (sort.key === 'name') return a.name.localeCompare(b.name, 'it') * sort.dir;
-      return (((a[sort.key] as number | null) ?? -1) - ((b[sort.key] as number | null) ?? -1)) * sort.dir;
-    });
-  }, [data, zoneQuery, sort]);
-  const scaleMax = Math.max(1, ...zoneRows.map((z) => Math.max(z.avgAskingSqm || 0, z.omiMaxSqm || 0))) * 1.05;
-
-  const sortHead = (k: SortKey, label: string, right = false) => (
-    <th key={k} className={`px-4 py-3 ${right ? 'text-right' : ''}`}>
-      <button
-        onClick={() => setSort((s) => ({ key: k, dir: s.key === k ? ((s.dir * -1) as 1 | -1) : k === 'name' ? 1 : -1 }))}
-        className={`inline-flex items-center gap-1 uppercase tracking-wide ${sort.key === k ? 'text-teal-700' : ''}`}
-      >
-        {label} <ArrowDownUp className="h-3 w-3" />
-      </button>
-    </th>
-  );
+  const [scaleMax, setScaleMax] = useState(1);
+  const [zoneTotal, setZoneTotal] = useState(0);
 
   return (
     <AppShell title="Analisi di mercato" subtitle="Prezzi richiesti a Roma e provincia, per zona e tipologia">
@@ -233,7 +215,7 @@ export default function MarketIntelligencePage() {
                     <span className="grid h-7 w-7 place-items-center rounded-lg bg-teal-50 text-teal-700">
                       <MapPin className="h-3.5 w-3.5" />
                     </span>
-                    Zone a confronto ({zoneRows.length})
+                    Zone a confronto ({zoneTotal})
                   </h3>
                   <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
                     <Info className="h-3 w-3" /> Il pallino è il prezzo medio richiesto, la barra grigia la forchetta OMI: verde = sotto, arancione = sopra.
@@ -249,36 +231,44 @@ export default function MarketIntelligencePage() {
                   />
                 </div>
               </div>
-              <div className="max-h-[560px] overflow-auto">
-                <table className="w-full text-xs">
-                  <thead className="sticky top-0 z-10 bg-slate-50 text-left text-[11px] text-slate-500">
-                    <tr>
-                      {sortHead('name', 'Zona')}
-                      <th className="px-4 py-3 uppercase tracking-wide">Municipio</th>
-                      {sortHead('activeCount', 'Annunci', true)}
-                      {sortHead('avgAskingSqm', 'Richiesto €/mq', true)}
-                      <th className="px-4 py-3 uppercase tracking-wide">Rispetto all’OMI</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {zoneRows.map((z) => (
-                      <tr key={z.id} className="hover:bg-teal-50/40">
-                        <td className="px-4 py-2.5">
-                          <Link href={`/ricerca?quartiere=${encodeURIComponent(z.name)}`} className="font-bold text-[#0B192C] hover:text-teal-700">
-                            {z.name}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-2.5 text-slate-500">{z.municipio || '—'}</td>
-                        <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{z.activeCount}</td>
-                        <td className="px-4 py-2.5 text-right font-extrabold tabular-nums text-[#0B192C]">{z.avgAskingSqm ? eur(z.avgAskingSqm) : '—'}</td>
-                        <td className="px-4 py-2.5">
-                          <OmiRange avg={z.avgAskingSqm} min={z.omiMinSqm} max={z.omiMaxSqm} scaleMax={scaleMax} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable<ZoneRow>
+                endpoint="/api/market/zones"
+                params={{ quartiere: quartiere || undefined, propertyType: propertyType || undefined, q: zoneQuery.trim() || undefined }}
+                rowKey={(z) => z.id}
+                defaultSort={{ key: 'activeCount', dir: 'desc' }}
+                emptyText="Nessuna zona trovata."
+                onData={(d) => {
+                  setScaleMax(Number(d.scaleMax) * 1.05 || 1);
+                  setZoneTotal(Number(d.total) || 0);
+                }}
+                columns={[
+                  {
+                    key: 'name',
+                    label: 'Zona',
+                    sortable: true,
+                    render: (z) => (
+                      <Link href={`/ricerca?quartiere=${encodeURIComponent(z.name)}`} className="font-bold text-[#0B192C] hover:text-teal-700">
+                        {z.name}
+                      </Link>
+                    ),
+                  },
+                  { key: 'municipio', label: 'Municipio', sortable: true, render: (z) => <span className="text-slate-500">{z.municipio || '—'}</span> },
+                  { key: 'activeCount', label: 'Annunci', sortable: true, align: 'right', render: (z) => <span className="font-semibold tabular-nums">{z.activeCount}</span> },
+                  {
+                    key: 'avgAskingSqm',
+                    label: 'Richiesto €/mq',
+                    sortable: true,
+                    align: 'right',
+                    render: (z) => <span className="font-extrabold tabular-nums text-[#0B192C]">{z.avgAskingSqm ? eur(z.avgAskingSqm) : '—'}</span>,
+                  },
+                  {
+                    key: 'omiMaxSqm',
+                    label: 'Rispetto all’OMI',
+                    sortable: true,
+                    render: (z) => <OmiRange avg={z.avgAskingSqm} min={z.omiMinSqm} max={z.omiMaxSqm} scaleMax={scaleMax} />,
+                  },
+                ]}
+              />
             </section>
           </>
         )}

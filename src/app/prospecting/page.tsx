@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import PropertySearchLayout, { usePropertySearch } from '@/components/PropertySearchLayout';
+import DataTable from '@/components/DataTable';
+import { filtersToParams } from '@/components/PropertyFilters';
 import {
   Layers,
   PhoneCall,
@@ -77,13 +79,11 @@ const SIGNAL_TONE: Record<string, string> = {
 
 export default function ProspectingPage() {
   const [tab, setTab] = useState<'STACKING' | 'DIALER'>('STACKING');
-  const search = usePropertySearch<StackedProperty>({
-    endpoint: '/api/prospecting',
-    itemsKey: 'stackedProperties',
-    extraQuery: 'section=stacking',
-  });
-  const properties = search.items;
+  // filtri e conteggi dal motore di ricerca; la tabella pagina i risultati sul server
+  const search = usePropertySearch<StackedProperty>({ fetchItems: false });
   const [signalFilter, setSignalFilter] = useState<string[]>([]);
+  const [stackTotal, setStackTotal] = useState(0);
+  const [signalCounts, setSignalCounts] = useState<Record<string, number>>({});
   const [queue, setQueue] = useState<DialerContact[]>([]);
   const [dialerIdx, setDialerIdx] = useState(0);
   const [callNotes, setCallNotes] = useState('');
@@ -128,11 +128,12 @@ export default function ProspectingPage() {
     load();
   }
 
-  const filteredProps = properties.filter(
-    (p) => p.stackCount >= minStack && signalFilter.every((s) => p.signals.includes(s))
-  );
-  const signalCounts: Record<string, number> = {};
-  for (const p of properties) for (const sig of p.signals) signalCounts[sig] = (signalCounts[sig] || 0) + 1;
+  const tableParams = {
+    ...filtersToParams(search.filters),
+    section: 'stacking',
+    minStack: String(minStack),
+    signals: signalFilter.join(',') || undefined,
+  };
   const currentContact = queue[dialerIdx];
 
   return (
@@ -151,7 +152,7 @@ export default function ProspectingPage() {
                   : 'text-slate-600 hover:text-[#0B192C]'
               }`}
             >
-              <Layers className="h-4 w-4" /> List Stacking Immobili ({filteredProps.length})
+              <Layers className="h-4 w-4" /> List Stacking Immobili ({stackTotal})
             </button>
             <button
               onClick={() => setTab('DIALER')}
@@ -176,7 +177,8 @@ export default function ProspectingPage() {
             search={search}
             resultLabel="immobili con segnali"
             showSort={false}
-            shownCount={filteredProps.length}
+            shownCount={stackTotal}
+            showEmpty={false}
             emptyHint="Riduci i segnali richiesti o togli qualche filtro."
             toolbar={
               <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
@@ -224,87 +226,111 @@ export default function ProspectingPage() {
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">
-                      <tr>
-                        <th className="px-4 py-3">Segnali</th>
-                        <th className="px-4 py-3">Immobile</th>
-                        <th className="px-4 py-3">Perché contattarlo</th>
-                        <th className="px-4 py-3 text-right">Prezzo</th>
-                        <th className="px-4 py-3 text-right">Vs zona</th>
-                        <th className="px-4 py-3 text-right">Online</th>
-                        <th className="px-4 py-3 text-right">Score</th>
-                        <th className="px-4 py-3" />
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredProps.slice(0, 300).map((p) => (
-                        <tr key={p.id} className="hover:bg-teal-50/40">
-                          <td className="px-4 py-3">
-                            <span
-                              className={`inline-grid h-8 w-8 place-items-center rounded-xl text-sm font-extrabold ${
-                                p.stackCount >= 3
-                                  ? 'bg-teal-600 text-white'
-                                  : p.stackCount === 2
-                                  ? 'bg-[#0B192C] text-white'
-                                  : 'bg-slate-100 text-slate-700'
-                              }`}
-                            >
-                              {p.stackCount}
+                <DataTable<StackedProperty>
+                  endpoint="/api/prospecting"
+                  params={tableParams}
+                  rowKey={(p) => p.id}
+                  defaultSort={{ key: 'stack', dir: 'desc' }}
+                  emptyText="Nessun immobile con questi segnali."
+                  onData={(d) => {
+                    setStackTotal(Number(d.total) || 0);
+                    setSignalCounts((d.signalCounts as Record<string, number>) || {});
+                  }}
+                  columns={[
+                    {
+                      key: 'stack',
+                      label: 'Segnali',
+                      sortable: true,
+                      render: (p) => (
+                        <span
+                          className={`inline-grid h-8 w-8 place-items-center rounded-xl text-sm font-extrabold ${
+                            p.stackCount >= 3 ? 'bg-teal-600 text-white' : p.stackCount === 2 ? 'bg-[#0B192C] text-white' : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {p.stackCount}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'title',
+                      label: 'Immobile',
+                      sortable: true,
+                      className: 'min-w-[220px] max-w-[320px]',
+                      render: (p) => (
+                        <>
+                          <Link href={`/immobili/${p.id}`} className="line-clamp-2 font-bold text-[#0B192C] hover:text-teal-700">
+                            {p.title.replace(/^\[ASTA\]\s*/, '')}
+                          </Link>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            {p.quartiere} · {p.surfaceSqm} mq {p.isDemoData ? '· DEMO' : ''}
+                          </p>
+                        </>
+                      ),
+                    },
+                    {
+                      key: 'signals',
+                      label: 'Perché contattarlo',
+                      render: (p) => (
+                        <div className="flex flex-wrap gap-1">
+                          {p.signals.map((s) => (
+                            <span key={s} className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${SIGNAL_TONE[s] || 'bg-teal-50 text-teal-800'}`}>
+                              {SIGNAL_LABELS[s] || s}
                             </span>
-                          </td>
-                          <td className="min-w-[220px] max-w-[320px] px-4 py-3">
-                            <Link href={`/immobili/${p.id}`} className="line-clamp-2 font-bold text-[#0B192C] hover:text-teal-700">
-                              {p.title.replace(/^\[ASTA\]\s*/, '')}
-                            </Link>
-                            <p className="mt-0.5 text-[11px] text-slate-500">
-                              {p.quartiere} · {p.surfaceSqm} mq {p.isDemoData ? '· DEMO' : ''}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex flex-wrap gap-1">
-                              {p.signals.map((s) => (
-                                <span
-                                  key={s}
-                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${SIGNAL_TONE[s] || 'bg-teal-50 text-teal-800'}`}
-                                >
-                                  {SIGNAL_LABELS[s] || s}
-                                </span>
-                              ))}
-                            </div>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-[#0B192C]">
-                            €{p.price.toLocaleString('it-IT')}
-                            <span className="block text-[10px] font-normal text-slate-500">€{p.pricePerSqm.toLocaleString('it-IT')}/mq</span>
-                          </td>
-                          <td
-                            className={`whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums ${
-                              p.deviationPct < 0 ? 'text-emerald-700' : 'text-slate-500'
-                            }`}
-                          >
-                            {p.deviationPct > 0 ? `+${p.deviationPct}%` : `${p.deviationPct}%`}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-600">{p.daysOnMarket} gg</td>
-                          <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#0B192C]">{p.opportunityScore}</td>
-                          <td className="px-4 py-3 text-right">
-                            <Link
-                              href={`/immobili/${p.id}`}
-                              className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-teal-700 hover:underline"
-                            >
-                              Apri <ArrowUpRight className="h-3.5 w-3.5" />
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {filteredProps.length > 300 && (
-                  <p className="border-t border-slate-100 px-4 py-2.5 text-center text-[11px] text-slate-500">
-                    Mostrati i primi 300 su {filteredProps.length}: usa i filtri per restringere.
-                  </p>
-                )}
+                          ))}
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'price',
+                      label: 'Prezzo',
+                      sortable: true,
+                      align: 'right',
+                      className: 'whitespace-nowrap',
+                      render: (p) => (
+                        <span className="font-bold tabular-nums text-[#0B192C]">
+                          €{p.price.toLocaleString('it-IT')}
+                          <span className="block text-[10px] font-normal text-slate-500">€{p.pricePerSqm.toLocaleString('it-IT')}/mq</span>
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'deviation',
+                      label: 'Vs zona',
+                      sortable: true,
+                      align: 'right',
+                      render: (p) => (
+                        <span className={`font-bold tabular-nums ${p.deviationPct < 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
+                          {p.deviationPct > 0 ? `+${p.deviationPct}%` : `${p.deviationPct}%`}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'days',
+                      label: 'Online',
+                      sortable: true,
+                      align: 'right',
+                      className: 'whitespace-nowrap',
+                      render: (p) => <span className="tabular-nums text-slate-600">{p.daysOnMarket} gg</span>,
+                    },
+                    {
+                      key: 'score',
+                      label: 'Score',
+                      sortable: true,
+                      align: 'right',
+                      render: (p) => <span className="font-extrabold tabular-nums text-[#0B192C]">{p.opportunityScore}</span>,
+                    },
+                    {
+                      key: 'open',
+                      label: '',
+                      align: 'right',
+                      render: (p) => (
+                        <Link href={`/immobili/${p.id}`} className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-teal-700 hover:underline">
+                          Apri <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      ),
+                    },
+                  ]}
+                />
               </div>
             </div>
           </PropertySearchLayout>

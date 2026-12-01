@@ -48,8 +48,10 @@ export function usePropertySearch<T>(opts: {
   endpoint?: string;
   /** campo della risposta che contiene l'elenco (default "properties") */
   itemsKey?: string;
+  /** false: la pagina carica i risultati da sé (es. tabella paginata); qui solo filtri e conteggi */
+  fetchItems?: boolean;
 }): PropertySearch<T> {
-  const { extraQuery = '', endpoint = '/api/properties', itemsKey = 'properties' } = opts;
+  const { extraQuery = '', endpoint = '/api/properties', itemsKey = 'properties', fetchItems = true } = opts;
   const [defaults] = useState<FilterState>(() => ({ ...EMPTY_FILTERS, ...opts.initial }));
   const [filters, setFilters] = useState<FilterState>(defaults);
   const [items, setItems] = useState<T[]>([]);
@@ -70,7 +72,7 @@ export function usePropertySearch<T>(opts: {
     const t = setTimeout(() => {
       setLoading(true);
       Promise.all([
-        fetch(`${endpoint}?${query}${extraQuery ? `&${extraQuery}` : ''}`).then((r) => (r.ok ? r.json() : null)),
+        fetchItems ? fetch(`${endpoint}?${query}${extraQuery ? `&${extraQuery}` : ''}`).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null),
         fetch(`/api/properties/facets?${query}`).then((r) => (r.ok ? r.json() : null)),
       ])
         .then(([data, facets]) => {
@@ -90,7 +92,7 @@ export function usePropertySearch<T>(opts: {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [query, extraQuery, endpoint, itemsKey, reloadKey]);
+  }, [query, extraQuery, endpoint, itemsKey, fetchItems, reloadKey]);
 
   // filtri passati nell'indirizzo (es. dalla dashboard: /ricerca?view=auctions&q=Prati)
   useEffect(() => {
@@ -154,6 +156,7 @@ export default function PropertySearchLayout<T>({
   showSort = true,
   shownCount,
   emptyHint = 'Prova ad allargare la fascia di prezzo o a togliere qualche filtro.',
+  showEmpty = true,
   children,
 }: {
   search: PropertySearch<T>;
@@ -165,6 +168,8 @@ export default function PropertySearchLayout<T>({
   /** elementi effettivamente mostrati, se la pagina applica un filtro in più sul client */
   shownCount?: number;
   emptyHint?: string;
+  /** false: il caso "nessun risultato" lo gestisce il contenuto (es. una tabella paginata) */
+  showEmpty?: boolean;
   children: ReactNode;
 }) {
   const { filters, setFilters, defaults, items, total, counts, loading, options } = search;
@@ -227,7 +232,7 @@ export default function PropertySearchLayout<T>({
 
             <ActiveFilterChips filters={filters} onChange={setFilters} />
 
-            {!loading && visible === 0 ? (
+            {showEmpty && !loading && visible === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
                 <SearchX className="mx-auto h-9 w-9 text-slate-300" />
                 <p className="mt-3 text-sm font-bold text-[#0B192C]">Nessun immobile con questi filtri</p>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import AppShell from '@/components/AppShell';
 import RefreshPanel from './RefreshPanel';
 import { PageHero, Panel, inputCls } from '@/components/crm/ui';
+import DataTable from '@/components/DataTable';
 import { Database, RefreshCw, ShieldAlert, CheckCircle2, Lock, Globe, Link2, Play } from 'lucide-react';
 
 interface CrawlPreviewItem {
@@ -52,7 +53,6 @@ interface SyncLogItem {
 
 export default function FontiDatiPage() {
   const [sources, setSources] = useState<SourceItem[]>([]);
-  const [logs, setLogs] = useState<SyncLogItem[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedUrl, setFeedUrl] = useState('');
   const [parsingUrl, setParsingUrl] = useState(false);
@@ -62,14 +62,16 @@ export default function FontiDatiPage() {
   const [allowedDomains, setAllowedDomains] = useState<string[]>([]);
   const [crawlItems, setCrawlItems] = useState<CrawlPreviewItem[]>([]);
   const [crawlPages, setCrawlPages] = useState<CrawlPageLog[]>([]);
+  const [logsTotal, setLogsTotal] = useState(0);
+  const [logsReload, setLogsReload] = useState(0);
 
   async function load() {
     const res = await fetch('/api/sources');
     if (res.ok) {
       const d = await res.json();
       setSources(d.sources || []);
-      setLogs(d.syncLogs || []);
     }
+    setLogsReload((k) => k + 1);
   }
 
   useEffect(() => {
@@ -78,7 +80,6 @@ export default function FontiDatiPage() {
       .then((d) => {
         if (!d) return;
         setSources(d.sources || []);
-        setLogs(d.syncLogs || []);
       })
       .catch(() => {});
     fetch('/api/sources/crawl')
@@ -196,7 +197,7 @@ export default function FontiDatiPage() {
             <HeroStat icon={Globe} label="Siti approvati" value={allowedDomains.length} />
             <HeroStat icon={Database} label="Connettori attivi" value={activeSources} />
             <HeroStat icon={CheckCircle2} label="Immobili importati" value={imported} />
-            <HeroStat icon={RefreshCw} label="Sincronizzazioni recenti" value={logs.length} />
+            <HeroStat icon={RefreshCw} label="Sincronizzazioni registrate" value={logsTotal} />
           </div>
         </PageHero>
 
@@ -277,39 +278,41 @@ export default function FontiDatiPage() {
 
             {crawlItems.length > 0 && (
               <div className="mt-4 overflow-hidden rounded-xl border border-slate-100">
-                <p className="bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-600">Anteprima: {crawlItems.length} immobili trovati</p>
-                <div className="max-h-80 overflow-auto">
-                  <table className="w-full text-xs">
-                    <thead className="sticky top-0 bg-white text-left text-[11px] text-slate-500">
-                      <tr>
-                        <th className="px-3 py-2">Immobile</th>
-                        <th className="px-3 py-2">Zona</th>
-                        <th className="px-3 py-2 text-right">Prezzo</th>
-                        <th className="px-3 py-2 text-right">Mq</th>
-                        <th className="px-3 py-2 text-right">€/mq</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {crawlItems.map((it) => (
-                        <tr key={it.externalId}>
-                          <td className="max-w-[260px] truncate px-3 py-2">
-                            {it.originalUrl ? (
-                              <a href={it.originalUrl} target="_blank" rel="noreferrer" className="font-semibold text-teal-700 hover:underline">
-                                {it.title}
-                              </a>
-                            ) : (
-                              it.title
-                            )}
-                          </td>
-                          <td className="px-3 py-2 text-slate-600">{it.quartiere || it.comune}</td>
-                          <td className="px-3 py-2 text-right font-bold tabular-nums">€{it.price.toLocaleString('it-IT')}</td>
-                          <td className="px-3 py-2 text-right tabular-nums">{it.surfaceSqm}</td>
-                          <td className="px-3 py-2 text-right tabular-nums">{Math.round(it.price / Math.max(it.surfaceSqm, 1)).toLocaleString('it-IT')}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <p className="bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-600">Anteprima: {crawlItems.length} immobili trovati (non ancora salvati)</p>
+                <DataTable<CrawlPreviewItem>
+                  rows={crawlItems}
+                  dense
+                  rowKey={(it) => it.externalId}
+                  defaultSort={{ key: 'price', dir: 'desc' }}
+                  columns={[
+                    {
+                      key: 'title',
+                      label: 'Immobile',
+                      sortable: true,
+                      sortValue: (it) => it.title,
+                      className: 'max-w-[260px]',
+                      render: (it) =>
+                        it.originalUrl ? (
+                          <a href={it.originalUrl} target="_blank" rel="noreferrer" className="block truncate font-semibold text-teal-700 hover:underline">
+                            {it.title}
+                          </a>
+                        ) : (
+                          <span className="block truncate">{it.title}</span>
+                        ),
+                    },
+                    { key: 'zona', label: 'Zona', sortable: true, sortValue: (it) => it.quartiere || it.comune, render: (it) => <span className="text-slate-600">{it.quartiere || it.comune}</span> },
+                    { key: 'price', label: 'Prezzo', sortable: true, align: 'right', sortValue: (it) => it.price, render: (it) => <span className="font-bold tabular-nums">€{it.price.toLocaleString('it-IT')}</span> },
+                    { key: 'mq', label: 'Mq', sortable: true, align: 'right', sortValue: (it) => it.surfaceSqm, render: (it) => <span className="tabular-nums">{it.surfaceSqm}</span> },
+                    {
+                      key: 'sqm',
+                      label: '€/mq',
+                      sortable: true,
+                      align: 'right',
+                      sortValue: (it) => it.price / Math.max(it.surfaceSqm, 1),
+                      render: (it) => <span className="tabular-nums">{Math.round(it.price / Math.max(it.surfaceSqm, 1)).toLocaleString('it-IT')}</span>,
+                    },
+                  ]}
+                />
               </div>
             )}
             {crawlPages.length > 0 && (
@@ -402,42 +405,49 @@ export default function FontiDatiPage() {
         </section>
 
         <Panel title="Ultime sincronizzazioni" icon={RefreshCw}>
-          {logs.length === 0 ? (
-            <p className="text-xs text-slate-500">Nessuna sincronizzazione registrata.</p>
-          ) : (
-            <div className="max-h-96 overflow-auto">
-              <table className="w-full text-xs">
-                <thead className="sticky top-0 bg-white text-left text-[11px] uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="py-2 pr-3">Quando</th>
-                    <th className="py-2 pr-3">Fonte</th>
-                    <th className="py-2 pr-3">Esito</th>
-                    <th className="py-2 pr-3 text-right">Nuovi</th>
-                    <th className="py-2 pr-3 text-right">Aggiornati</th>
-                    <th className="py-2 pr-3 text-right">Doppioni</th>
-                    <th className="py-2">Note</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {logs.map((l) => (
-                    <tr key={l.id}>
-                      <td className="whitespace-nowrap py-2 pr-3 text-slate-600">{new Date(l.startedAt).toLocaleString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-                      <td className="py-2 pr-3 font-semibold text-slate-800">{l.source.name}</td>
-                      <td className="py-2 pr-3">
-                        <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${LOG_TONE[l.status] || LOG_TONE.SKIPPED}`}>{l.status.toLowerCase()}</span>
-                      </td>
-                      <td className="py-2 pr-3 text-right font-bold tabular-nums">{l.itemsCreated}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">{l.itemsUpdated}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">{l.itemsMerged}</td>
-                      <td className="max-w-[360px] truncate py-2 text-slate-500" title={l.errorMessage || ''}>
-                        {l.errorMessage || 'OK'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <div className="-mx-5 -mb-5 border-t border-slate-100">
+            <DataTable<SyncLogItem>
+              endpoint="/api/sources/logs"
+              reloadKey={logsReload}
+              rowKey={(l) => l.id}
+              defaultSort={{ key: 'startedAt', dir: 'desc' }}
+              emptyText="Nessuna sincronizzazione registrata."
+              onData={(d) => setLogsTotal(Number(d.total) || 0)}
+              columns={[
+                {
+                  key: 'startedAt',
+                  label: 'Quando',
+                  sortable: true,
+                  className: 'whitespace-nowrap',
+                  render: (l) => (
+                    <span className="text-slate-600">
+                      {new Date(l.startedAt).toLocaleString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  ),
+                },
+                { key: 'source', label: 'Fonte', sortable: true, render: (l) => <span className="font-semibold text-slate-800">{l.source.name}</span> },
+                {
+                  key: 'status',
+                  label: 'Esito',
+                  sortable: true,
+                  render: (l) => <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${LOG_TONE[l.status] || LOG_TONE.SKIPPED}`}>{l.status.toLowerCase()}</span>,
+                },
+                { key: 'itemsCreated', label: 'Nuovi', sortable: true, align: 'right', render: (l) => <span className="font-bold tabular-nums">{l.itemsCreated}</span> },
+                { key: 'itemsUpdated', label: 'Aggiornati', sortable: true, align: 'right', render: (l) => <span className="tabular-nums">{l.itemsUpdated}</span> },
+                { key: 'itemsMerged', label: 'Doppioni', sortable: true, align: 'right', render: (l) => <span className="tabular-nums">{l.itemsMerged}</span> },
+                {
+                  key: 'note',
+                  label: 'Note',
+                  className: 'max-w-[360px]',
+                  render: (l) => (
+                    <span className="block truncate text-slate-500" title={l.errorMessage || ''}>
+                      {l.errorMessage || 'OK'}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </div>
         </Panel>
       </div>
     </AppShell>

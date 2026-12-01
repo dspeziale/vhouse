@@ -3,19 +3,27 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { getRefreshConfig, isRefreshRunning, startPropertyRefresh } from '@/lib/refresh/engine';
 import { getRefreshSchedule } from '@/lib/refresh/scheduler';
+import { parsePaging } from '@/lib/paging';
+
+const SORTS = ['startedAt', 'trigger', 'status'] as const;
 
 /** Stato dell'aggiornamento periodico degli immobili (GET) e avvio manuale (POST, solo ADMIN). */
-export async function GET() {
+export async function GET(req: Request) {
   try {
     await requireAuth();
+    const p = parsePaging(new URL(req.url).searchParams, SORTS, 'startedAt');
     const config = getRefreshConfig();
     const { next } = getRefreshSchedule();
-    const runs = await prisma.refreshRun.findMany({ orderBy: { startedAt: 'desc' }, take: 10 });
+    const [runs, total] = await Promise.all([
+      prisma.refreshRun.findMany({ orderBy: [{ [p.sort]: p.dir }, { startedAt: 'desc' }], skip: p.skip, take: p.pageSize }),
+      prisma.refreshRun.count(),
+    ]);
     return NextResponse.json({
       config: { ...config, seeds: config.seeds.map((s) => new URL(s).hostname.replace(/^www\./, '')) },
       nextRunAt: config.enabled ? next : null,
       running: isRefreshRunning(),
       runs,
+      total,
     });
   } catch {
     return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

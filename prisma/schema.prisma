@@ -56,7 +56,11 @@ model Location {
   children     Location[]   @relation("LocationHierarchy")
   municipality String       @default("Roma")
   municipio    String?
-  cap          String?
+  cap          String?   // CAP principale
+  // tutti i CAP che ricadono nella zona (una zona di Roma ne copre spesso più di uno)
+  postalCodes  String[]  @default([]) @map("postal_codes")
+  // codice della suddivisione toponomastica di Roma Capitale: R.I rioni, Q.XII quartieri, S.III suburbi, Z.XX zone dell'Agro
+  toponymCode  String?   @map("toponym_code")
   latitude     Float?
   longitude    Float?
   isMonitored  Boolean      @default(true) @map("is_monitored")

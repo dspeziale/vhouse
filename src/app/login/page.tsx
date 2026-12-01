@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import AppFooter from '@/components/AppFooter';
 import {
   Building2,
   Lock,
@@ -102,7 +103,10 @@ export default function LoginPage() {
       </div>
 
       {/* Right Login Form */}
-      <div className="flex-1 flex items-center justify-center p-6 bg-[#F4F7FA]">
+      <div className="relative flex-1 flex items-center justify-center p-6 pb-16 bg-[#F4F7FA]">
+        <div className="absolute inset-x-0 bottom-0">
+          <AppFooter />
+        </div>
         <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl shadow-slate-900/5 border border-slate-200/80">
           <div className="mb-7">
             <div className="mb-5 flex items-center gap-2.5 lg:hidden">

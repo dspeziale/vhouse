@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { buildPropertyWhere } from '@/lib/property-filters';
+import { paginateInMemory, parsePaging } from '@/lib/paging';
+
+const STACK_SORTS = ['stack', 'title', 'price', 'deviation', 'days', 'score'] as const;
 
 export async function GET(req: Request) {
   try {
@@ -78,9 +81,25 @@ export async function GET(req: Request) {
       })
       .sort((a, b) => b.stackCount - a.stackCount || b.opportunityScore - a.opportunityScore);
 
+    // conteggio dei segnali su tutti gli immobili filtrati (prima dei filtri sui segnali)
+    const signalCounts: Record<string, number> = {};
+    for (const p of stackedProperties) for (const sig of p.signals) signalCounts[sig] = (signalCounts[sig] || 0) + 1;
+
+    // filtri sui segnali e paginazione lato server
+    const minStack = Math.max(0, Number(params.get('minStack')) || 0);
+    const required = (params.get('signals') || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const matching = stackedProperties.filter((p) => p.stackCount >= minStack && required.every((r) => p.signals.includes(r)));
+    const paging = parsePaging(params, STACK_SORTS, 'stack');
+    const { rows } = paginateInMemory(matching, paging, (p, k) =>
+      k === 'stack' ? p.stackCount * 1000 + p.opportunityScore : k === 'price' ? p.price : k === 'deviation' ? p.deviationPct : k === 'days' ? p.daysOnMarket : k === 'score' ? p.opportunityScore : p.title
+    );
+
     return NextResponse.json({
-      stackedProperties,
-      total: stackedProperties.length,
+      rows,
+      stackedProperties: rows,
+      total: matching.length,
+      totalAll: stackedProperties.length,
+      signalCounts,
       dialerQueue: sellerContacts,
       sellerStages: stages,
     });

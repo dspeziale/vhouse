@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, Play } from 'lucide-react';
+import DataTable from '@/components/DataTable';
 
 interface RefreshRunItem {
   id: string;
@@ -58,9 +59,12 @@ export default function RefreshPanel() {
   const [state, setState] = useState<RefreshState | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  const [runsReload, setRunsReload] = useState(0);
+
   const load = useCallback(async () => {
     const r = await fetch('/api/admin/refresh');
     if (r.ok) setState(await r.json());
+    setRunsReload((k) => k + 1);
   }, []);
 
   useEffect(() => {
@@ -131,40 +135,35 @@ export default function RefreshPanel() {
 
       {message && <p className="text-xs text-slate-600">{message}</p>}
 
-      {state.runs.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
-                <th className="py-1.5 pr-3 font-semibold">Avvio</th>
-                <th className="py-1.5 pr-3 font-semibold">Tipo</th>
-                <th className="py-1.5 pr-3 font-semibold">Stato</th>
-                <th className="py-1.5 pr-3 font-semibold text-right">Nuovi</th>
-                <th className="py-1.5 pr-3 font-semibold text-right">Aggiornati</th>
-                <th className="py-1.5 pr-3 font-semibold text-right">Verificati</th>
-                <th className="py-1.5 font-semibold text-right">Ritirati</th>
-              </tr>
-            </thead>
-            <tbody>
-              {state.runs.map((r) => (
-                <tr key={r.id} className="border-t border-slate-100" title={r.error || undefined}>
-                  <td className="py-1.5 pr-3 text-slate-700">{fmt(r.startedAt)}</td>
-                  <td className="py-1.5 pr-3 text-slate-500">{r.trigger === 'SCHEDULED' ? 'Pianificato' : 'Manuale'}</td>
-                  <td className="py-1.5 pr-3">
-                    <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_CLASS[r.status] || ''}`}>
-                      {STATUS_LABEL[r.status] || r.status}
-                    </span>
-                  </td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">{r.summary?.created ?? '—'}</td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">{r.summary?.updated ?? '—'}</td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">{r.summary?.checked ?? '—'}</td>
-                  <td className="py-1.5 text-right tabular-nums">{r.summary?.removed ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className="-mx-5 -mb-5 border-t border-slate-100">
+        <DataTable<RefreshRunItem>
+          endpoint="/api/admin/refresh"
+          dataKey="runs"
+          reloadKey={runsReload}
+          rowKey={(r) => r.id}
+          defaultSort={{ key: 'startedAt', dir: 'desc' }}
+          emptyText="Nessuna esecuzione ancora."
+          dense
+          columns={[
+            { key: 'startedAt', label: 'Avvio', sortable: true, className: 'whitespace-nowrap', render: (r) => <span className="text-slate-700">{fmt(r.startedAt)}</span> },
+            { key: 'trigger', label: 'Tipo', sortable: true, render: (r) => <span className="text-slate-500">{r.trigger === 'SCHEDULED' ? 'Pianificato' : 'Manuale'}</span> },
+            {
+              key: 'status',
+              label: 'Stato',
+              sortable: true,
+              render: (r) => (
+                <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_CLASS[r.status] || ''}`} title={r.error || undefined}>
+                  {STATUS_LABEL[r.status] || r.status}
+                </span>
+              ),
+            },
+            { key: 'created', label: 'Nuovi', align: 'right', render: (r) => <span className="tabular-nums">{r.summary?.created ?? '—'}</span> },
+            { key: 'updated', label: 'Aggiornati', align: 'right', render: (r) => <span className="tabular-nums">{r.summary?.updated ?? '—'}</span> },
+            { key: 'checked', label: 'Verificati', align: 'right', render: (r) => <span className="tabular-nums">{r.summary?.checked ?? '—'}</span> },
+            { key: 'removed', label: 'Ritirati', align: 'right', render: (r) => <span className="tabular-nums">{r.summary?.removed ?? '—'}</span> },
+          ]}
+        />
+      </div>
     </div>
   );
 }
