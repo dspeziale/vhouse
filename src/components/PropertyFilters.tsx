@@ -60,6 +60,10 @@ export interface FilterState {
   minScore: string;
   longOnMarket: boolean;
   sortBy: string;
+  /** VENDITA (predefinito) | AFFITTO | ALL */
+  contract: string;
+  /** '' tutti | AGENZIA | PRIVATO */
+  advertiser: string;
 }
 
 export const EMPTY_FILTERS: FilterState = {
@@ -80,6 +84,8 @@ export const EMPTY_FILTERS: FilterState = {
   minScore: '',
   longOnMarket: false,
   sortBy: 'score_desc',
+  contract: 'VENDITA',
+  advertiser: '',
 };
 
 const VIEW_FLAG: Record<QuickView, string | null> = {
@@ -112,6 +118,8 @@ export function filtersToParams(f: FilterState): Record<string, string> {
   set('minScore', f.minScore);
   for (const feat of f.features) p[feat] = 'true';
   if (f.longOnMarket) p.longOnMarket = 'true';
+  p.contract = f.contract || 'VENDITA';
+  if (f.advertiser) p.advertiser = f.advertiser;
   const flag = VIEW_FLAG[f.view];
   if (flag) p[flag] = 'true';
   p.sortBy = f.sortBy;
@@ -226,6 +234,8 @@ export function activeChips(f: FilterState): ActiveChip[] {
   for (const c of f.conditions)
     chips.push({ key: `c-${c}`, label: CONDITION_LABEL[c] || c, clear: (s) => ({ ...s, conditions: s.conditions.filter((y) => y !== c) }) });
   if (f.longOnMarket) chips.push({ key: 'long', label: 'Online da 90+ giorni', clear: (s) => ({ ...s, longOnMarket: false }) });
+  if (f.contract && f.contract !== 'VENDITA') chips.push({ key: 'contract', label: f.contract === 'AFFITTO' ? 'Affitti' : 'Vendite e affitti', clear: (s) => ({ ...s, contract: 'VENDITA' }) });
+  if (f.advertiser) chips.push({ key: 'adv', label: f.advertiser === 'PRIVATO' ? 'Solo privati' : 'Solo agenzie', clear: (s) => ({ ...s, advertiser: '' }) });
   return chips;
 }
 
@@ -310,7 +320,28 @@ export function SearchHero({
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
 
-      <div className="relative -mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className="relative mt-4 flex flex-wrap items-center gap-2">
+        <Segmented
+          value={filters.contract}
+          onChange={(v) => onChange({ ...filters, contract: v })}
+          options={[
+            ['VENDITA', 'Vendita'],
+            ['AFFITTO', 'Affitto'],
+            ['ALL', 'Tutti'],
+          ]}
+        />
+        <Segmented
+          value={filters.advertiser}
+          onChange={(v) => onChange({ ...filters, advertiser: v })}
+          options={[
+            ['', 'Agenzie e privati'],
+            ['AGENZIA', 'Agenzie'],
+            ['PRIVATO', 'Privati con telefono'],
+          ]}
+        />
+      </div>
+
+      <div className="relative -mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
         {VIEWS.map((v) => {
           const active = filters.view === v.value;
           const n = counts[v.value];
@@ -346,6 +377,22 @@ export function SearchHero({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function Segmented({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: [string, string][] }) {
+  return (
+    <div className="inline-flex rounded-xl border border-white/10 bg-white/5 p-1">
+      {options.map(([v, label]) => (
+        <button
+          key={v || 'all'}
+          onClick={() => onChange(v)}
+          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${value === v ? 'bg-white text-[#0B192C] shadow-sm' : 'text-slate-300 hover:text-white'}`}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

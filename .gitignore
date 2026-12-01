@@ -45,3 +45,6 @@ monitor.txt
 *.tsbuildinfo
 next-env.d.ts
 node_modules
+
+# file di import con dati personali (nomi, telefoni): mai nel repository
+raw/

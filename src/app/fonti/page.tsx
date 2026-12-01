@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import AppShell from '@/components/AppShell';
 import RefreshPanel from './RefreshPanel';
+import ListingImportPanel from '@/components/ListingImportPanel';
 import { PageHero, Panel, inputCls } from '@/components/crm/ui';
 import DataTable from '@/components/DataTable';
 import { Database, RefreshCw, ShieldAlert, CheckCircle2, Lock, Globe, Link2, Play } from 'lucide-react';
@@ -211,6 +212,8 @@ export default function FontiDatiPage() {
         )}
 
         <RefreshPanel />
+
+        <ListingImportPanel />
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Panel title="Importa da un sito approvato" icon={Globe}>

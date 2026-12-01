@@ -9,6 +9,8 @@ import {
   ArrowUpRight,
   BellRing,
   Briefcase,
+  KeyRound,
+  Phone,
   Building2,
   Calendar,
   CalendarClock,
@@ -41,7 +43,9 @@ interface DashboardData {
     auctionsCount: number;
     removedCount: number;
     recallsDue: number;
+    privatePhones: number;
   };
+  split: Record<string, number>;
   scoreBuckets: Array<{ from: number; to: number; count: number }>;
   lastRefresh: {
     status: string;
@@ -262,6 +266,17 @@ export default function DashboardPage() {
                 </Link>
               )}
             </div>
+          </div>
+        </section>
+
+        {/* Vendite / affitti × agenzie / privati */}
+        <section>
+          <SectionTitle title="Vendite e affitti" href="/ricerca?advertiser=PRIVATO" cta="Privati con telefono" />
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <StatTile href="/ricerca?contract=VENDITA&advertiser=AGENZIA" icon={Building2} label="Vendite · agenzie" value={data.split?.VENDITA_AGENZIA || 0} hint="siti di agenzie e aste" tone="slate" />
+            <StatTile href="/ricerca?contract=VENDITA&advertiser=PRIVATO" icon={Phone} label="Vendite · privati" value={data.split?.VENDITA_PRIVATO || 0} hint="con telefono del proprietario" tone="violet" />
+            <StatTile href="/ricerca?contract=AFFITTO&advertiser=AGENZIA" icon={KeyRound} label="Affitti · agenzie" value={data.split?.AFFITTO_AGENZIA || 0} hint="canone mensile" tone="sky" />
+            <StatTile href="/ricerca?contract=AFFITTO&advertiser=PRIVATO" icon={Phone} label="Affitti · privati" value={data.split?.AFFITTO_PRIVATO || 0} hint="con telefono del proprietario" tone="violet" />
           </div>
         </section>
 

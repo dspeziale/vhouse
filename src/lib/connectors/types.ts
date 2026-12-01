@@ -37,6 +37,15 @@ export interface NormalizedPropertyInput {
   contacts?: ListingContact[];
   /** documenti allegati (aste: perizia, avviso, ordinanza, planimetrie...) */
   documents?: ListingDocument[];
+  /** vendita (default) o affitto: per gli affitti price è il canone mensile */
+  contractType?: 'VENDITA' | 'AFFITTO';
+  /** chi pubblica l'annuncio (default agenzia) */
+  advertiserType?: 'AGENZIA' | 'PRIVATO';
+  advertiserName?: string;
+  advertiserPhone?: string;
+  otherPhones?: string;
+  /** portale d'origine (es. immobiliare, idealista) per gli import da elenchi */
+  portal?: string;
   /** false se il comune non è stato riconosciuto nella Città Metropolitana di Roma */
   areaDetected?: boolean;
 }

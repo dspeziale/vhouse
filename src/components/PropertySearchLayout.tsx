@@ -105,6 +105,8 @@ export function usePropertySearch<T>(opts: {
       if (u.get('minScore')) patch.minScore = u.get('minScore')!;
       if (u.get('quartiere')) patch.quartiere = u.get('quartiere')!;
       if (u.get('comune')) patch.comune = u.get('comune')!;
+      if (u.get('contract')) patch.contract = u.get('contract')!.toUpperCase();
+      if (u.get('advertiser')) patch.advertiser = u.get('advertiser')!.toUpperCase();
       if (Object.keys(patch).length) setFilters((f) => ({ ...f, ...patch }));
     }, 0);
     return () => clearTimeout(t);

@@ -23,6 +23,11 @@ export interface PropertyItem {
   status: string;
   daysOnMarket: number;
   images?: string[];
+  contractType?: 'VENDITA' | 'AFFITTO';
+  advertiserType?: 'AGENZIA' | 'PRIVATO';
+  advertiserName?: string | null;
+  advertiserPhone?: string | null;
+  portal?: string | null;
   createdAt: string;
   isDemoData: boolean;
   latestScore: number | null;
@@ -87,7 +92,9 @@ export default function PropertyCard({
   const docs = p.listings.reduce((n, l) => n + (l.documents?.length || 0), 0);
   const hasContacts = p.listings.some((l) => (l.contacts?.length || 0) > 0);
   const TypeIcon = TYPE_ICON[p.propertyType] || Building2;
-  const sourceLabel = sourceName(p.listings[0]);
+  const sourceLabel = p.portal ? `${p.portal} · privato` : sourceName(p.listings[0]);
+  const isRent = p.contractType === 'AFFITTO';
+  const isPrivate = p.advertiserType === 'PRIVATO';
 
   return (
     <article
@@ -112,6 +119,12 @@ export default function PropertyCard({
                 <TypeIcon className="h-3 w-3" />
                 {TYPE_LABEL[p.propertyType] || p.propertyType}
               </span>
+              {isRent && (
+                <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">Affitto</span>
+              )}
+              {isPrivate && (
+                <span className="rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Privato</span>
+              )}
               {isAuction && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
                   <Gavel className="h-3 w-3" /> Asta
@@ -150,7 +163,7 @@ export default function PropertyCard({
 
         <div className="mt-4 flex items-end justify-between gap-2">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{isAuction ? 'Prezzo base' : 'Prezzo'}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{isAuction ? 'Prezzo base' : isRent ? 'Canone mensile' : 'Prezzo'}</p>
             <p className="text-xl font-extrabold tabular-nums tracking-tight text-[#0B192C]">€{p.price.toLocaleString('it-IT')}</p>
           </div>
           {dev !== 0 && (
@@ -173,7 +186,7 @@ export default function PropertyCard({
           </div>
           <div>
             <p className="text-sm font-bold tabular-nums text-slate-800">€{p.pricePerSqm.toLocaleString('it-IT')}</p>
-            <p className="text-[10px] text-slate-500">al mq</p>
+            <p className="text-[10px] text-slate-500">{isRent ? 'al mq/mese' : 'al mq'}</p>
           </div>
           <div>
             <p className="text-sm font-bold tabular-nums text-slate-800">{p.rooms ?? '—'}</p>
@@ -187,6 +200,20 @@ export default function PropertyCard({
             {p.bathrooms ? <span>{p.bathrooms} {p.bathrooms === 1 ? 'bagno' : 'bagni'}</span> : null}
             {p.floor ? <span>piano {p.floor.toLowerCase()}</span> : null}
           </p>
+        )}
+
+        {isPrivate && p.advertiserPhone && (
+          <a
+            href={`tel:${p.advertiserPhone}`}
+            className="relative z-10 mt-3 flex items-center justify-between gap-2 rounded-xl bg-violet-600 px-3 py-2 text-white transition hover:bg-violet-700"
+            title="Chiama il proprietario"
+          >
+            <span className="min-w-0">
+              <span className="block text-[10px] font-semibold uppercase tracking-wide text-violet-200">Telefono del privato</span>
+              <span className="block truncate text-sm font-extrabold tabular-nums">{p.advertiserPhone.replace(/^\+39/, '')}</span>
+            </span>
+            <span className="truncate text-[11px] font-semibold text-violet-100">{p.advertiserName || 'Chiama'}</span>
+          </a>
         )}
 
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">

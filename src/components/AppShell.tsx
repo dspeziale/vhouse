@@ -24,11 +24,12 @@ import {
   Layers,
   Sparkles,
   Activity,
+  UserCog,
 } from 'lucide-react';
 import AiAssistantDrawer from './AiAssistantDrawer';
 import AppFooter from './AppFooter';
 
-const NAV_GROUPS = [
+const NAV_GROUPS: { label: string; items: { href: string; label: string; icon: typeof Settings; adminOnly?: boolean }[] }[] = [
   {
     label: 'Immobili',
     items: [
@@ -55,6 +56,7 @@ const NAV_GROUPS = [
       { href: '/alert', label: 'Alert', icon: Bell },
       { href: '/fonti', label: 'Fonti dati', icon: Database },
       { href: '/monitoraggio-fonti', label: 'Monitoraggio fonti', icon: Activity },
+      { href: '/utenti', label: 'Utenti', icon: UserCog, adminOnly: true },
       { href: '/impostazioni', label: 'Impostazioni', icon: Settings },
     ],
   },
@@ -144,7 +146,7 @@ export default function AppShell({
                 {group.label}
               </p>
               <div className="space-y-0.5">
-                {group.items.map((item) => {
+                {group.items.filter((item) => !item.adminOnly || user?.role === 'ADMIN').map((item) => {
                   const active =
                     item.href === '/'
                       ? pathname === '/'

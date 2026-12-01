@@ -1,0 +1,71 @@
+'use client';
+
+/**
+ * Lettura nel browser di un elenco di annunci (.xlsx, .xls, .csv), con i link delle celle
+ * (es. "Vedi nel sito" → URL dell'annuncio). Il file non viene mai inviato al server:
+ * si inviano solo le righe estratte.
+ */
+export interface ParsedListingSheet {
+  fileName: string;
+  headers: string[];
+  rows: Record<string, string>[];
+  contractGuess: 'VENDITA' | 'AFFITTO';
+}
+
+// stesse regole di src/lib/connectors/listing-rows.ts (ROW_COLUMNS)
+const COLUMNS: [string, RegExp][] = [
+  ['title', /^titolo|^title/i],
+  ['bathrooms', /^bagni|bath/i],
+  ['rooms', /^stanze|^locali|^vani|rooms/i],
+  ['portal', /portale immobiliare|^portale$|^portal/i],
+  ['price', /^prezzo|^price|canone/i],
+  ['surface', /^superficie|^mq$|^m²$|surface/i],
+  ['condition', /conservazione|^stato/i],
+  ['advertiserName', /nome.*inserzionista|advertiser name/i],
+  ['phone', /telefono.*inserzionista|^telefono$|^phone/i],
+  ['otherPhones', /altri numeri/i],
+  ['publishedAt', /pubblicat/i],
+  ['url', /url.*portale|^url$|^link$/i],
+];
+
+export async function parseListingSheet(file: File): Promise<ParsedListingSheet> {
+  const XLSX = await import('xlsx');
+  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: false, raw: false });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  if (!ws || !ws['!ref']) throw new Error('Il file non contiene fogli leggibili');
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  const headers: string[] = [];
+  for (let c = range.s.c; c <= range.e.c; c++) headers.push(String(ws[XLSX.utils.encode_cell({ r: range.s.r, c })]?.w ?? ws[XLSX.utils.encode_cell({ r: range.s.r, c })]?.v ?? '').trim());
+
+  // colonna → campo (la prima colonna che corrisponde vince)
+  const colKey: (string | null)[] = headers.map(() => null);
+  for (const [key, re] of COLUMNS) {
+    const i = headers.findIndex((h, idx) => re.test(h) && colKey[idx] === null);
+    if (i >= 0) colKey[i] = key;
+  }
+
+  const rows: Record<string, string>[] = [];
+  let affitto = 0;
+  let vendita = 0;
+  for (let r = range.s.r + 1; r <= range.e.r; r++) {
+    const o: Record<string, string> = {};
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      const key = colKey[c - range.s.c];
+      if (!key) continue;
+      const cell = ws[XLSX.utils.encode_cell({ r, c })];
+      if (!cell) continue;
+      // per l'URL vale il link della cella ("Vedi nel sito"), non il testo
+      const val = key === 'url' ? cell.l?.Target || String(cell.v ?? '') : String(cell.w ?? cell.v ?? '');
+      if (val.trim()) o[key] = val.trim();
+    }
+    if (!Object.keys(o).length) continue;
+    const t = (o.title || '').toLowerCase();
+    if (/\bin affitto\b/.test(t)) affitto++;
+    else if (/\bin vendita\b/.test(t)) vendita++;
+    rows.push(o);
+  }
+  const name = file.name.toLowerCase();
+  // dal nome del file, altrimenti dai titoli ("… in affitto …" / "… in vendita …")
+  const contractGuess = /affitt|locaz|\brent/.test(name) ? 'AFFITTO' : /\bsales?\b|vendit/.test(name) ? 'VENDITA' : affitto > vendita ? 'AFFITTO' : 'VENDITA';
+  return { fileName: file.name, headers, rows, contractGuess };
+}

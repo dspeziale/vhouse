@@ -40,6 +40,12 @@ export function buildPropertyWhere(
   const where: Prisma.PropertyWhereInput = {
     status: flag('includeRemoved') ? { not: 'ARCHIVED' } : { notIn: ['ARCHIVED', 'REMOVED'] },
   };
+  // vendita (predefinito) / affitto / tutti: i canoni non si mescolano con i prezzi di vendita
+  const contract = (get('contract') || 'VENDITA').toUpperCase();
+  if (contract === 'VENDITA' || contract === 'AFFITTO') where.contractType = contract;
+  // agenzie / privati
+  const advertiser = get('advertiser')?.toUpperCase();
+  if (advertiser === 'AGENZIA' || advertiser === 'PRIVATO') where.advertiserType = advertiser;
   const and: Prisma.PropertyWhereInput[] = [];
 
   if (q) {
@@ -49,6 +55,8 @@ export function buildPropertyWhere(
         { description: { contains: q, mode: 'insensitive' } },
         { quartiere: { contains: q, mode: 'insensitive' } },
         { comune: { contains: q, mode: 'insensitive' } },
+        { advertiserName: { contains: q, mode: 'insensitive' } },
+        { advertiserPhone: { contains: q.replace(/\s/g, '') } },
       ],
     });
   }

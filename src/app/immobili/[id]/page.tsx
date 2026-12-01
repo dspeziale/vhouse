@@ -75,6 +75,12 @@ interface PropertyDetail {
   isDemoData: boolean;
   latestScore: number | null;
   images: string[];
+  contractType: 'VENDITA' | 'AFFITTO';
+  advertiserType: 'AGENZIA' | 'PRIVATO';
+  advertiserName: string | null;
+  advertiserPhone: string | null;
+  otherPhones: string | null;
+  portal: string | null;
   features: {
     hasElevator: boolean;
     hasBalcony: boolean;
@@ -377,6 +383,14 @@ function PropertyDetailContent() {
                   <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-100">
                     <TypeIcon className="h-3 w-3" /> {TYPE_LABEL[property.propertyType] || property.propertyType}
                   </span>
+                  {property.contractType === 'AFFITTO' && (
+                    <span className="rounded-md bg-indigo-400/25 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-indigo-100">Affitto</span>
+                  )}
+                  {property.advertiserType === 'PRIVATO' && (
+                    <span className="rounded-md bg-violet-500 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+                      Privato{property.portal ? ` · ${property.portal}` : ''}
+                    </span>
+                  )}
                   {isAuction && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-950">
                       <Gavel className="h-3 w-3" /> Asta giudiziaria
@@ -401,11 +415,11 @@ function PropertyDetailContent() {
 
                 <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-3">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{isAuction ? 'Prezzo base' : 'Prezzo richiesto'}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{isAuction ? 'Prezzo base' : property.contractType === 'AFFITTO' ? 'Canone mensile' : 'Prezzo richiesto'}</p>
                     <p className="text-4xl font-extrabold tabular-nums tracking-tight text-white">{eur(property.price)}</p>
                   </div>
                   <div className="pb-1">
-                    <p className="text-sm font-bold tabular-nums text-slate-200">{eur(property.pricePerSqm)}/mq</p>
+                    <p className="text-sm font-bold tabular-nums text-slate-200">{eur(property.pricePerSqm)}/mq{property.contractType === 'AFFITTO' ? ' al mese' : ''}</p>
                     {ai && ai.deviationPct !== 0 && (
                       <p className={`text-xs font-bold tabular-nums ${ai.deviationPct < 0 ? 'text-emerald-300' : 'text-slate-400'}`}>
                         {ai.deviationPct > 0 ? '+' : ''}
@@ -425,6 +439,29 @@ function PropertyDetailContent() {
                 )}
               </div>
             </div>
+
+            {property.advertiserType === 'PRIVATO' && property.advertiserPhone && (
+              <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl bg-violet-600/90 p-3 sm:p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-violet-200">Proprietario privato</p>
+                  <p className="truncate text-lg font-extrabold text-white">
+                    {property.advertiserName || 'Privato'} · <span className="tabular-nums">{property.advertiserPhone.replace(/^\+39/, '')}</span>
+                  </p>
+                  {property.otherPhones && <p className="truncate text-[11px] text-violet-100">Altri numeri: {property.otherPhones}</p>}
+                </div>
+                <a href={`tel:${property.advertiserPhone}`} className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-extrabold text-violet-700 hover:bg-violet-50">
+                  <PhoneCall className="h-4 w-4" /> Chiama
+                </a>
+                <a
+                  href={`https://wa.me/${property.advertiserPhone.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/10"
+                >
+                  WhatsApp
+                </a>
+              </div>
+            )}
 
             <div className="mt-6 flex flex-wrap gap-2 border-t border-white/10 pt-5">
               <button

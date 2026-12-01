@@ -1,0 +1,126 @@
+// Acquisizione degli elenchi di annunci presenti nella cartella raw/ (es. export "Privati" di BetterPlace).
+// Legge ogni .xlsx/.xls/.csv, invia le righe all'API dell'app a blocchi e sposta il file in raw/processed/.
+//
+// Uso:
+//   VHOUSE_EMAIL=... VHOUSE_PASSWORD=... npm run import:raw
+//   opzioni: VHOUSE_URL (default https://vhouse.dsc-italy.app), DRY_RUN=1 (solo lettura, nessun invio)
+import fs from 'node:fs';
+import path from 'node:path';
+import * as XLSX from 'xlsx';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+const RAW = path.join(ROOT, 'raw');
+const DONE = path.join(RAW, 'processed');
+const BASE = (process.env.VHOUSE_URL || 'https://vhouse.dsc-italy.app').replace(/\/$/, '');
+const DRY = Boolean(process.env.DRY_RUN);
+const CHUNK = 150;
+
+// stesse regole di src/lib/client/listing-sheet.ts
+const COLUMNS = [
+  ['title', /^titolo|^title/i],
+  ['bathrooms', /^bagni|bath/i],
+  ['rooms', /^stanze|^locali|^vani|rooms/i],
+  ['portal', /portale immobiliare|^portale$|^portal/i],
+  ['price', /^prezzo|^price|canone/i],
+  ['surface', /^superficie|^mq$|^m²$|surface/i],
+  ['condition', /conservazione|^stato/i],
+  ['advertiserName', /nome.*inserzionista|advertiser name/i],
+  ['phone', /telefono.*inserzionista|^telefono$|^phone/i],
+  ['otherPhones', /altri numeri/i],
+  ['publishedAt', /pubblicat/i],
+  ['url', /url.*portale|^url$|^link$/i],
+];
+
+function parse(file) {
+  const wb = XLSX.read(fs.readFileSync(file), { cellDates: false });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  const headers = [];
+  for (let c = range.s.c; c <= range.e.c; c++) headers.push(String(ws[XLSX.utils.encode_cell({ r: range.s.r, c })]?.v ?? '').trim());
+  const colKey = headers.map(() => null);
+  for (const [key, re] of COLUMNS) {
+    const i = headers.findIndex((h, idx) => re.test(h) && colKey[idx] === null);
+    if (i >= 0) colKey[i] = key;
+  }
+  const rows = [];
+  let affitto = 0;
+  let vendita = 0;
+  for (let r = range.s.r + 1; r <= range.e.r; r++) {
+    const o = {};
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      const key = colKey[c - range.s.c];
+      const cell = ws[XLSX.utils.encode_cell({ r, c })];
+      if (!key || !cell) continue;
+      const val = key === 'url' ? cell.l?.Target || String(cell.v ?? '') : String(cell.w ?? cell.v ?? '');
+      if (val.trim()) o[key] = val.trim();
+    }
+    if (!Object.keys(o).length) continue;
+    const t = (o.title || '').toLowerCase();
+    if (/\bin affitto\b/.test(t)) affitto++;
+    else if (/\bin vendita\b/.test(t)) vendita++;
+    rows.push(o);
+  }
+  const name = path.basename(file).toLowerCase();
+  const contract = /affitt|locaz|\brent/.test(name) ? 'AFFITTO' : /\bsales?\b|vendit/.test(name) ? 'VENDITA' : affitto > vendita ? 'AFFITTO' : 'VENDITA';
+  return { rows, contract, mapped: colKey.filter(Boolean) };
+}
+
+let cookie = '';
+async function login() {
+  if (!process.env.VHOUSE_EMAIL || !process.env.VHOUSE_PASSWORD) throw new Error('Imposta VHOUSE_EMAIL e VHOUSE_PASSWORD');
+  const r = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: process.env.VHOUSE_EMAIL, password: process.env.VHOUSE_PASSWORD }),
+  });
+  if (!r.ok) throw new Error(`Login fallito (HTTP ${r.status})`);
+  cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+}
+
+async function post(body) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const r = await fetch(`${BASE}/api/import/listings`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify(body) });
+      if (r.status === 401) {
+        await login();
+        continue;
+      }
+      if (r.ok) return r.json();
+      console.error(`  HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    } catch (e) {
+      console.error('  errore di rete:', e.message);
+    }
+    await new Promise((res) => setTimeout(res, 5000 * (attempt + 1)));
+  }
+  throw new Error('invio non riuscito');
+}
+
+const files = fs.existsSync(RAW) ? fs.readdirSync(RAW).filter((f) => /\.(xlsx|xls|csv)$/i.test(f)) : [];
+if (!files.length) {
+  console.log('Nessun file da acquisire in raw/');
+  process.exit(0);
+}
+if (!DRY) await login();
+for (const f of files) {
+  const file = path.join(RAW, f);
+  const { rows, contract, mapped } = parse(file);
+  console.log(`\n${f}: ${rows.length} righe · ${contract === 'AFFITTO' ? 'affitti' : 'vendite'} · colonne: ${mapped.join(', ')}`);
+  if (DRY) continue;
+  const tot = { created: 0, updated: 0, merged: 0, errors: 0, skipped: 0 };
+  const createdIds = [];
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const d = await post({ contract, fileName: f, rows: rows.slice(i, i + CHUNK) });
+    tot.created += d.created;
+    tot.updated += d.updated;
+    tot.merged += d.merged;
+    tot.errors += d.errors;
+    tot.skipped += Object.values(d.skipped || {}).reduce((a, b) => a + b, 0);
+    createdIds.push(...(d.createdIds || []));
+    process.stdout.write(`\r  ${Math.min(i + CHUNK, rows.length)}/${rows.length} · nuovi ${tot.created} · aggiornati ${tot.updated} · uniti ${tot.merged} · scartati ${tot.skipped + tot.errors}`);
+  }
+  await post({ finalize: true, createdIds, fileName: f, totals: tot });
+  fs.mkdirSync(DONE, { recursive: true });
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  fs.renameSync(file, path.join(DONE, `${stamp}_${f}`));
+  console.log(`\n  ✔ acquisito e spostato in raw/processed/`);
+}

@@ -17,8 +17,10 @@ export function marketWhere(params: URLSearchParams): Prisma.PropertyWhereInput 
   const quartiere = params.get('quartiere')?.trim();
   const propertyType = params.get('propertyType')?.trim();
   const condition = params.get('condition')?.trim();
+  const contract = (params.get('contract') || 'VENDITA').toUpperCase() === 'AFFITTO' ? 'AFFITTO' : 'VENDITA';
   return {
     status: { notIn: ['ARCHIVED', 'REMOVED'] },
+    contractType: contract,
     ...(quartiere ? { quartiere: { equals: quartiere, mode: 'insensitive' as const } } : {}),
     ...(propertyType ? { propertyType: propertyType as Prisma.EnumPropertyTypeFilter } : {}),
     ...(condition ? { condition: condition as Prisma.EnumPropertyConditionFilter } : {}),

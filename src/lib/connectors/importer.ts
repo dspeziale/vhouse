@@ -14,12 +14,15 @@ export interface ImportSummary {
   updated: number;
   merged: number;
   errors: number;
+  /** id degli immobili creati (per abbinamenti fatti a fine import a blocchi) */
+  createdIds?: string[];
 }
 
 export async function ingestPropertiesForSource(
   sourceCode: string,
   items: NormalizedPropertyInput[],
-  notifyUserId?: string
+  notifyUserId?: string,
+  options: { skipMatching?: boolean } = {}
 ): Promise<ImportSummary> {
   const source = await prisma.source.findUnique({ where: { code: sourceCode } });
   if (!source) {
@@ -90,6 +93,7 @@ export async function ingestPropertiesForSource(
             pricePerSqm,
             lastVerifiedAt: new Date(),
             ...(item.images?.length ? { images: item.images } : {}),
+            ...(item.advertiserPhone ? { advertiserPhone: item.advertiserPhone, advertiserName: item.advertiserName, otherPhones: item.otherPhones } : {}),
             status:
               priceChanged && item.price < oldPrice
                 ? 'PRICE_REDUCED'
@@ -228,6 +232,12 @@ export async function ingestPropertiesForSource(
           price: item.price,
           surfaceSqm: item.surfaceSqm,
           pricePerSqm,
+          contractType: item.contractType ?? 'VENDITA',
+          advertiserType: item.advertiserType ?? 'AGENZIA',
+          advertiserName: item.advertiserName,
+          advertiserPhone: item.advertiserPhone,
+          otherPhones: item.otherPhones,
+          portal: item.portal,
           rooms: item.rooms,
           bedrooms: item.bedrooms,
           bathrooms: item.bathrooms,
@@ -294,7 +304,7 @@ export async function ingestPropertiesForSource(
 
   // Abbinamenti automatici: profili acquirente, ricerche salvate, nuove opportunità
   try {
-    await matchNewProperties(createdIds);
+    if (!options.skipMatching) await matchNewProperties(createdIds);
   } catch (err) {
     console.error('Matching dopo import fallito:', err);
   }
@@ -325,5 +335,6 @@ export async function ingestPropertiesForSource(
     updated,
     merged,
     errors,
+    createdIds,
   };
 }

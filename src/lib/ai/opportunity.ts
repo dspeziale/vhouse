@@ -58,6 +58,8 @@ export async function analyzePropertyOpportunity(
       status: { in: ['ACTIVE', 'PRICE_REDUCED'] },
       isDemoData: false,
       propertyType: { in: sameGroupTypes },
+      // vendite con vendite, affitti con affitti (per gli affitti il prezzo è il canone)
+      contractType: property.contractType,
       comune: { equals: property.comune, mode: 'insensitive' },
     },
     select: { pricePerSqm: true, quartiere: true },
@@ -75,7 +77,7 @@ export async function analyzePropertyOpportunity(
   if (zoneComparables.length >= 3) {
     zoneAvgAskingSqm = median(zoneComparables.map((c) => c.pricePerSqm));
     confidenceLevel = zoneComparables.length >= 6 ? 'ALTA' : 'MEDIA';
-  } else if (property.location?.omiMinSqm && property.location?.omiMaxSqm) {
+  } else if (property.contractType === 'VENDITA' && property.location?.omiMinSqm && property.location?.omiMaxSqm) {
     zoneAvgAskingSqm = (property.location.omiMinSqm + property.location.omiMaxSqm) / 2;
     confidenceLevel = 'MEDIA';
   } else if (comuneComparables.length >= 3) {

@@ -167,6 +167,16 @@ enum PropertyCondition {
   DA_RISTRUTTURARE
 }
 
+enum ContractType {
+  VENDITA
+  AFFITTO
+}
+
+enum AdvertiserType {
+  AGENZIA
+  PRIVATO
+}
+
 enum PropertyStatus {
   ACTIVE
   PRICE_REDUCED
@@ -201,6 +211,14 @@ model Property {
   description          String            @db.Text
   images               String[]          @default([])
   status               PropertyStatus    @default(ACTIVE)
+  // vendita o affitto (per gli affitti il prezzo è il canone mensile)
+  contractType         ContractType      @default(VENDITA) @map("contract_type")
+  // chi pubblica: agenzia/sito professionale o privato (con telefono in evidenza)
+  advertiserType       AdvertiserType    @default(AGENZIA) @map("advertiser_type")
+  advertiserName       String?           @map("advertiser_name")
+  advertiserPhone      String?           @map("advertiser_phone")
+  otherPhones          String?           @map("other_phones")
+  portal               String?
   publishedAt          DateTime          @default(now()) @map("published_at")
   lastVerifiedAt       DateTime          @default(now()) @map("last_verified_at")
   daysOnMarket         Int               @default(0) @map("days_on_market")
@@ -222,6 +240,7 @@ model Property {
   buyerMatches  BuyerPropertyProposal[]
 
   @@index([comune, quartiere, status])
+  @@index([contractType, advertiserType, status])
   @@index([price, surfaceSqm])
   @@index([dedupFingerprint])
   @@index([latestScore])

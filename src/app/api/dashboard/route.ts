@@ -72,13 +72,17 @@ export async function GET() {
     const ACTIVE = { status: { notIn: ['ARCHIVED', 'REMOVED'] as ('ARCHIVED' | 'REMOVED')[] } };
     const endOfToday = new Date();
     endOfToday.setHours(23, 59, 59, 999);
-    const [auctionsCount, removedCount, scored, lastRefresh, recallsDue] = await Promise.all([
+    const [auctionsCount, removedCount, scored, lastRefresh, recallsDue, splitRows, privatePhones] = await Promise.all([
       prisma.property.count({ where: { ...ACTIVE, title: { startsWith: '[ASTA]' } } }),
       prisma.property.count({ where: { status: 'REMOVED' } }),
       prisma.property.findMany({ where: { ...ACTIVE, latestScore: { not: null } }, select: { latestScore: true } }),
       prisma.refreshRun.findFirst({ where: { status: { in: ['DONE', 'RUNNING'] } }, orderBy: { startedAt: 'desc' } }),
       prisma.contact.count({ where: { nextActivityAt: { lte: endOfToday } } }),
+      // vendite/affitti × agenzie/privati
+      prisma.property.groupBy({ by: ['contractType', 'advertiserType'], where: ACTIVE, _count: { id: true } }),
+      prisma.property.count({ where: { ...ACTIVE, advertiserType: 'PRIVATO', advertiserPhone: { not: null } } }),
     ]);
+    const split = Object.fromEntries(splitRows.map((r) => [`${r.contractType}_${r.advertiserType}`, r._count.id]));
     // distribuzione degli Opportunity Score in fasce di 10 punti
     const scoreBuckets = Array.from({ length: 10 }, (_, i) => ({ from: i * 10, to: i * 10 + 9, count: 0 }));
     for (const p of scored) scoreBuckets[Math.min(9, Math.floor((p.latestScore ?? 0) / 10))].count++;
@@ -86,7 +90,7 @@ export async function GET() {
     // Aggregate average asking price/sqm by zone
     const zonePrices = await prisma.property.groupBy({
       by: ['quartiere'],
-      where: { quartiere: { not: null }, status: { notIn: ['ARCHIVED', 'REMOVED'] } },
+      where: { quartiere: { not: null }, status: { notIn: ['ARCHIVED', 'REMOVED'] }, contractType: 'VENDITA' },
       _avg: { pricePerSqm: true },
       _count: { id: true },
     });
@@ -119,7 +123,9 @@ export async function GET() {
         auctionsCount,
         removedCount,
         recallsDue,
+        privatePhones,
       },
+      split,
       scoreBuckets,
       lastRefresh,
       zoneChart: zonePrices
