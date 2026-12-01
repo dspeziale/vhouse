@@ -49,11 +49,16 @@ export default function UtentiPage() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
 
+  const [emailReady, setEmailReady] = useState(false);
   useEffect(() => {
     fetch('/api/auth/me')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setMe(d?.user ?? null))
       .catch(() => setMe(null));
+    fetch('/api/email')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setEmailReady(Boolean(d?.configured)))
+      .catch(() => {});
   }, []);
 
   const reload = (text: string, tone: 'ok' | 'err' = 'ok') => {
@@ -234,11 +239,11 @@ export default function UtentiPage() {
         </Panel>
       </div>
 
-      {editing?.mode === 'create' && <UserForm onClose={() => setEditing(null)} onDone={(t) => (setEditing(null), reload(t))} />}
+      {editing?.mode === 'create' && <UserForm emailReady={emailReady} onClose={() => setEditing(null)} onDone={(t) => (setEditing(null), reload(t))} />}
       {editing?.mode === 'edit' && (
         <UserForm user={editing.user} self={me.userId === editing.user.id} onClose={() => setEditing(null)} onDone={(t) => (setEditing(null), reload(t))} />
       )}
-      {editing?.mode === 'password' && <PasswordForm user={editing.user} onClose={() => setEditing(null)} onDone={(t) => (setEditing(null), reload(t))} />}
+      {editing?.mode === 'password' && <PasswordForm emailReady={emailReady} user={editing.user} onClose={() => setEditing(null)} onDone={(t) => (setEditing(null), reload(t))} />}
       {editing?.mode === 'delete' && (
         <DeleteConfirm
           user={editing.user}
@@ -253,12 +258,40 @@ export default function UtentiPage() {
   );
 }
 
+function emailNote(d: { emailSent?: boolean; emailError?: string }): string {
+  if (d.emailSent) return ' Credenziali inviate via email.';
+  if (d.emailSent === false) return ` Email non inviata: ${d.emailError || 'errore'}. Comunicale tu.`;
+  return '';
+}
+
+function EmailCheckbox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-sm text-slate-700">
+      <input type="checkbox" className="accent-teal-600" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      Invia email e password all’utente via email
+    </label>
+  );
+}
+
 function ErrorBox({ text }: { text: string | null }) {
   if (!text) return null;
   return <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{text}</p>;
 }
 
-function UserForm({ user, self = false, onClose, onDone }: { user?: UserRow; self?: boolean; onClose: () => void; onDone: (msg: string) => void }) {
+function UserForm({
+  user,
+  self = false,
+  emailReady = false,
+  onClose,
+  onDone,
+}: {
+  user?: UserRow;
+  self?: boolean;
+  emailReady?: boolean;
+  onClose: () => void;
+  onDone: (msg: string) => void;
+}) {
+  const [notify, setNotify] = useState(emailReady);
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [role, setRole] = useState<Role>(user?.role || 'AGENT');
@@ -277,7 +310,7 @@ function UserForm({ user, self = false, onClose, onDone }: { user?: UserRow; sel
     setBusy(true);
     const body = user
       ? { name: name.trim(), email: email.trim(), role, isActive, ...(unlinkTelegram ? { unlinkTelegram: true } : {}) }
-      : { name: name.trim(), email: email.trim(), role, isActive, password };
+      : { name: name.trim(), email: email.trim(), role, isActive, password, sendEmail: emailReady && notify };
     const res = await fetch(user ? `/api/users/${user.id}` : '/api/users', {
       method: user ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -286,7 +319,7 @@ function UserForm({ user, self = false, onClose, onDone }: { user?: UserRow; sel
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setError(d.error || 'Salvataggio non riuscito');
-    onDone(user ? `Utente ${name.trim()} aggiornato.` : `Utente ${name.trim()} creato. Comunicagli email e password.`);
+    onDone(user ? `Utente ${name.trim()} aggiornato.` : `Utente ${name.trim()} creato.${emailNote(d) || ' Comunicagli email e password.'}`);
   }
 
   return (
@@ -323,6 +356,7 @@ function UserForm({ user, self = false, onClose, onDone }: { user?: UserRow; sel
             </div>
           </Field>
         )}
+        {!user && emailReady && <EmailCheckbox checked={notify} onChange={setNotify} />}
         <div>
           <span className="mb-1 block text-xs font-bold text-slate-700">Ruolo</span>
           <div className="grid gap-2">
@@ -356,19 +390,20 @@ function UserForm({ user, self = false, onClose, onDone }: { user?: UserRow; sel
   );
 }
 
-function PasswordForm({ user, onClose, onDone }: { user: UserRow; onClose: () => void; onDone: (msg: string) => void }) {
+function PasswordForm({ user, emailReady = false, onClose, onDone }: { user: UserRow; emailReady?: boolean; onClose: () => void; onDone: (msg: string) => void }) {
   const [password, setPassword] = useState('');
+  const [notify, setNotify] = useState(emailReady);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
     if (password.length < 8) return setError('La password deve avere almeno 8 caratteri.');
     setBusy(true);
-    const res = await fetch(`/api/users/${user.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+    const res = await fetch(`/api/users/${user.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password, sendEmail: emailReady && notify }) });
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setError(d.error || 'Operazione non riuscita');
-    onDone(`Password di ${user.name} reimpostata.`);
+    onDone(`Password di ${user.name} reimpostata.${emailNote(d)}`);
   }
 
   return (
@@ -397,6 +432,7 @@ function PasswordForm({ user, onClose, onDone }: { user: UserRow; onClose: () =>
             </button>
           </div>
         </Field>
+        {emailReady && <EmailCheckbox checked={notify} onChange={setNotify} />}
       </div>
     </Modal>
   );

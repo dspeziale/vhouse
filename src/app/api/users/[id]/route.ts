@@ -5,6 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth, hashPassword } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { USER_SELECT } from '@/lib/users';
+import { sendCredentialsEmail } from '@/lib/email/account';
+import { explainEmailError } from '@/lib/email/mailer';
 
 const updateSchema = z
   .object({
@@ -15,6 +17,8 @@ const updateSchema = z
     password: z.string().min(8).max(200).optional(),
     /** scollega la chat Telegram dell'utente */
     unlinkTelegram: z.literal(true).optional(),
+    /** con una nuova password: inviala all'utente via email */
+    sendEmail: z.boolean().optional(),
   })
   .refine((d) => Object.keys(d).length > 0, 'Nessuna modifica');
 
@@ -57,7 +61,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const { id } = await params;
     const parsed = updateSchema.safeParse(await req.json());
     if (!parsed.success) return NextResponse.json({ error: 'Dati non validi', details: parsed.error.flatten() }, { status: 400 });
-    const d = parsed.data;
+    const { sendEmail: emailIt, ...d } = parsed.data;
 
     const current = await prisma.user.findUnique({ where: { id }, select: { id: true, email: true, role: true, isActive: true } });
     if (!current) return NextResponse.json({ error: 'Utente non trovato' }, { status: 404 });
@@ -102,7 +106,18 @@ export async function PATCH(req: Request, { params }: Ctx) {
       // mai la password nei log
       details: { ...d, password: d.password ? '***' : undefined },
     });
-    return NextResponse.json({ user });
+    let emailSent: boolean | undefined;
+    let emailError: string | undefined;
+    if (emailIt && d.password) {
+      try {
+        await sendCredentialsEmail({ to: user.email, name: user.name, password: d.password, reason: 'reset', by: session.name || 'L’amministratore' });
+        emailSent = true;
+      } catch (e) {
+        emailSent = false;
+        emailError = explainEmailError(e);
+      }
+    }
+    return NextResponse.json({ user, emailSent, emailError });
   } catch (err) {
     return fail(err);
   }

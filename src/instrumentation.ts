@@ -8,6 +8,8 @@ export async function register() {
     startRecallScheduler();
     const { startTelegramBot } = await import('@/lib/telegram/bot');
     startTelegramBot();
+    const { startEmailDispatcher } = await import('@/lib/email/notifications');
+    startEmailDispatcher();
     // zone di Roma con i CAP: caricate una volta, o di nuovo se il file dati ha più zone di quelle in anagrafica
     setTimeout(async () => {
       try {

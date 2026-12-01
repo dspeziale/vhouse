@@ -30,6 +30,9 @@ model User {
   telegramLinkedAt    DateTime? @map("telegram_linked_at")
   telegramLinkCode    String?   @map("telegram_link_code")
   telegramLinkExpires DateTime? @map("telegram_link_expires")
+  // notifiche via email (Gmail con password per le app): attivabili da ciascun utente in Impostazioni
+  emailNotifications  Boolean   @default(false) @map("email_notifications")
+  emailEnabledAt      DateTime? @map("email_enabled_at")
 
   savedSearches  SavedSearch[]
   favorites      Favorite[]
@@ -613,6 +616,7 @@ model Notification {
   isRead    Boolean          @default(false) @map("is_read")
   emailSent Boolean          @default(false) @map("email_sent")
   telegramSentAt DateTime?   @map("telegram_sent_at")
+  emailSentAt DateTime? @map("email_sent_at")
   createdAt DateTime         @default(now()) @map("created_at")
 
   @@index([userId, isRead, createdAt])

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import TelegramPanel from './TelegramPanel';
+import EmailPanel from './EmailPanel';
 import { PageHero, Panel, inputCls } from '@/components/crm/ui';
 import { CalendarClock, Database, Download, KeyRound, MapPin, Plug, Plus, Search, ShieldCheck, UserRound } from 'lucide-react';
 
@@ -24,7 +25,7 @@ const INTEGRATIONS = [
   { key: 'TELEGRAM_BOT_TOKEN', label: 'Bot Telegram', desc: 'Notifiche su Telegram e comandi /oggi, /opportunita, /stato. Token da @BotFather.' },
   { key: 'GEMINI_API_KEY', label: 'Sintesi AI avanzata', desc: 'Testi più ricchi nelle analisi e nell’assistente AI.' },
   { key: 'FEED_XML_URL', label: 'Feed di un’agenzia', desc: 'Collega un feed JSON/XML autorizzato di agenzia o costruttore.' },
-  { key: 'SMTP_HOST / SMTP_USER / SMTP_PASS', label: 'Email', desc: 'Invio via email degli alert e delle ricerche salvate.' },
+  { key: 'GMAIL_USER / GMAIL_APP_PASSWORD', label: 'Email (Gmail)', desc: 'Notifiche e credenziali via email con una password per le app di Google. In alternativa SMTP_HOST / SMTP_USER / SMTP_PASS.' },
 ];
 
 export default function ImpostazioniPage() {
@@ -159,7 +160,10 @@ export default function ImpostazioniPage() {
           </Panel>
         </div>
 
-        <TelegramPanel />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <TelegramPanel />
+          <EmailPanel />
+        </div>
 
         <Panel title="Servizi collegabili" icon={Plug}>
           <p className="mb-3 text-xs text-slate-500">Si attivano impostando le variabili d’ambiente sul server (Coolify) e riavviando l’applicazione.</p>

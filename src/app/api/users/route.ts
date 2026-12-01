@@ -6,6 +6,8 @@ import { requireAuth, hashPassword } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { parsePaging } from '@/lib/paging';
 import { USER_SELECT } from '@/lib/users';
+import { sendCredentialsEmail } from '@/lib/email/account';
+import { explainEmailError } from '@/lib/email/mailer';
 
 const createUserSchema = z.object({
   email: z.string().trim().email(),
@@ -13,6 +15,8 @@ const createUserSchema = z.object({
   password: z.string().min(8).max(200),
   role: z.enum(['ADMIN', 'AGENT', 'ANALYST']).default('AGENT'),
   isActive: z.boolean().default(true),
+  /** invia all'utente un'email con email e password */
+  sendEmail: z.boolean().optional(),
 });
 
 const SORTS = ['name', 'email', 'role', 'isActive', 'lastLoginAt', 'createdAt'] as const;
@@ -98,7 +102,18 @@ export async function POST(req: Request) {
       entityId: created.id,
       details: { email: created.email, role: created.role },
     });
-    return NextResponse.json({ user: created }, { status: 201 });
+    let emailSent: boolean | undefined;
+    let emailError: string | undefined;
+    if (parsed.data.sendEmail) {
+      try {
+        await sendCredentialsEmail({ to: created.email, name: created.name, password: parsed.data.password, reason: 'created', by: session.name || 'L’amministratore' });
+        emailSent = true;
+      } catch (e) {
+        emailSent = false;
+        emailError = explainEmailError(e);
+      }
+    }
+    return NextResponse.json({ user: created, emailSent, emailError }, { status: 201 });
   } catch (err) {
     return fail(err);
   }

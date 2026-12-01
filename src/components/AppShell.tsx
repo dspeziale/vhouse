@@ -25,6 +25,7 @@ import {
   Sparkles,
   Activity,
   UserCog,
+  BookOpen,
 } from 'lucide-react';
 import AiAssistantDrawer from './AiAssistantDrawer';
 import AppFooter from './AppFooter';
@@ -58,6 +59,7 @@ const NAV_GROUPS: { label: string; items: { href: string; label: string; icon: t
       { href: '/monitoraggio-fonti', label: 'Monitoraggio fonti', icon: Activity },
       { href: '/utenti', label: 'Utenti', icon: UserCog, adminOnly: true },
       { href: '/impostazioni', label: 'Impostazioni', icon: Settings },
+      { href: '/guida', label: 'Guida', icon: BookOpen },
     ],
   },
 ];
