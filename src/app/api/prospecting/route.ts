@@ -1,21 +1,31 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
+import { buildPropertyWhere } from '@/lib/property-filters';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    await requireAuth();
+    const session = await requireAuth();
+    // stessi filtri della ricerca; gli annunci ritirati restano visibili (sono un segnale)
+    const params = new URL(req.url).searchParams;
+    const section = params.get('section'); // 'stacking' | 'dialer' | null (entrambi)
+    params.set('includeRemoved', 'true');
+    const where = buildPropertyWhere(params, session.userId);
 
     const [properties, sellerContacts, stages] = await Promise.all([
-      prisma.property.findMany({
-        where: { status: { not: 'ARCHIVED' } },
+      section === 'dialer'
+        ? Promise.resolve([])
+        : prisma.property.findMany({
+        where,
         include: {
           aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1 },
           priceHistory: { orderBy: { recordedAt: 'desc' } },
           features: true,
         },
       }),
-      prisma.contact.findMany({
+      section === 'stacking'
+        ? Promise.resolve([])
+        : prisma.contact.findMany({
         where: {
           category: { in: ['PROPRIETARIO', 'POTENZIALE_VENDITORE'] },
         },
@@ -45,11 +55,13 @@ export async function GET() {
         if (p.condition === 'DA_RISTRUTTURARE') signals.push('DA_RISTRUTTURARE');
         if ((ai?.opportunityScore ?? 0) >= 75) signals.push('SCORE_ALTO');
         if (p.title.startsWith('[ASTA]')) signals.push('ASTA');
+        if (p.status === 'REMOVED') signals.push('RITIRATO');
         if (Date.now() - p.createdAt.getTime() <= 14 * 86400000 && !p.isDemoData) signals.push('NUOVO');
 
         return {
           id: p.id,
           title: p.title,
+          propertyType: p.propertyType,
           quartiere: p.quartiere || p.comune,
           price: p.price,
           surfaceSqm: p.surfaceSqm,
@@ -68,6 +80,7 @@ export async function GET() {
 
     return NextResponse.json({
       stackedProperties,
+      total: stackedProperties.length,
       dialerQueue: sellerContacts,
       sellerStages: stages,
     });

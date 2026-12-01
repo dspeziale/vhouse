@@ -1,0 +1,193 @@
+'use client';
+
+import Link from 'next/link';
+import { Bookmark, Building2, Clock, FileText, Gavel, MapPin, Phone, Sparkles, TrendingDown } from 'lucide-react';
+import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
+
+export interface PropertyItem {
+  id: string;
+  title: string;
+  propertyType: string;
+  price: number;
+  surfaceSqm: number;
+  pricePerSqm: number;
+  rooms: number | null;
+  condition: string;
+  comune: string;
+  municipio: string | null;
+  quartiere: string | null;
+  status: string;
+  daysOnMarket: number;
+  createdAt: string;
+  isDemoData: boolean;
+  latestScore: number | null;
+  aiAnalyses: Array<{ opportunityScore: number; deviationPct: number }>;
+  favorites: Array<{ id: string }>;
+  listings: Array<{ originalUrl?: string | null; source: { name: string }; contacts?: unknown[] | null; documents?: unknown[] | null }>;
+}
+
+/** Nome leggibile della fonte: il sito dell'annuncio, se c'è. */
+function sourceName(l?: { originalUrl?: string | null; source: { name: string } }): string {
+  if (!l) return 'Inserimento manuale';
+  try {
+    if (l.originalUrl) return new URL(l.originalUrl).hostname.replace(/^www\./, '');
+  } catch {
+    // URL non valido: si usa il nome della fonte
+  }
+  return l.source.name;
+}
+
+/** Anello con l'Opportunity Score. */
+export function ScoreRing({ score }: { score: number }) {
+  const r = 17;
+  const c = 2 * Math.PI * r;
+  const color = score >= 75 ? '#0d9488' : score >= 60 ? '#2dd4bf' : score >= 45 ? '#94a3b8' : '#cbd5e1';
+  return (
+    <div className="relative h-12 w-12 shrink-0" title={`Opportunity Score ${score}/100`}>
+      <svg viewBox="0 0 40 40" className="h-12 w-12 -rotate-90">
+        <circle cx="20" cy="20" r={r} fill="none" stroke="#e2e8f0" strokeWidth="3.5" />
+        <circle
+          cx="20"
+          cy="20"
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeDasharray={`${(score / 100) * c} ${c}`}
+        />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center text-[13px] font-extrabold tabular-nums text-[#0B192C]">{score}</span>
+    </div>
+  );
+}
+
+export default function PropertyCard({ p, now, onToggleFavorite }: { p: PropertyItem; now: number; onToggleFavorite: (id: string) => void }) {
+  const score = p.latestScore ?? p.aiAnalyses[0]?.opportunityScore ?? 0;
+  const dev = p.aiAnalyses[0]?.deviationPct ?? 0;
+  const isFav = p.favorites.length > 0;
+  const isAuction = p.title.startsWith('[ASTA]');
+  const title = p.title.replace(/^\[ASTA\]\s*/, '');
+  const isNew = now > 0 && now - new Date(p.createdAt).getTime() < 7 * 86400000;
+  const docs = p.listings.reduce((n, l) => n + (l.documents?.length || 0), 0);
+  const hasContacts = p.listings.some((l) => (l.contacts?.length || 0) > 0);
+  const TypeIcon = TYPE_ICON[p.propertyType] || Building2;
+  const sourceLabel = sourceName(p.listings[0]);
+
+  return (
+    <article
+      className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-white transition hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-16px_rgba(11,25,44,0.25)] ${
+        score >= 75 ? 'border-teal-300' : 'border-slate-200'
+      }`}
+    >
+      <div className={`h-1 w-full ${isAuction ? 'bg-amber-400' : score >= 75 ? 'bg-teal-500' : 'bg-slate-200'}`} />
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="mb-1.5 flex flex-wrap items-center gap-1">
+              <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700">
+                <TypeIcon className="h-3 w-3" />
+                {TYPE_LABEL[p.propertyType] || p.propertyType}
+              </span>
+              {isAuction && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                  <Gavel className="h-3 w-3" /> Asta
+                </span>
+              )}
+              {p.status === 'PRICE_REDUCED' && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700">
+                  <TrendingDown className="h-3 w-3" /> Ribassato
+                </span>
+              )}
+              {isNew && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700">
+                  <Sparkles className="h-3 w-3" /> Nuovo
+                </span>
+              )}
+              {p.isDemoData && (
+                <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">Demo</span>
+              )}
+            </div>
+            <Link
+              href={`/immobili/${p.id}`}
+              className="line-clamp-2 text-[15px] font-bold leading-snug text-[#0B192C] after:absolute after:inset-0 group-hover:text-teal-700"
+            >
+              {title}
+            </Link>
+            <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+              <span className="truncate">
+                {p.quartiere ? `${p.quartiere}, ${p.comune}` : p.comune}
+                {p.municipio ? ` · ${p.municipio}` : ''}
+              </span>
+            </p>
+          </div>
+          <ScoreRing score={score} />
+        </div>
+
+        <div className="mt-4 flex items-end justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{isAuction ? 'Prezzo base' : 'Prezzo'}</p>
+            <p className="text-xl font-extrabold tabular-nums tracking-tight text-[#0B192C]">€{p.price.toLocaleString('it-IT')}</p>
+          </div>
+          {dev !== 0 && (
+            <span
+              className={`rounded-lg px-2 py-1 text-[11px] font-bold tabular-nums ${
+                dev < 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+              }`}
+              title="Scostamento del prezzo al mq rispetto agli immobili simili"
+            >
+              {dev > 0 ? '+' : ''}
+              {dev}% vs zona
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 divide-x divide-slate-100 rounded-xl bg-slate-50 py-2 text-center">
+          <div>
+            <p className="text-sm font-bold tabular-nums text-slate-800">{p.surfaceSqm} mq</p>
+            <p className="text-[10px] text-slate-500">superficie</p>
+          </div>
+          <div>
+            <p className="text-sm font-bold tabular-nums text-slate-800">€{p.pricePerSqm.toLocaleString('it-IT')}</p>
+            <p className="text-[10px] text-slate-500">al mq</p>
+          </div>
+          <div>
+            <p className="text-sm font-bold tabular-nums text-slate-800">{p.rooms ?? '—'}</p>
+            <p className="text-[10px] text-slate-500">locali</p>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="truncate font-semibold text-slate-600">{sourceLabel}</span>
+            {p.daysOnMarket > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3 w-3" /> {p.daysOnMarket} gg
+              </span>
+            )}
+            {docs > 0 && (
+              <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                <FileText className="h-3 w-3" /> {docs} doc
+              </span>
+            )}
+            {hasContacts && (
+              <span className="inline-flex items-center gap-1 font-semibold text-teal-700">
+                <Phone className="h-3 w-3" /> contatti
+              </span>
+            )}
+          </div>
+          <button
+            onClick={() => onToggleFavorite(p.id)}
+            className={`relative z-10 rounded-lg p-1.5 transition ${
+              isFav ? 'bg-teal-50 text-teal-600' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+            }`}
+            title={isFav ? 'Rimuovi dai salvati' : 'Salva nei preferiti'}
+          >
+            <Bookmark className="h-4 w-4" fill={isFav ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
