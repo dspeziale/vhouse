@@ -32,6 +32,7 @@ export interface PropertyItem {
   isDemoData: boolean;
   latestScore: number | null;
   zoneDeviationPct?: number | null;
+  soldAt?: string | null;
   zoneAvgSqm?: number | null;
   aiAnalyses: Array<{ opportunityScore: number; deviationPct: number }>;
   favorites: Array<{ id: string }>;
@@ -123,6 +124,9 @@ export default function PropertyCard({
                 <TypeIcon className="h-3 w-3" />
                 {TYPE_LABEL[p.propertyType] || p.propertyType}
               </span>
+              {p.soldAt && (
+                <span className="rounded-md bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Venduto</span>
+              )}
               {isRent && (
                 <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">Affitto</span>
               )}

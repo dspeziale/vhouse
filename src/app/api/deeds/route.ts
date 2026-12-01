@@ -1,0 +1,114 @@
+import { NextResponse } from 'next/server';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth';
+import { logAudit } from '@/lib/audit';
+import { parsePaging } from '@/lib/paging';
+import { applySale, matchDeeds } from '@/lib/deeds/match';
+
+const SORTS = ['deedDate', 'price', 'pricePerSqm', 'surfaceSqm', 'matchScore', 'address'] as const;
+
+function fail(err: unknown) {
+  const msg = err instanceof Error ? err.message : '';
+  if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+  if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
+  console.error('/api/deeds error:', err);
+  return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
+}
+
+function whereFrom(params: URLSearchParams): Prisma.SaleDeedWhereInput {
+  const where: Prisma.SaleDeedWhereInput = {};
+  const status = params.get('status');
+  if (status === 'MATCHED') where.matchStatus = { in: ['AUTO', 'CONFIRMED'] };
+  else if (status && ['AUTO', 'REVIEW', 'CONFIRMED', 'REJECTED', 'NONE'].includes(status)) where.matchStatus = status;
+  const month = params.get('month'); // 2026-09
+  if (month && /^\d{4}-\d{2}$/.test(month)) {
+    const [y, m] = month.split('-').map(Number);
+    where.deedDate = { gte: new Date(Date.UTC(y, m - 1, 1)), lt: new Date(Date.UTC(y, m, 1)) };
+  }
+  const q = params.get('q')?.trim();
+  if (q) where.OR = [{ address: { contains: q, mode: 'insensitive' } }, { zone: { contains: q, mode: 'insensitive' } }, { cap: q }, { comune: { contains: q, mode: 'insensitive' } }];
+  const batch = params.get('batch');
+  if (batch) where.importBatch = batch;
+  return where;
+}
+
+/**
+ * Elenco atti paginato, con i conteggi per stato, i mesi caricati e il confronto per zona tra
+ * €/mq venduto (atti) e €/mq richiesto (annunci in vendita attivi).
+ */
+export async function GET(req: Request) {
+  try {
+    await requireAuth();
+    const params = new URL(req.url).searchParams;
+    const paging = parsePaging(params, SORTS, 'deedDate');
+    const where = whereFrom(params);
+
+    const [rows, total, byStatus, months, batches] = await Promise.all([
+      prisma.saleDeed.findMany({
+        where,
+        orderBy: [{ [paging.sort]: paging.sort === 'deedDate' || paging.sort === 'price' ? paging.dir : { sort: paging.dir, nulls: 'last' } }, { id: 'asc' }] as Prisma.SaleDeedOrderByWithRelationInput[],
+        skip: paging.skip,
+        take: paging.pageSize,
+        include: {
+          property: { select: { id: true, title: true, price: true, surfaceSqm: true, status: true, quartiere: true, images: true, publishedAt: true } },
+        },
+      }),
+      prisma.saleDeed.count({ where }),
+      prisma.saleDeed.groupBy({ by: ['matchStatus'], _count: { _all: true } }),
+      prisma.$queryRaw<{ month: string; n: bigint }[]>`SELECT to_char(deed_date, 'YYYY-MM') AS month, COUNT(*) AS n FROM sale_deeds GROUP BY 1 ORDER BY 1 DESC LIMIT 36`,
+      prisma.saleDeed.groupBy({ by: ['importBatch', 'fileName'], _count: { _all: true }, _max: { createdAt: true }, orderBy: { _max: { createdAt: 'desc' } }, take: 12 }),
+    ]);
+    const counts: Record<string, number> = Object.fromEntries(byStatus.map((s) => [s.matchStatus, s._count._all]));
+    counts.total = byStatus.reduce((n, s) => n + s._count._all, 0);
+
+    // sconto medio sul prezzo richiesto negli abbinamenti certi
+    const matched = await prisma.saleDeed.findMany({
+      where: { matchStatus: { in: ['AUTO', 'CONFIRMED'] }, propertyId: { not: null } },
+      select: { price: true, property: { select: { price: true } } },
+    });
+    const discounts = matched.filter((m) => m.property && m.property.price > 0).map((m) => (m.price - m.property!.price) / m.property!.price);
+    const avgDiscountPct = discounts.length ? Math.round((discounts.reduce((a, b) => a + b, 0) / discounts.length) * 1000) / 10 : null;
+
+    return NextResponse.json({
+      rows,
+      total,
+      counts,
+      months: months.map((m) => ({ month: m.month, count: Number(m.n) })),
+      batches: batches.map((b) => ({ batch: b.importBatch, fileName: b.fileName, count: b._count._all, createdAt: b._max.createdAt })),
+      avgDiscountPct,
+      matchedWithAsking: discounts.length,
+    });
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Ricalcola gli abbinamenti degli atti non ancora decisi (es. dopo l'arrivo di nuovi annunci). */
+export async function PUT() {
+  try {
+    const session = await requireAuth(['ADMIN', 'AGENT']);
+    const ids = (await prisma.saleDeed.findMany({ where: { matchStatus: { in: ['NONE', 'REVIEW', 'AUTO'] } }, select: { id: true } })).map((d) => d.id);
+    const result = await matchDeeds(ids);
+    await logAudit({ userId: session.userId, action: 'REMATCH_DEEDS', entityType: 'SALE_DEED', details: { ...result, checked: ids.length } });
+    return NextResponse.json({ checked: ids.length, ...result });
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Elimina un intero caricamento (?batch=…), per esempio un file caricato per errore. */
+export async function DELETE(req: Request) {
+  try {
+    const session = await requireAuth(['ADMIN']);
+    const batch = new URL(req.url).searchParams.get('batch');
+    if (!batch) return NextResponse.json({ error: 'Indica il caricamento' }, { status: 400 });
+    const linked = await prisma.saleDeed.findMany({ where: { importBatch: batch, matchStatus: { in: ['AUTO', 'CONFIRMED'] }, propertyId: { not: null } }, select: { propertyId: true } });
+    for (const l of linked) await applySale(l.propertyId!, null);
+    const r = await prisma.saleDeed.deleteMany({ where: { importBatch: batch } });
+    await logAudit({ userId: session.userId, action: 'DELETE_DEED_BATCH', entityType: 'SALE_DEED', details: { batch, deleted: r.count } });
+    return NextResponse.json({ deleted: r.count });
+  } catch (err) {
+    return fail(err);
+  }
+}

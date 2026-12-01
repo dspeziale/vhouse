@@ -74,6 +74,8 @@ interface PropertyDetail {
   privateNotes: string | null;
   isDemoData: boolean;
   latestScore: number | null;
+  soldPrice?: number | null;
+  soldAt?: string | null;
   images: string[];
   contractType: 'VENDITA' | 'AFFITTO';
   advertiserType: 'AGENZIA' | 'PRIVATO';
@@ -391,6 +393,9 @@ function PropertyDetailContent() {
                       Privato{property.portal ? ` · ${property.portal}` : ''}
                     </span>
                   )}
+                  {property.soldAt && (
+                    <span className="rounded-md bg-rose-500 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white">Venduto</span>
+                  )}
                   {isAuction && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-950">
                       <Gavel className="h-3 w-3" /> Asta giudiziaria
@@ -418,6 +423,21 @@ function PropertyDetailContent() {
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{isAuction ? 'Prezzo base' : property.contractType === 'AFFITTO' ? 'Canone mensile' : 'Prezzo richiesto'}</p>
                     <p className="text-4xl font-extrabold tabular-nums tracking-tight text-white">{eur(property.price)}</p>
                   </div>
+                  {property.soldPrice && property.soldAt && (
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-rose-300">
+                        Venduto il {new Date(property.soldAt).toLocaleDateString('it-IT', { timeZone: 'UTC' })}
+                      </p>
+                      <p className="text-2xl font-extrabold tabular-nums tracking-tight text-white">
+                        {eur(property.soldPrice)}
+                        {property.price > 0 && (
+                          <span className="ml-2 text-sm font-bold text-rose-200">
+                            {Math.round(((property.soldPrice - property.price) / property.price) * 100)}% sul richiesto
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  )}
                   <div className="pb-1">
                     <p className="text-sm font-bold tabular-nums text-slate-200">{eur(property.pricePerSqm)}/mq{property.contractType === 'AFFITTO' ? ' al mese' : ''}</p>
                     {ai && ai.deviationPct !== 0 && (

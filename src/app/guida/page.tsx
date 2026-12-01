@@ -20,6 +20,7 @@ import {
   Landmark,
   Layers,
   Mail,
+  FileSignature,
   LayoutDashboard,
   Radar,
   Rocket,
@@ -157,7 +158,7 @@ const SECTIONS: Section[] = [
         <Table
           head={['Gruppo', 'Cosa trovi']}
           rows={[
-            [<b key="i">Immobili</b>, 'Dashboard, Ricerca immobili, Opportunità, Mappa, Prospecting, Analisi di mercato'],
+            [<b key="i">Immobili</b>, 'Dashboard, Ricerca immobili, Opportunità, Mappa, Prospecting, Analisi di mercato, Atti di vendita'],
             [<b key="c">Clienti</b>, 'Venditori, Acquirenti, Contatti, Agenda'],
             [<b key="s">Sistema</b>, 'Alert, Fonti dati, Monitoraggio fonti, Utenti (solo amministratori), Impostazioni, Guida'],
           ]}
@@ -436,6 +437,61 @@ const SECTIONS: Section[] = [
           ]}
         />
         <Tip>I valori si trovano su geopoi.agenziaentrate.gov.it (Consultazione valori immobiliari). Lo storico di ogni semestre resta salvato.</Tip>
+      </>
+    ),
+  },
+  {
+    id: 'atti',
+    title: 'Atti di vendita (ogni mese)',
+    icon: FileSignature,
+    group: 'Immobili',
+    keywords: 'atti compravendita rogiti venduto abbinamento agenzia entrate mensile prezzo finale sconto trattativa',
+    body: (
+      <>
+        <P>
+          Gli atti di compravendita escono con 2–3 mesi di ritardo. Caricandoli ogni mese l’app li abbina agli annunci che avevamo raccolto: così sai quali immobili sono
+          stati venduti, a quanto, e quanto si tratta davvero in ogni zona. Il 5 di ogni mese, se non hai ancora caricato atti, ricevi un promemoria.
+        </P>
+        <H>Caricare un file</H>
+        <Steps
+          items={[
+            <>
+              Apri <Go href="/atti">Atti di vendita</Go> e premi “Carica atti”. Se ti serve, scarica il modello CSV con le colonne consigliate.
+            </>,
+            'Scegli il file Excel o CSV: l’app propone a quale colonna corrisponde ogni campo. Correggi dove serve. Sono obbligatori data dell’atto e prezzo.',
+            'Premi “Carica e abbina”. Gli atti già caricati in passato vengono riconosciuti e saltati.',
+          ]}
+        />
+        <H>Come vengono abbinati (solo regole)</H>
+        <Table
+          head={['Regola', 'Punti']}
+          rows={[
+            ['La via dell’atto compare nell’indirizzo o nel titolo dell’annuncio', '+35'],
+            ['Stesso civico', '+15'],
+            ['Stessa zona o CAP', '+10'],
+            ['Superficie uguale (entro il 4%) / simile (entro il 10%); oltre il 20% di differenza', '+20 / +12 / −15'],
+            ['Stessi vani', '+5'],
+            ['Prezzo dell’atto tra l’80% e il 102% del richiesto (70–108%: +10; fuori: −10)', '+20'],
+            ['Annuncio ritirato entro 4 mesi dalla data dell’atto', '+10'],
+          ]}
+        />
+        <List
+          items={[
+            'Da 75 punti l’abbinamento è automatico e l’immobile viene segnato come “Venduto” con prezzo e data dell’atto.',
+            'Tra 50 e 74 l’atto finisce in “Da verificare”: apri “Verifica”, guarda i candidati e scegli “È questo” oppure “Nessun annuncio corrisponde”.',
+            'Un annuncio pubblicato più di 30 giorni dopo l’atto non viene mai considerato.',
+            '“Ricalcola abbinamenti” riprova gli atti non ancora decisi, utile dopo che sono entrati nuovi annunci.',
+          ]}
+        />
+        <H>Cosa ottieni</H>
+        <List
+          items={[
+            'Sulla scheda dell’immobile: prezzo e data di vendita, con la percentuale rispetto al richiesto.',
+            'In testata: di quanto il prezzo finale si discosta in media dal prezzo richiesto.',
+            'Tabella per zona: €/mq venduto (atti) contro €/mq richiesto (annunci attivi) negli ultimi 12 mesi.',
+          ]}
+        />
+        <Tip>Un caricamento sbagliato si può eliminare per intero dal riquadro “Caricamenti” (solo amministratori).</Tip>
       </>
     ),
   },

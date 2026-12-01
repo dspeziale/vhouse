@@ -231,6 +231,9 @@ model Property {
   // scostamento del €/mq dalla media della zona (negativo = sotto la media); null se la zona non ha un riferimento affidabile
   zoneDeviationPct     Float?            @map("zone_deviation_pct")
   zoneAvgSqm           Float?            @map("zone_avg_sqm")
+  // vendita rilevata da un atto (caricamento mensile degli atti, abbinamento confermato o automatico)
+  soldPrice            Int?              @map("sold_price")
+  soldAt               DateTime?         @map("sold_at")
   isDemoData           Boolean           @default(false) @map("is_demo_data")
   createdAt            DateTime          @default(now()) @map("created_at")
   updatedAt            DateTime          @updatedAt @map("updated_at")
@@ -238,6 +241,7 @@ model Property {
   features      PropertyFeature?
   listings      PropertyListing[]
   priceHistory  PropertyPriceHistory[]
+  saleDeeds     SaleDeed[]
   favorites     Favorite[]
   opportunities Opportunity[]
   aiAnalyses    AiAnalysis[]
@@ -746,4 +750,44 @@ model RefreshRun {
 
   @@index([startedAt])
   @@map("refresh_runs")
+}
+
+// Atti di compravendita caricati ogni mese (dati pubblicati con 2-3 mesi di ritardo) e abbinati agli annunci con regole
+model SaleDeed {
+  id                String    @id @default(cuid())
+  // impronta di data, indirizzo, prezzo e superficie: lo stesso atto caricato due volte non si duplica
+  fingerprint       String    @unique
+  deedDate          DateTime  @map("deed_date")
+  address           String?
+  street            String?   // via normalizzata per l'abbinamento
+  civic             String?
+  comune            String    @default("Roma")
+  cap               String?
+  zone              String?   // zona/quartiere come scritto nel file
+  locationId        String?   @map("location_id")
+  surfaceSqm        Float?    @map("surface_sqm")
+  rooms             Float?
+  cadastralCategory String?   @map("cadastral_category")
+  floor             String?
+  price             Int
+  pricePerSqm       Int?      @map("price_per_sqm")
+  notes             String?
+  importBatch       String    @map("import_batch")
+  fileName          String?   @map("file_name")
+  // abbinamento: AUTO (probabile), REVIEW (da verificare), CONFIRMED, REJECTED, NONE
+  matchStatus       String    @default("NONE") @map("match_status")
+  matchScore        Int?      @map("match_score")
+  matchReasons      String[]  @default([]) @map("match_reasons")
+  propertyId        String?   @map("property_id")
+  property          Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  candidates        Json?     // fino a 3 alternative {propertyId, score, reasons}
+  createdById       String?   @map("created_by_id")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  @@index([deedDate])
+  @@index([matchStatus])
+  @@index([propertyId])
+  @@index([street])
+  @@map("sale_deeds")
 }

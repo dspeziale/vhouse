@@ -26,6 +26,7 @@ import {
   Activity,
   UserCog,
   BookOpen,
+  FileSignature,
 } from 'lucide-react';
 import AiAssistantDrawer from './AiAssistantDrawer';
 import AppFooter from './AppFooter';
@@ -40,6 +41,7 @@ const NAV_GROUPS: { label: string; items: { href: string; label: string; icon: t
       { href: '/mappa', label: 'Mappa', icon: MapIcon },
       { href: '/prospecting', label: 'Prospecting', icon: Layers },
       { href: '/analisi', label: 'Analisi di mercato', icon: BarChart3 },
+      { href: '/atti', label: 'Atti di vendita', icon: FileSignature },
     ],
   },
   {

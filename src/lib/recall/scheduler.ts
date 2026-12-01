@@ -76,6 +76,32 @@ export async function sendOmiReminder(): Promise<number> {
   return targets.length;
 }
 
+/**
+ * Promemoria mensile atti: dal giorno 5 del mese, se nessuno ha caricato atti negli ultimi 30 giorni,
+ * una notifica ad amministratori e agenti (una volta al mese).
+ */
+export async function sendDeedsReminder(): Promise<number> {
+  const now = new Date();
+  if (now.getDate() < 5) return 0;
+  const recent = await prisma.saleDeed.count({ where: { createdAt: { gte: new Date(Date.now() - 30 * 86400000) } } });
+  if (recent > 0) return 0;
+  const title = `Atti di vendita di ${now.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}`;
+  const users = await prisma.user.findMany({ where: { isActive: true, role: { in: ['ADMIN', 'AGENT'] } }, select: { id: true } });
+  const already = new Set((await prisma.notification.findMany({ where: { type: 'PROMEMORIA', title }, select: { userId: true } })).map((n) => n.userId));
+  const targets = users.filter((u) => !already.has(u.id));
+  if (!targets.length) return 0;
+  await prisma.notification.createMany({
+    data: targets.map((u) => ({
+      userId: u.id,
+      type: 'PROMEMORIA' as const,
+      title,
+      message: 'È il momento di caricare gli atti di compravendita usciti questo mese: verranno abbinati agli annunci in automatico.',
+      linkUrl: '/atti',
+    })),
+  });
+  return targets.length;
+}
+
 export function startRecallScheduler() {
   if (started) return;
   started = true;
@@ -89,6 +115,8 @@ export function startRecallScheduler() {
       if (n) console.log(`[Richiami] promemoria inviati a ${n} utenti`);
       const o = await sendOmiReminder().catch(() => 0);
       if (o) console.log(`[OMI] promemoria semestrale inviato a ${o} utenti`);
+      const a = await sendDeedsReminder().catch(() => 0);
+      if (a) console.log(`[Atti] promemoria mensile inviato a ${a} utenti`);
     } catch (err) {
       console.error('[Richiami] errore:', err);
     }
