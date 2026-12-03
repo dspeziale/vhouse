@@ -25,6 +25,7 @@ COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/src/lib/connectors ./src/lib/connectors
+COPY --from=builder /app/src/data ./src/data
 
 EXPOSE 3000
 ENV PORT=3000
