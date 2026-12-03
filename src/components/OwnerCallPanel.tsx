@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { History, PhoneCall, PhoneMissed, PhoneOff, Plus, UserRound } from 'lucide-react';
+import { AtSign, History, IdCard, Link2, PhoneCall, PhoneMissed, PhoneOff, Plus, UserRound } from 'lucide-react';
 
 export interface OwnerInteraction {
   id: string;
@@ -19,6 +19,10 @@ export interface OwnerContactInfo {
   lastName: string;
   phone: string | null;
   phone2: string | null;
+  email?: string | null;
+  linkedin?: string | null;
+  facebook?: string | null;
+  instagram?: string | null;
   rating: string | null;
   callStatus: string | null;
   motivation: string | null;
@@ -110,6 +114,35 @@ export default function OwnerCallPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [dataOpen, setDataOpen] = useState(false);
+  const [form, setForm] = useState({
+    firstName: owner?.firstName || advertiserName?.split(' ')[0] || '',
+    lastName: owner?.lastName || advertiserName?.split(' ').slice(1).join(' ') || '',
+    phone: owner?.phone || advertiserPhone || '',
+    phone2: owner?.phone2 || '',
+    email: owner?.email || '',
+    linkedin: owner?.linkedin || '',
+    facebook: owner?.facebook || '',
+    instagram: owner?.instagram || '',
+  });
+
+  async function saveData() {
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/properties/${propertyId}/owner`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+    const d = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return setError(d.error || 'Salvataggio non riuscito');
+    onUpdated(d.owner);
+    setDataOpen(false);
+  }
+
+  const social = [
+    owner?.email ? { href: `mailto:${owner.email}`, label: owner.email, icon: AtSign } : null,
+    owner?.linkedin ? { href: socialUrl(owner.linkedin, 'linkedin'), label: 'LinkedIn', icon: Link2 } : null,
+    owner?.facebook ? { href: socialUrl(owner.facebook, 'facebook'), label: 'Facebook', icon: Link2 } : null,
+    owner?.instagram ? { href: socialUrl(owner.instagram, 'instagram'), label: 'Instagram', icon: Link2 } : null,
+  ].filter(Boolean) as { href: string; label: string; icon: typeof AtSign }[];
 
   const calls = (owner?.interactions || []).filter((i) => i.channel === 'TELEFONO');
   const status = CALL_STATUS_META[owner?.callStatus || 'DA_CONTATTARE'] || CALL_STATUS_META.DA_CONTATTARE;
@@ -160,11 +193,64 @@ export default function OwnerCallPanel({
               <UserRound className="h-3.5 w-3.5" /> {`${owner.firstName} ${owner.lastName}`.trim() || advertiserName || 'Scheda contatto'}
             </Link>
           )}
+          <button onClick={() => setDataOpen((o) => !o)} className="inline-flex items-center gap-1 rounded-lg border border-white/20 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-white/10">
+            <IdCard className="h-3.5 w-3.5" /> Dati
+          </button>
           <button onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#0B192C] hover:bg-teal-50">
             <Plus className="h-3.5 w-3.5" /> Registra chiamata
           </button>
         </span>
       </div>
+
+      {social.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {social.map((x) => (
+            <a key={x.label} href={x.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-semibold text-slate-100 hover:bg-white/20">
+              <x.icon className="h-3 w-3" /> {x.label}
+            </a>
+          ))}
+        </div>
+      )}
+      {phones.length === 0 && !dataOpen && (
+        <p className="mt-2 text-[11px] text-amber-200">Nessun telefono nell’annuncio: aggiungilo da “Dati”.</p>
+      )}
+      {dataOpen && (
+        <div className="mt-3 space-y-2 rounded-xl bg-white p-3 text-[#0B192C]">
+          {error && <p className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs text-rose-800">{error}</p>}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                ['firstName', 'Nome'],
+                ['lastName', 'Cognome'],
+                ['phone', 'Telefono (Tel 1)'],
+                ['phone2', 'Secondo telefono (Tel 2)'],
+                ['email', 'Email'],
+                ['linkedin', 'LinkedIn (link o nome utente)'],
+                ['facebook', 'Facebook (link o nome utente)'],
+                ['instagram', 'Instagram (link o @nome)'],
+              ] as [keyof typeof form, string][]
+            ).map(([k, label]) => (
+              <label key={k} className="text-[11px] font-bold text-slate-600">
+                {label}
+                <input
+                  value={form[k]}
+                  type={k === 'email' ? 'email' : k.startsWith('phone') ? 'tel' : 'text'}
+                  onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                  className="mt-0.5 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm font-normal"
+                />
+              </label>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setDataOpen(false)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600">
+              Annulla
+            </button>
+            <button onClick={saveData} disabled={busy} className="rounded-lg bg-teal-600 px-3 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50">
+              {busy ? 'Salvataggio…' : 'Salva dati'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* tentativi per numero */}
       {phones.length > 0 && (
@@ -302,4 +388,15 @@ export default function OwnerCallPanel({
       )}
     </div>
   );
+}
+
+/** Link al profilo social da un link completo o da un nome utente (@nome). */
+export function socialUrl(v: string, kind: 'linkedin' | 'facebook' | 'instagram'): string {
+  const t = v.trim();
+  if (/^https?:\/\//i.test(t)) return t;
+  if (/^(www\.|[a-z]+\.com\/)/i.test(t)) return `https://${t}`;
+  const user = t.replace(/^@/, '');
+  if (kind === 'linkedin') return `https://www.linkedin.com/in/${encodeURIComponent(user)}`;
+  if (kind === 'facebook') return `https://www.facebook.com/${encodeURIComponent(user)}`;
+  return `https://www.instagram.com/${encodeURIComponent(user)}`;
 }

@@ -1,3 +1,6 @@
+import type { Prisma } from '@prisma/client';
+import { sanitizeCustomFields } from '@/lib/custom-fields';
+import { setPropertyZone } from '@/lib/street-zones';
 import { valueProperty } from '@/lib/valuation';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -26,7 +29,7 @@ export async function GET(
         opportunities: { where: { userId: session.userId } },
         ownerContact: {
           select: {
-            id: true, firstName: true, lastName: true, phone: true, phone2: true, rating: true, callStatus: true, motivation: true,
+            id: true, firstName: true, lastName: true, phone: true, phone2: true, email: true, linkedin: true, facebook: true, instagram: true, rating: true, callStatus: true, motivation: true,
             lastContactedAt: true, nextActivityAt: true, category: true,
             interactions: { orderBy: { occurredAt: 'desc' }, take: 12, select: { id: true, channel: true, outcome: true, summary: true, phoneNumber: true, occurredAt: true } },
           },
@@ -78,9 +81,15 @@ export async function PATCH(
     }
 
     const updateData: Record<string, unknown> = {};
+    let zoneResult: { street: string | null; others: number } | null = null;
     if (typeof body.privateNotes === 'string') updateData.privateNotes = body.privateNotes;
     if (typeof body.status === 'string') updateData.status = body.status;
-    if (typeof body.quartiere === 'string') updateData.quartiere = body.quartiere;
+    if (body.customFields !== undefined) updateData.customFields = (sanitizeCustomFields(body.customFields) ?? []) as unknown as Prisma.InputJsonValue;
+    // quartiere scelto a mano: si ricorda la via e, se richiesto, vale anche per gli altri immobili sulla stessa via
+    if (typeof body.quartiere === 'string' && body.quartiere.trim()) {
+      const r = await setPropertyZone(id, body.quartiere.trim(), session.userId, Boolean(body.applyToStreet));
+      zoneResult = r;
+    }
     if (typeof body.isAddressVerified === 'boolean') updateData.isAddressVerified = body.isAddressVerified;
 
     if (typeof body.price === 'number' && body.price > 0 && body.price !== existing.price) {
@@ -114,7 +123,7 @@ export async function PATCH(
       details: updateData as Record<string, string | number | boolean>,
     });
 
-    return NextResponse.json({ property: updated });
+    return NextResponse.json({ property: updated, zone: zoneResult });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

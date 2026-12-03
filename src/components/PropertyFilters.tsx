@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowUpFromLine,
@@ -675,7 +676,6 @@ export function FilterPanel({
 
   const pricePreset = PRICE_PRESETS.find((p) => p.min === filters.minPrice && p.max === filters.maxPrice);
   const sqmPreset = SQM_PRESETS.find((p) => p.min === filters.minSqm && p.max === filters.maxSqm);
-  const romaSelected = !filters.comune || filters.comune.toLowerCase() === 'roma';
 
   return (
     <div>
@@ -702,7 +702,7 @@ export function FilterPanel({
       <Section
         icon={MapPin}
         title="Dove"
-        hint="Comune, zona o municipio"
+        hint="Comune e quartiere (es. Garbatella, Olgiata)"
         active={[filters.comune, filters.quartiere, filters.municipio].filter(Boolean).length}
       >
         <select
@@ -720,22 +720,10 @@ export function FilterPanel({
           ))}
         </select>
         <ZoneCombobox value={filters.quartiere} options={options.zones} onChange={(v) => set({ quartiere: v })} />
-        {romaSelected && options.municipi.length > 0 && (
-          <select
-            value={filters.municipio}
-            onChange={(e) => set({ municipio: e.target.value })}
-            className={`w-full rounded-xl border px-3 py-2 text-sm focus:border-teal-600 focus:outline-none ${
-              filters.municipio ? 'border-teal-600 bg-teal-50 font-bold text-teal-800' : 'border-slate-200 bg-slate-50 text-slate-700'
-            }`}
-          >
-            <option value="">Tutti i municipi di Roma</option>
-            {options.municipi.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        )}
+        <Link href="/immobili/da-assegnare" className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900 hover:bg-amber-100">
+          <span>Immobili senza quartiere</span>
+          <span className="font-bold">assegnali →</span>
+        </Link>
       </Section>
 
       <Section icon={Building2} title="Tipo di immobile" hint="Puoi sceglierne più di uno" active={filters.propertyTypes.length}>

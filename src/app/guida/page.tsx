@@ -21,6 +21,7 @@ import {
   Landmark,
   Layers,
   Mail,
+  MapPin,
   PhoneCall,
   FileSignature,
   LayoutDashboard,
@@ -265,6 +266,44 @@ const SECTIONS: Section[] = [
           ]}
         />
         <Tip>L’indirizzo della pagina contiene i filtri: puoi copiarlo e mandarlo a un collega per fargli vedere la stessa ricerca.</Tip>
+      </>
+    ),
+  },
+  {
+    id: 'quartieri',
+    title: 'Quartieri e dati da completare',
+    icon: MapPin,
+    group: 'Immobili',
+    keywords: 'quartiere da assegnare via strada garbatella olgiata manuale campi personalizzati altri dati telefono email linkedin facebook instagram proprietario',
+    body: (
+      <>
+        <H>Come viene dato il quartiere</H>
+        <List
+          items={[
+            'Prima dal nome della zona scritto nell’annuncio (es. “Garbatella”, “Olgiata”).',
+            'Se manca, dalla via: per ogni via di Roma l’app conosce il quartiere (dati OpenStreetMap). Sulla scheda compare “ricavato dalla via”.',
+            'Se non riesce, l’immobile resta senza quartiere: lo trovi in “Quartieri da assegnare” (dalla ricerca: Dove → Immobili senza quartiere).',
+          ]}
+        />
+        <H>Assegnarlo a mano</H>
+        <Steps
+          items={[
+            <>
+              Apri <Go href="/immobili/da-assegnare">Quartieri da assegnare</Go>: in cima ci sono le vie con più immobili.
+            </>,
+            'Scrivi o scegli il quartiere e premi “Assegna”. Con la casella spuntata lo ricevono anche gli altri immobili della stessa via.',
+            'La via viene ricordata: i prossimi annunci su quella via avranno il quartiere in automatico. Dalla scheda immobile puoi sempre usare “cambia quartiere”.',
+          ]}
+        />
+        <H>Dati del proprietario e campi tuoi</H>
+        <List
+          items={[
+            'Nella scheda immobile, riquadro “Stato contatto” → “Dati”: nome, telefono (anche se l’annuncio non lo ha), secondo telefono, email, LinkedIn, Facebook, Instagram.',
+            'Nella scheda del contatto in Clienti, “Recapiti” → “Modifica” per gli stessi dati, più l’elenco degli immobili di sua proprietà.',
+            '“Altri dati”, su immobili e contatti: aggiungi i campi che ti servono (spese condominiali, chiavi, motivo della vendita, tempistiche…).',
+            'I venditori privati degli annunci sono in Clienti → Venditori (filtro “Privati da annunci”), collegati al loro immobile; restano anche nella ricerca immobili.',
+          ]}
+        />
       </>
     ),
   },

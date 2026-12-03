@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
+import ContactInfoPanel from '@/components/crm/ContactInfoPanel';
+import CustomFieldsPanel, { type CustomField } from '@/components/CustomFieldsPanel';
 import {
   Avatar,
   CategoryBadge,
@@ -34,7 +36,6 @@ import {
   Plus,
   Save,
   Search,
-  ShieldCheck,
   StickyNote,
   Target,
   Trash2,
@@ -61,6 +62,13 @@ interface ContactDetail {
   address: string | null;
   nextActivityAt: string | null;
   lastContactedAt: string | null;
+  phone2?: string | null;
+  linkedin?: string | null;
+  facebook?: string | null;
+  instagram?: string | null;
+  contractIntent?: string | null;
+  customFields?: CustomField[] | null;
+  ownedProperties?: Array<{ id: string; title: string; price: number; surfaceSqm: number; quartiere: string | null; comune: string; contractType: string; status: string; images: string[]; latestScore: number | null }>;
   buyerProfile: {
     id: string;
     minBudget: number | null;
@@ -397,6 +405,27 @@ function ContactDetailContent() {
               </Panel>
             )}
 
+            {(contact.ownedProperties?.length ?? 0) > 0 && (
+              <Panel title={`Immobili di sua proprietà (${contact.ownedProperties!.length})`} icon={Home}>
+                <div className="space-y-2">
+                  {contact.ownedProperties!.map((p) => (
+                    <Link key={p.id} href={`/immobili/${p.id}`} className="flex items-center gap-3 rounded-xl border border-slate-100 p-2 hover:border-teal-400 hover:bg-teal-50/40">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {p.images?.[0] ? <img src={p.images[0]} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" /> : <div className="h-12 w-16 shrink-0 rounded-lg bg-slate-100" />}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-[#0B192C]">{p.title}</p>
+                        <p className="truncate text-[11px] text-slate-500">
+                          {p.contractType === 'AFFITTO' ? 'Affitto' : 'Vendita'} · €{p.price.toLocaleString('it-IT')} · {p.surfaceSqm} mq · {p.quartiere || p.comune}
+                          {p.status === 'REMOVED' ? ' · ritirato' : ''}
+                        </p>
+                      </div>
+                      {p.latestScore != null && <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-slate-700">{p.latestScore}</span>}
+                    </Link>
+                  ))}
+                </div>
+              </Panel>
+            )}
+
             {seller && (
               <Panel title="Immobile da vendere" icon={Home}>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -608,35 +637,18 @@ function ContactDetailContent() {
               </p>
             </Panel>
 
-            <Panel title="Recapiti" icon={Phone}>
-              <div className="space-y-2">
-                {contact.phone ? (
-                  <a href={`tel:${phoneDigits(contact.phone)}`} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm font-bold text-teal-700 hover:bg-teal-50">
-                    <Phone className="h-4 w-4" /> {contact.phone}
-                  </a>
-                ) : (
-                  <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-400">Telefono non indicato</p>
-                )}
-                {contact.email ? (
-                  <a href={`mailto:${contact.email}`} className="flex items-center gap-2 break-all rounded-xl bg-slate-50 px-3 py-2.5 text-sm font-bold text-teal-700 hover:bg-teal-50">
-                    <Mail className="h-4 w-4 shrink-0" /> {contact.email}
-                  </a>
-                ) : (
-                  <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-400">Email non indicata</p>
-                )}
-              </div>
-              {contact.address && (
-                <p className="mt-2 flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" /> {contact.address}
-                </p>
-              )}
-              <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-teal-50 p-2.5 text-[11px] text-teal-900">
-                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Base giuridica: <strong>{contact.legalBasis}</strong> · in rubrica dal {new Date(contact.createdAt).toLocaleDateString('it-IT')}
-                </span>
-              </p>
-            </Panel>
+            <ContactInfoPanel contact={contact} onSaved={reload} />
+
+            <CustomFieldsPanel
+              kind="contact"
+              fields={contact.customFields}
+              onSave={async (fields) => {
+                const res = await fetch(`/api/contacts/${contact.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customFields: fields }) });
+                if (!res.ok) return 'Salvataggio non riuscito';
+                reload();
+                return null;
+              }}
+            />
 
             <Panel title="Note" icon={StickyNote}>
               <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Esigenze, preferenze, cose da ricordare…" className={inputCls} />

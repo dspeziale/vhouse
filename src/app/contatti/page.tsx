@@ -233,6 +233,7 @@ export default function ContattiPage() {
   const [rating, setRating] = useState('');
   const [due, setDue] = useState('');
   const [intent, setIntent] = useState('');
+  const [fromListings, setFromListings] = useState(false);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('nextActivityAt:asc');
   const [page, setPage] = useState(1);
@@ -256,7 +257,7 @@ export default function ContattiPage() {
     return () => clearTimeout(t);
   }, []);
 
-  const filterKey = `${q}|${group}|${rating}|${due}|${intent}|${sort}`;
+  const filterKey = `${q}|${group}|${rating}|${due}|${intent}|${fromListings}|${sort}`;
   const [lastKey, setLastKey] = useState(filterKey);
   if (lastKey !== filterKey) {
     setLastKey(filterKey);
@@ -273,6 +274,7 @@ export default function ContattiPage() {
       if (rating) params.set('rating', rating);
       if (due) params.set('due', due);
       if (intent) params.set('intent', intent);
+      if (fromListings) params.set('source', 'annunci');
       fetch(`/api/contacts?${params.toString()}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -291,7 +293,7 @@ export default function ContattiPage() {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [q, group, rating, due, intent, sort, page, reloadKey]);
+  }, [q, group, rating, due, intent, fromListings, sort, page, reloadKey]);
 
   async function setContactRating(id: string, r: string | null) {
     setContacts((list) => list.map((c) => (c.id === id ? { ...c, rating: r } : c)));
@@ -440,6 +442,14 @@ export default function ContattiPage() {
               {label}
             </button>
           ))}
+          <button
+            onClick={() => setFromListings(!fromListings)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+              fromListings ? 'border-violet-600 bg-violet-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-violet-400'
+            }`}
+          >
+            Privati da annunci
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">

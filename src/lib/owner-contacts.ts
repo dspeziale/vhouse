@@ -31,7 +31,7 @@ export function otherPhoneList(otherPhones: string | null | undefined): string[]
 export async function ensureOwnerContact(propertyId: string): Promise<string> {
   const p = await prisma.property.findUnique({
     where: { id: propertyId },
-    select: { id: true, ownerContactId: true, advertiserName: true, advertiserPhone: true, otherPhones: true, quartiere: true, comune: true, price: true, address: true, title: true },
+    select: { id: true, ownerContactId: true, advertiserName: true, advertiserPhone: true, otherPhones: true, quartiere: true, comune: true, price: true, address: true, title: true, contractType: true },
   });
   if (!p) throw new Error('NOT_FOUND');
   if (p.ownerContactId) return p.ownerContactId;
@@ -54,7 +54,7 @@ export async function ensureOwnerContact(propertyId: string): Promise<string> {
         phone2: phones[1] || null,
         category: 'PROPRIETARIO',
         leadSource: 'Annuncio immobile',
-        contractIntent: 'VENDITA',
+        contractIntent: p.contractType === 'AFFITTO' ? 'LOCAZIONE' : 'VENDITA',
         zoneOfInterest: p.quartiere || p.comune,
         address: p.address,
         callStatus: 'DA_CONTATTARE',
@@ -97,4 +97,55 @@ export async function linkPropertiesByPhone(contactIds?: string[]): Promise<numb
     }
   }
   return linked;
+}
+
+/**
+ * Tutti i venditori privati (annunci con telefono) diventano contatti in Clienti → Venditori, collegati al loro immobile:
+ * stesso telefono = stesso contatto (un privato con più annunci resta uno solo). Gli immobili già collegati non cambiano.
+ */
+export async function createPrivateOwners(onProgress?: (done: number, total: number) => void): Promise<{ properties: number; created: number; linked: number }> {
+  const contacts = await prisma.contact.findMany({ where: { OR: [{ phone: { not: null } }, { phone2: { not: null } }] }, select: { id: true, phone: true, phone2: true } });
+  const byKey = new Map<string, string>();
+  for (const c of contacts) for (const ph of [c.phone, c.phone2]) {
+    const k = phoneKey(ph);
+    if (k && !byKey.has(k)) byKey.set(k, c.id);
+  }
+  const props = await prisma.property.findMany({
+    where: { advertiserType: 'PRIVATO', ownerContactId: null, isDemoData: false, OR: [{ advertiserPhone: { not: null } }, { otherPhones: { not: null } }] },
+    select: { id: true, advertiserName: true, advertiserPhone: true, otherPhones: true, quartiere: true, comune: true, price: true, address: true, contractType: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  const out = { properties: props.length, created: 0, linked: 0 };
+  for (const [i, p] of props.entries()) {
+    const phones = [p.advertiserPhone, ...otherPhoneList(p.otherPhones)].filter(Boolean) as string[];
+    const keys = phones.map((x) => phoneKey(x)).filter(Boolean) as string[];
+    let contactId = keys.map((k) => byKey.get(k)).find(Boolean) ?? null;
+    if (!contactId) {
+      const name = (p.advertiserName || '').trim();
+      const [first, ...rest] = name ? name.split(/\s+/) : ['Proprietario'];
+      const c = await prisma.contact.create({
+        data: {
+          firstName: first || 'Proprietario',
+          lastName: rest.join(' ') || (name ? '' : p.quartiere || p.comune),
+          phone: phones[0] || null,
+          phone2: phones[1] || null,
+          category: 'PROPRIETARIO',
+          leadSource: 'Annuncio privato',
+          contractIntent: p.contractType === 'AFFITTO' ? 'LOCAZIONE' : 'VENDITA',
+          zoneOfInterest: p.quartiere || p.comune,
+          address: p.address,
+          callStatus: 'DA_CONTATTARE',
+          sellerProfile: { create: { propertyZone: p.quartiere || p.comune, askingExpectation: p.price || null, propertyAddress: p.address } },
+        },
+        select: { id: true },
+      });
+      contactId = c.id;
+      out.created++;
+      for (const k of keys) if (!byKey.has(k)) byKey.set(k, contactId);
+    }
+    await prisma.property.update({ where: { id: p.id }, data: { ownerContactId: contactId } });
+    out.linked++;
+    if (onProgress && i % 100 === 0) onProgress(i + 1, props.length);
+  }
+  return out;
 }

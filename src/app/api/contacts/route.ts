@@ -43,6 +43,7 @@ export async function GET(req: Request) {
     const rating = params.get('rating');
     const due = params.get('due'); // 'today' | 'overdue'
     const intent = params.get('intent'); // VENDITA | LOCAZIONE
+    const fromListings = params.get('source') === 'annunci'; // venditori privati presi dagli annunci
     const q = params.get('q')?.trim();
 
     const categories = category ? [category] : group && CATEGORY_GROUPS[group] ? CATEGORY_GROUPS[group] : null;
@@ -70,6 +71,7 @@ export async function GET(req: Request) {
       ...base,
       ...(rating ? { rating: rating === 'none' ? null : rating } : {}),
       ...(intent === 'VENDITA' || intent === 'LOCAZIONE' ? { contractIntent: intent } : {}),
+      ...(fromListings ? { leadSource: { in: ['Annuncio privato', 'Annuncio immobile'] } } : {}),
       ...(due === 'today' ? { nextActivityAt: { lte: endOfToday } } : due === 'overdue' ? { nextActivityAt: { lt: startOfToday } } : {}),
     };
 

@@ -69,7 +69,7 @@ export async function POST(req: Request, { params }: Ctx) {
         ...(nextActivityAt !== undefined ? { nextActivityAt } : {}),
       },
       select: {
-        id: true, firstName: true, lastName: true, phone: true, phone2: true, rating: true, callStatus: true, motivation: true, lastContactedAt: true, nextActivityAt: true, category: true,
+        id: true, firstName: true, lastName: true, phone: true, phone2: true, email: true, linkedin: true, facebook: true, instagram: true, rating: true, callStatus: true, motivation: true, lastContactedAt: true, nextActivityAt: true, category: true,
         interactions: { orderBy: { occurredAt: 'desc' }, take: 12, select: { id: true, channel: true, outcome: true, summary: true, phoneNumber: true, occurredAt: true } },
       },
     });

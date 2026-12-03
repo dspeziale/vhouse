@@ -10,6 +10,8 @@ import ListingDocumentsCard, { type ListingDocument } from '@/components/Listing
 import AuctionDetailsCard from '@/components/AuctionDetailsCard';
 import PropertyNav from '@/components/PropertyNav';
 import ValuationStrip from '@/components/ValuationStrip';
+import CustomFieldsPanel, { type CustomField } from '@/components/CustomFieldsPanel';
+import ZonePicker from '@/components/ZonePicker';
 import OwnerCallPanel, { type OwnerContactInfo } from '@/components/OwnerCallPanel';
 import type { Valuation } from '@/lib/valuation';
 import type { AuctionDetails } from '@/lib/connectors/auction-extract';
@@ -84,6 +86,8 @@ interface PropertyDetail {
   soldAt?: string | null;
   auctionDetails?: AuctionDetails | null;
   ownerContact?: OwnerContactInfo | null;
+  customFields?: CustomField[] | null;
+  quartiereSource?: string | null;
   images: string[];
   contractType: 'VENDITA' | 'AFFITTO';
   advertiserType: 'AGENZIA' | 'PRIVATO';
@@ -272,6 +276,7 @@ function PropertyDetailContent() {
   const [property, setProperty] = useState<PropertyDetail | null>(null);
   const [comparables, setComparables] = useState<Comparable[]>([]);
   const [valuation, setValuation] = useState<Valuation | null>(null);
+  const [zoneOpen, setZoneOpen] = useState(false);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
@@ -425,11 +430,34 @@ function PropertyDetailContent() {
                   )}
                 </div>
                 <h1 className="text-xl font-extrabold leading-tight tracking-tight text-white sm:text-2xl">{title}</h1>
-                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-slate-300">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-slate-300">
                   <MapPin className="h-4 w-4 shrink-0 text-teal-300" />
                   {place}
                   {property.municipio ? ` · ${property.municipio}` : ''}
-                </p>
+                  {property.comune === 'Roma' && !property.quartiere && (
+                    <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-950">Quartiere da assegnare</span>
+                  )}
+                  {property.quartiereSource === 'STRADA' && <span className="text-[11px] text-slate-400">(ricavato dalla via)</span>}
+                  {property.comune === 'Roma' && (
+                    <button onClick={() => setZoneOpen((o) => !o)} className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-teal-200 underline-offset-2 hover:underline">
+                      {property.quartiere ? 'cambia quartiere' : 'assegna'}
+                    </button>
+                  )}
+                </div>
+                {zoneOpen && (
+                  <div className="mt-2 inline-block rounded-xl bg-white p-2.5">
+                    <ZonePicker
+                      propertyId={property.id}
+                      initial={property.quartiere || ''}
+                      sameStreet={-1}
+                      onSaved={(q, others) => {
+                        setZoneOpen(false);
+                        setMsg(`Quartiere “${q}” assegnato${others ? ` (anche ad altri ${others} immobili sulla stessa via)` : ''}.`);
+                        reload();
+                      }}
+                    />
+                  </div>
+                )}
 
                 <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-3">
                   <div>
@@ -754,6 +782,17 @@ function PropertyDetailContent() {
           {/* Colonna laterale */}
           <aside className="space-y-6 lg:sticky lg:top-20">
             {property.auctionDetails && <AuctionDetailsCard details={property.auctionDetails} />}
+
+            <CustomFieldsPanel
+              kind="property"
+              fields={property.customFields}
+              onSave={async (fields) => {
+                const res = await fetch(`/api/properties/${property.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customFields: fields }) });
+                if (!res.ok) return 'Salvataggio non riuscito';
+                setProperty((p) => (p ? { ...p, customFields: fields } : p));
+                return null;
+              }}
+            />
 
             <ListingDocumentsCard listings={property.listings} />
 

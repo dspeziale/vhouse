@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { isRating, nextRecall } from '@/lib/contact-rating';
+import { sanitizeCustomFields } from '@/lib/custom-fields';
+import type { Prisma } from '@prisma/client';
 
 export async function GET(
   _req: Request,
@@ -24,6 +26,10 @@ export async function GET(
           },
         },
         sellerProfile: true,
+        ownedProperties: {
+          select: { id: true, title: true, price: true, surfaceSqm: true, quartiere: true, comune: true, contractType: true, status: true, images: true, latestScore: true },
+          take: 20,
+        },
         interactions: {
           include: { user: { select: { name: true } } },
           orderBy: { occurredAt: 'desc' },
@@ -86,7 +92,15 @@ export async function PATCH(
       data: {
         ...(typeof body.notes === 'string' ? { notes: body.notes } : {}),
         ...(typeof body.commercialStatus === 'string' ? { commercialStatus: body.commercialStatus } : {}),
-        ...(typeof body.phone === 'string' ? { phone: body.phone } : {}),
+        ...(typeof body.phone === 'string' ? { phone: body.phone.trim() || null } : {}),
+        ...(typeof body.phone2 === 'string' ? { phone2: body.phone2.trim() || null } : {}),
+        ...(typeof body.firstName === 'string' && body.firstName.trim() ? { firstName: body.firstName.trim().slice(0, 80) } : {}),
+        ...(typeof body.lastName === 'string' ? { lastName: body.lastName.trim().slice(0, 80) } : {}),
+        ...(typeof body.linkedin === 'string' ? { linkedin: body.linkedin.trim().slice(0, 300) || null } : {}),
+        ...(typeof body.facebook === 'string' ? { facebook: body.facebook.trim().slice(0, 300) || null } : {}),
+        ...(typeof body.instagram === 'string' ? { instagram: body.instagram.trim().slice(0, 300) || null } : {}),
+        ...(typeof body.contractIntent === 'string' ? { contractIntent: ['VENDITA', 'LOCAZIONE'].includes(body.contractIntent) ? body.contractIntent : null } : {}),
+        ...(body.customFields !== undefined ? { customFields: (sanitizeCustomFields(body.customFields) ?? []) as unknown as Prisma.InputJsonValue } : {}),
         ...(typeof body.email === 'string' ? { email: body.email } : {}),
         ...(typeof body.address === 'string' ? { address: body.address } : {}),
         ...(typeof body.zoneOfInterest === 'string' ? { zoneOfInterest: body.zoneOfInterest } : {}),

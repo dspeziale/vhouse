@@ -1,3 +1,5 @@
+import { assignZonesFromStreets } from '@/lib/street-zones';
+import { createPrivateOwners } from '@/lib/owner-contacts';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 import { buildDedupFingerprint, computeDedupConfidence } from '@/lib/dedup';
@@ -312,6 +314,12 @@ export async function ingestPropertiesForSource(
       console.error('Import item error:', err);
       errors++;
     }
+  }
+
+  // Immobili nuovi senza quartiere: si prova dalla via; privati con telefono → contatto in Clienti → Venditori
+  if (createdIds.length) {
+    await assignZonesFromStreets(createdIds).catch((err) => console.error('Quartiere dalla via fallito:', err));
+    await createPrivateOwners().catch((err) => console.error('Contatti venditori privati falliti:', err));
   }
 
   // Abbinamenti automatici: profili acquirente, ricerche salvate, nuove opportunità

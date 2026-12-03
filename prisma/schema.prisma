@@ -252,6 +252,10 @@ model Property {
   saleDeeds     SaleDeed[]
   // proprietario (contatto CRM): stato delle chiamate, classe e richiami in testata alla scheda
   ownerContactId String?  @map("owner_contact_id")
+  // campi aggiunti a mano: [{ label, value }]
+  customFields   Json?    @map("custom_fields")
+  // da dove viene il quartiere: ANNUNCIO (testo), STRADA (via → quartiere), MANUALE
+  quartiereSource String? @map("quartiere_source")
   ownerContact   Contact? @relation("PropertyOwner", fields: [ownerContactId], references: [id], onDelete: SetNull)
   favorites     Favorite[]
   opportunities Opportunity[]
@@ -440,6 +444,12 @@ model Contact {
   phone              String?
   // secondo numero (es. "tel 2" dell'annuncio)
   phone2             String?
+  // profili social (link o nome utente)
+  linkedin           String?
+  facebook           String?
+  instagram          String?
+  // campi aggiunti a mano: [{ label, value }]
+  customFields       Json?           @map("custom_fields")
   email              String?
   category           ContactCategory @default(POTENZIALE_VENDITORE)
   zoneOfInterest     String?         @map("zone_of_interest")
@@ -816,4 +826,17 @@ model SaleDeed {
   @@index([propertyId])
   @@index([street])
   @@map("sale_deeds")
+}
+
+// Via → quartiere: dalle strade OpenStreetMap e dalle assegnazioni fatte a mano (che hanno la precedenza)
+model StreetZone {
+  id        String   @id @default(cuid())
+  street    String   @unique // via normalizzata, senza "via/viale/piazza…"
+  quartiere String
+  source    String   @default("MANUALE") // MANUALE | OSM
+  createdById String? @map("created_by_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("street_zones")
 }
