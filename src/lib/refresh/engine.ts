@@ -29,6 +29,8 @@ export const DEFAULT_REFRESH_SEEDS = [
   'https://www.astegiudiziarie.it/',
   'https://www.fallcoaste.it/',
   'https://www.asteannunci.it/',
+  // aste e vendite da procedure (Abilio): incluso su decisione dell'amministratore, con avviso sui termini d'uso
+  'https://www.quimmo.it/',
   'https://www.casearomare.it/properties',
   'https://www.casediromaimmobiliare.it/',
   'https://www.romagruppoimmobiliare.it/',

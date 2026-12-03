@@ -39,6 +39,8 @@ const BLOCKED_PORTAL_DOMAINS = [
 const TOS_RESTRICTED_DOMAINS: Record<string, string> = {
   'engelvoelkers.com':
     "I termini d'uso di Engel & Völkers vietano la lettura/estrazione automatizzata dei contenuti.",
+  'quimmo.it':
+    "I termini d'uso di Quimmo (Abilio) vietano la riproduzione anche parziale del sito senza autorizzazione scritta (verificati il 03/12/2026).",
   'immobildream.it':
     "Le condizioni d'uso di Immobildream vietano l'uso dei dati degli immobili per finalità professionali.",
 };

@@ -347,7 +347,12 @@ export function extractPropertiesFromBody(
     } catch {
       // foto non estraibili
     }
-    if (AUCTION_HOST_RE.test(parsed.hostname)) {
+    // Quimmo pubblica sia aste sia vendite dirette: le aste hanno il titolo che comincia con "Asta"
+    if (/(^|\.)quimmo\.it$/i.test(parsed.hostname)) {
+      const t = items[0].title.replace(/^\[ASTA\]\s*/i, '');
+      items[0].title = /^asta\b/i.test(t) ? `[ASTA] ${t.replace(/^asta\s+/i, '')}` : t;
+    }
+    if (AUCTION_HOST_RE.test(parsed.hostname) || items[0].title.startsWith('[ASTA]')) {
       try {
         const documents = extractListingDocuments(body, parsed);
         if (documents.length) items[0].documents = documents;
