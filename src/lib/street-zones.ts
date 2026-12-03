@@ -12,18 +12,29 @@ import { splitAddress } from './deeds/normalize';
 const STREET_RE =
   /\b(via|viale|v\.\s?le|piazza|p\.\s?zza|piazzale|largo|l\.\s?go|corso|c\.\s?so|vicolo|lungotevere|circonvallazione|borgo|salita|clivo|strada|passeggiata|galleria)\s+([^,;|()\n–—-]{3,60})/i;
 
-/** Via dal testo dell'annuncio (indirizzo o titolo): "Bilocale in Via del Casaletto 12, Roma" → "del casaletto". */
-export function streetKeyFromText(...texts: (string | null | undefined)[]): string | null {
+/**
+ * Via dal testo dell'annuncio (indirizzo o titolo): "Bilocale in Via del Casaletto 12, Roma" → "del casaletto".
+ * truncated: il nome è tagliato dai puntini ("via Giuseppe.... Ottimo stato"), quindi è solo l'inizio della via.
+ */
+export function streetFromText(...texts: (string | null | undefined)[]): { street: string; truncated: boolean } | null {
   for (const t of texts) {
     if (!t) continue;
     const m = STREET_RE.exec(t);
     if (!m) continue;
+    const cut = /\.{2,}|…/.exec(m[2]);
+    const raw = cut ? m[2].slice(0, cut.index) : m[2];
     // "Via Mar della Cina a Roma", "Via Tuscolana zona Cinecittà": via senza le parole che la seguono
-    const name = m[2].replace(/\s+(zona|vicino|presso|nei pressi|angolo|ang\.|altezza|quartiere|in|a)\b.*$/i, '');
+    const name = raw.replace(/\s+(zona|vicino|presso|nei pressi|angolo|ang\.|altezza|quartiere|in|a)\b.*$/i, '');
     const { street } = splitAddress(`${m[1]} ${name}`);
-    if (street && street.length >= 3) return street;
+    if (street && street.length >= 3) return { street, truncated: !!cut };
   }
   return null;
+}
+
+/** Via completa dal testo dell'annuncio; null se manca o se il nome è troncato. */
+export function streetKeyFromText(...texts: (string | null | undefined)[]): string | null {
+  const s = streetFromText(...texts);
+  return s && !s.truncated ? s.street : null;
 }
 
 let osmCache: Record<string, string> | null = null;
@@ -53,6 +64,18 @@ export async function zoneForStreet(street: string, manual?: Map<string, string>
   return o ? { quartiere: o, source: 'OSM', street } : null;
 }
 
+/** Inizio di via troncato: vale solo se tutte le vie che cominciano così stanno nello stesso quartiere. */
+export function zoneForStreetPrefix(prefix: string): string | null {
+  const osm = osmStreets();
+  let zone: string | null = null;
+  for (const key in osm) {
+    if (key !== prefix && !key.startsWith(prefix + ' ')) continue;
+    if (zone && osm[key] !== zone) return null;
+    zone = osm[key];
+  }
+  return zone;
+}
+
 /** Zona in anagrafica (Location) con lo stesso nome, per OMI e municipio. */
 async function locationFor(quartiere: string) {
   return prisma.location.findFirst({ where: { name: { equals: quartiere, mode: 'insensitive' } }, select: { id: true, municipio: true } });
@@ -71,12 +94,18 @@ export async function assignZonesFromStreets(onlyIds?: string[]): Promise<{ chec
   const out = { checked: props.length, assigned: 0, noStreet: 0, unknownStreet: 0 };
   const locCache = new Map<string, { id: string; municipio: string | null } | null>();
   for (const p of props) {
-    const street = streetKeyFromText(p.address, p.title);
-    if (!street) {
+    const found = streetFromText(p.address, p.title);
+    if (!found) {
       out.noStreet++;
       continue;
     }
-    const g = await zoneForStreet(street, manual);
+    let g: ZoneGuess | null;
+    if (found.truncated) {
+      const z = zoneForStreetPrefix(found.street);
+      g = z ? { quartiere: z, source: 'OSM', street: found.street } : null;
+    } else {
+      g = await zoneForStreet(found.street, manual);
+    }
     if (!g) {
       out.unknownStreet++;
       continue;
