@@ -18,7 +18,9 @@ export function streetKeyFromText(...texts: (string | null | undefined)[]): stri
     if (!t) continue;
     const m = STREET_RE.exec(t);
     if (!m) continue;
-    const { street } = splitAddress(`${m[1]} ${m[2]}`);
+    // "Via Mar della Cina a Roma", "Via Tuscolana zona Cinecittà": via senza le parole che la seguono
+    const name = m[2].replace(/\s+(zona|vicino|presso|nei pressi|angolo|ang\.|altezza|quartiere|in|a)\b.*$/i, '');
+    const { street } = splitAddress(`${m[1]} ${name}`);
     if (street && street.length >= 3) return street;
   }
   return null;
