@@ -88,7 +88,13 @@ export async function GET(req: Request) {
 export async function PUT() {
   try {
     const session = await requireAuth(['ADMIN', 'AGENT']);
-    const ids = (await prisma.saleDeed.findMany({ where: { matchStatus: { in: ['NONE', 'REVIEW', 'AUTO'] } }, select: { id: true } })).map((d) => d.id);
+    // solo atti con via o CAP: quelli senza indirizzo (valori dichiarati AdE) sono prezzi di zona
+    const ids = (
+      await prisma.saleDeed.findMany({
+        where: { matchStatus: { in: ['NONE', 'REVIEW', 'AUTO'] }, OR: [{ street: { not: null } }, { cap: { not: null } }] },
+        select: { id: true },
+      })
+    ).map((d) => d.id);
     const result = await matchDeeds(ids);
     await logAudit({ userId: session.userId, action: 'REMATCH_DEEDS', entityType: 'SALE_DEED', details: { ...result, checked: ids.length } });
     return NextResponse.json({ checked: ids.length, ...result });

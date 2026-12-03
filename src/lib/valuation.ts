@@ -106,8 +106,12 @@ export function omiFactors(p: PropertyForValuation): ValuationFactor[] {
 const round = (n: number, step = 1000) => Math.round(n / step) * step;
 const pct = (price: number, value: number) => Math.round(((price - value) / value) * 1000) / 10;
 
+// quotazioni OMI della zona e atti di vendita sono valori residenziali: terreni, negozi, uffici e stabili non si confrontano
+const RESIDENTIAL_TYPES = new Set(['APPARTAMENTO', 'ATTICO', 'VILLA', 'VILLINO', 'LOFT']);
+
 export async function valueProperty(p: PropertyForValuation): Promise<Valuation | null> {
   if (p.contractType !== 'VENDITA' || !p.surfaceSqm || p.surfaceSqm < 10 || !p.price) return null;
+  if (!RESIDENTIAL_TYPES.has(p.propertyType)) return null;
   const v: Valuation = { surfaceSqm: p.surfaceSqm, askingPrice: p.price, notes: [] };
 
   const minSqm = p.location?.omiMinSqm;
