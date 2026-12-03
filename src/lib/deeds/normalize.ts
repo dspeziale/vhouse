@@ -18,7 +18,8 @@ export const DEED_FIELDS = [
 ] as const;
 
 export type DeedField = (typeof DEED_FIELDS)[number]['key'];
-export type DeedRow = Partial<Record<DeedField, string>>;
+/** sourceId: codice univoco dell'atto nella fonte (non mostrato nell'abbinamento colonne) */
+export type DeedRow = Partial<Record<DeedField | 'sourceId', string>>;
 
 export interface NormalizedDeed {
   fingerprint: string;
@@ -117,9 +118,14 @@ export function normalizeDeedRow(row: DeedRow): { deed?: NormalizedDeed; skip?: 
   const { street, civic } = address ? splitAddress(address, row.civic) : { street: null, civic: row.civic?.trim() || null };
   const cap = /\b(\d{5})\b/.exec(row.cap || address || '')?.[1] ?? null;
   const comune = row.comune?.trim() ? row.comune.trim().replace(/\s+/g, ' ') : 'Roma';
+  // con un codice dell'atto (es. id della consultazione AdE) l'impronta è il codice: atti diversi con stessi mese, prezzo e mq restano distinti
   const fingerprint = crypto
     .createHash('sha1')
-    .update([deedDate.toISOString().slice(0, 10), normText(comune), street || '', civic || '', Math.round(price), Math.round(surfaceSqm || 0)].join('|'))
+    .update(
+      row.sourceId?.trim()
+        ? `src|${row.sourceId.trim()}`
+        : [deedDate.toISOString().slice(0, 10), normText(comune), street || '', civic || '', Math.round(price), Math.round(surfaceSqm || 0)].join('|')
+    )
     .digest('hex');
   return {
     deed: {

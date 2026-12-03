@@ -9,7 +9,7 @@ import { matchDeeds } from '@/lib/deeds/match';
 export const maxDuration = 300;
 
 const cell = z.union([z.string(), z.number()]).optional();
-const rowSchema = z.object(Object.fromEntries(DEED_FIELDS.map((f) => [f.key, cell])) as Record<string, typeof cell>);
+const rowSchema = z.object({ ...(Object.fromEntries(DEED_FIELDS.map((f) => [f.key, cell])) as Record<string, typeof cell>), sourceId: cell });
 const bodySchema = z.union([
   z.object({ batch: z.string().min(4).max(60), fileName: z.string().max(200).optional(), rows: z.array(rowSchema).min(1).max(500) }),
   z.object({ finalize: z.literal(true), batch: z.string().min(4).max(60), fileName: z.string().max(200).optional(), totals: z.record(z.string(), z.number()).optional() }),
@@ -78,6 +78,9 @@ export async function POST(req: Request) {
     const duplicates = normalized.length - fresh.length;
 
     const createdIds: string[] = [];
+    // atti senza indirizzo e senza CAP (es. valori dichiarati AdE): restano prezzi di zona, non si abbinano agli annunci
+    // (solo zona, superficie e prezzo darebbero abbinamenti a caso)
+    const toMatch: string[] = [];
     for (const d of fresh) {
       const created = await prisma.saleDeed.create({
         data: {
@@ -90,8 +93,10 @@ export async function POST(req: Request) {
         select: { id: true },
       });
       createdIds.push(created.id);
+      if (d.street || d.cap) toMatch.push(created.id);
     }
-    const match = createdIds.length ? await matchDeeds(createdIds) : { auto: 0, review: 0, none: 0 };
+    const match = toMatch.length ? await matchDeeds(toMatch) : { auto: 0, review: 0, none: 0 };
+    match.none += createdIds.length - toMatch.length;
     return NextResponse.json({ created: createdIds.length, duplicates, skipped, ...match });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
