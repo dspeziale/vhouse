@@ -45,6 +45,7 @@ export interface Valuation {
 }
 
 type PropertyForValuation = Pick<Property, 'price' | 'surfaceSqm' | 'condition' | 'floor' | 'energyClass' | 'propertyType' | 'contractType' | 'locationId'> & {
+  title?: string;
   features: PropertyFeature | null;
   location: Pick<Location, 'omiMinSqm' | 'omiMaxSqm' | 'omiSemester' | 'name'> | null;
 };
@@ -107,11 +108,19 @@ const round = (n: number, step = 1000) => Math.round(n / step) * step;
 const pct = (price: number, value: number) => Math.round(((price - value) / value) * 1000) / 10;
 
 // quotazioni OMI della zona e atti di vendita sono valori residenziali: terreni, negozi, uffici e stabili non si confrontano
-const RESIDENTIAL_TYPES = new Set(['APPARTAMENTO', 'ATTICO', 'VILLA', 'VILLINO', 'LOFT']);
+// (molte case sono classificate ALTRO: per quelle decide il titolo)
+const NON_RESIDENTIAL_TYPES = new Set(['TERRENO', 'NEGOZIO', 'UFFICIO', 'STABILE']);
+const NON_RESIDENTIAL_TITLE =
+  /\bter\.|\b(terren[oi]|lott[oi]|box|garage|autorimessa|posto auto|cantin[ae]|magazzin[oi]|deposit[oi]|negozi?o?|locale commerciale|capannone|laboratorio|ufficio|azienda)\b/i;
 
 export async function valueProperty(p: PropertyForValuation): Promise<Valuation | null> {
   if (p.contractType !== 'VENDITA' || !p.surfaceSqm || p.surfaceSqm < 10 || !p.price) return null;
-  if (!RESIDENTIAL_TYPES.has(p.propertyType)) return null;
+  if (NON_RESIDENTIAL_TYPES.has(p.propertyType)) return null;
+  if (p.propertyType === 'ALTRO' && p.title) {
+    // "Trilocale con posto auto": la casa vale, il posto auto è solo una dotazione
+    const head = p.title.split(/\s+(con|e|più|\+)\s+/i)[0];
+    if (NON_RESIDENTIAL_TITLE.test(head) && !/\b(appartament|attico|villa|villino|locali|bilocale|trilocale|quadrilocale|monolocale|casa)\b/i.test(head)) return null;
+  }
   const v: Valuation = { surfaceSqm: p.surfaceSqm, askingPrice: p.price, notes: [] };
 
   const minSqm = p.location?.omiMinSqm;
