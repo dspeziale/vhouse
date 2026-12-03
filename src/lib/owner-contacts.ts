@@ -103,7 +103,11 @@ export async function linkPropertiesByPhone(contactIds?: string[]): Promise<numb
  * Tutti i venditori privati (annunci con telefono) diventano contatti in Clienti → Venditori, collegati al loro immobile:
  * stesso telefono = stesso contatto (un privato con più annunci resta uno solo). Gli immobili già collegati non cambiano.
  */
-export async function createPrivateOwners(onProgress?: (done: number, total: number) => void): Promise<{ properties: number; created: number; linked: number }> {
+export async function createPrivateOwners(
+  onProgress?: (done: number, total: number) => void,
+  /** anche gli annunci senza telefono: un contatto per annuncio, il telefono si aggiunge a mano */
+  includeNoPhone = false
+): Promise<{ properties: number; created: number; linked: number }> {
   const contacts = await prisma.contact.findMany({ where: { OR: [{ phone: { not: null } }, { phone2: { not: null } }] }, select: { id: true, phone: true, phone2: true } });
   const byKey = new Map<string, string>();
   for (const c of contacts) for (const ph of [c.phone, c.phone2]) {
@@ -111,8 +115,8 @@ export async function createPrivateOwners(onProgress?: (done: number, total: num
     if (k && !byKey.has(k)) byKey.set(k, c.id);
   }
   const props = await prisma.property.findMany({
-    where: { advertiserType: 'PRIVATO', ownerContactId: null, isDemoData: false, OR: [{ advertiserPhone: { not: null } }, { otherPhones: { not: null } }] },
-    select: { id: true, advertiserName: true, advertiserPhone: true, otherPhones: true, quartiere: true, comune: true, price: true, address: true, contractType: true },
+    where: { advertiserType: 'PRIVATO', ownerContactId: null, isDemoData: false, ...(includeNoPhone ? {} : { OR: [{ advertiserPhone: { not: null } }, { otherPhones: { not: null } }] }) },
+    select: { id: true, advertiserName: true, advertiserPhone: true, otherPhones: true, quartiere: true, comune: true, price: true, address: true, contractType: true, title: true },
     orderBy: { createdAt: 'asc' },
   });
   const out = { properties: props.length, created: 0, linked: 0 };
@@ -135,6 +139,7 @@ export async function createPrivateOwners(onProgress?: (done: number, total: num
           zoneOfInterest: p.quartiere || p.comune,
           address: p.address,
           callStatus: 'DA_CONTATTARE',
+          ...(phones.length ? {} : { notes: `Nessun telefono nell’annuncio “${p.title.slice(0, 120)}”: aggiungilo quando lo trovi.` }),
           sellerProfile: { create: { propertyZone: p.quartiere || p.comune, askingExpectation: p.price || null, propertyAddress: p.address } },
         },
         select: { id: true },

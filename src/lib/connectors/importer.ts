@@ -319,7 +319,7 @@ export async function ingestPropertiesForSource(
   // Immobili nuovi senza quartiere: si prova dalla via; privati con telefono → contatto in Clienti → Venditori
   if (createdIds.length) {
     await assignZonesFromStreets(createdIds).catch((err) => console.error('Quartiere dalla via fallito:', err));
-    await createPrivateOwners().catch((err) => console.error('Contatti venditori privati falliti:', err));
+    await createPrivateOwners(undefined, true).catch((err) => console.error('Contatti venditori privati falliti:', err));
   }
 
   // Abbinamenti automatici: profili acquirente, ricerche salvate, nuove opportunità
