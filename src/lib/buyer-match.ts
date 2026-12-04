@@ -1,4 +1,5 @@
 import { MUST_HAVE } from './client-request';
+import { isBareOwnership } from './bare-ownership';
 
 /**
  * Compatibilità tra la richiesta di un cliente (profilo acquirente) e un immobile: punteggio 0–100 e motivi leggibili.
@@ -181,12 +182,14 @@ export function scoreMatch(b: BuyerCriteria, p: MatchProperty, opts: { widen?: b
     score += Math.round((15 * got) / wanted.length);
   } else score += 10;
 
-  // segnali utili all'agente
-  if (p.zoneDeviationPct !== null && p.zoneDeviationPct <= -10) {
+  // segnali utili all'agente (la nuda proprietà costa meno per l'usufrutto: non è un affare)
+  const bare = isBareOwnership(p.title, p.description);
+  if (bare) reasons.push({ tone: 'info', label: 'Nuda proprietà' });
+  if (!bare && p.zoneDeviationPct !== null && p.zoneDeviationPct <= -10) {
     score += 5;
     reasons.push({ tone: 'info', label: `Affare: ${Math.round(p.zoneDeviationPct)}% sul mercato` });
   }
-  if (b.isInvestor && p.zoneDeviationPct !== null && p.zoneDeviationPct <= -15) score += 5;
+  if (!bare && b.isInvestor && p.zoneDeviationPct !== null && p.zoneDeviationPct <= -15) score += 5;
   if (p.advertiserType === 'PRIVATO') reasons.push({ tone: 'info', label: 'Privato' });
   if (p.title.startsWith('[ASTA]')) reasons.push({ tone: 'info', label: 'Asta' });
   if (p.title.startsWith('[PREASTA]')) reasons.push({ tone: 'info', label: 'Preasta' });

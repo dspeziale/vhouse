@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { BARE_OWNERSHIP_WHERE } from './bare-ownership';
 
 /**
  * Costruisce il filtro Prisma degli immobili a partire dai parametri di ricerca.
@@ -111,6 +112,9 @@ export function buildPropertyWhere(
   // preaste: acquisto prima dell'asta (saldo e stralcio)
   if (flag('onlyPreAuctions')) and.push({ title: { startsWith: '[PREASTA]' } });
   if (flag('excludeAuctions')) and.push({ NOT: { title: { startsWith: '[ASTA]' } } });
+  // nuda proprietà (riconosciuta dal testo): solo queste, oppure escluse
+  if (flag('onlyBareOwnership')) and.push(BARE_OWNERSHIP_WHERE);
+  if (flag('excludeBareOwnership')) and.push({ NOT: BARE_OWNERSHIP_WHERE });
   // stato del contatto con il proprietario
   const call = get('callStatus')?.toUpperCase();
   if (call === 'DA_CONTATTARE') and.push({ OR: [{ ownerContactId: null }, { ownerContact: { callStatus: { in: ['DA_CONTATTARE'] } } }, { ownerContact: { callStatus: null } }] });

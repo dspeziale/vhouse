@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Bookmark, Building2, Clock, FileText, Gavel, MapPin, Phone, Sparkles, TrendingDown } from 'lucide-react';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import PropertyPhoto from '@/components/PropertyPhoto';
+import { isBareOwnership } from '@/lib/bare-ownership';
 
 const CALL_LABEL: Record<string, string> = {
   DA_CONTATTARE: 'Da contattare',
@@ -29,6 +30,7 @@ const CALL_TONE: Record<string, string> = {
 export interface PropertyItem {
   id: string;
   title: string;
+  description?: string | null;
   propertyType: string;
   price: number;
   surfaceSqm: number;
@@ -119,6 +121,7 @@ export default function PropertyCard({
   const isFav = p.favorites.length > 0;
   const isAuction = p.title.startsWith('[ASTA]');
   const isPreAuction = p.title.startsWith('[PREASTA]');
+  const isBare = isBareOwnership(p.title, p.description);
   const title = p.title.replace(/^\[(PRE)?ASTA\]\s*/, '');
   const isNew = now > 0 && now - new Date(p.createdAt).getTime() < 7 * 86400000;
   const docs = p.listings.reduce((n, l) => n + (l.documents?.length || 0), 0);
@@ -162,6 +165,11 @@ export default function PropertyCard({
               )}
               {isPreAuction && (
                 <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange-800">Preasta</span>
+              )}
+              {isBare && (
+                <span className="rounded-md bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-800" title="Nuda proprietà: c'è un usufrutto, il prezzo non è confrontabile con il mercato">
+                  Nuda proprietà
+                </span>
               )}
               {isAuction && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">

@@ -14,6 +14,7 @@ import CustomFieldsPanel, { type CustomField } from '@/components/CustomFieldsPa
 import ZonePicker from '@/components/ZonePicker';
 import OwnerCallPanel, { type OwnerContactInfo } from '@/components/OwnerCallPanel';
 import type { Valuation } from '@/lib/valuation';
+import { isBareOwnership } from '@/lib/bare-ownership';
 import type { AuctionDetails } from '@/lib/connectors/auction-extract';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import PhotoGallery from '@/components/PhotoGallery';
@@ -419,6 +420,11 @@ function PropertyDetailContent() {
                   )}
                   {isPreAuction && (
                     <span className="rounded-md bg-orange-400 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-orange-950">Preasta · prima dell’asta</span>
+                  )}
+                  {isBareOwnership(property.title, property.description) && (
+                    <span className="rounded-md bg-sky-300 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-sky-950" title="C'è un usufrutto: chi compra ottiene la piena proprietà solo alla fine dell'usufrutto. Il prezzo non è confrontabile con il mercato.">
+                      Nuda proprietà · con usufrutto
+                    </span>
                   )}
                   {isAuction && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-950">

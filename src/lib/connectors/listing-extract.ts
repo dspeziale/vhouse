@@ -413,7 +413,10 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
   const metaForRights =
     html.match(/<meta[^>]+(?:property=["']og:description["']|name=["']description["'])[^>]+content=["']([^"']+)["']/i)?.[1] || '';
   const rightsText = `${title} ${decodeEntities(metaForRights)} ${htmlToText(html.slice(Math.max(0, h1Match?.index ?? 0))).slice(0, 700)}`;
-  if (/nuda propriet|diritto di superfic?i?e|usufrutto/i.test(rightsText)) return { ok: false, reason: 'diritto parziale' };
+  // la nuda proprietà si tiene (marcata nella descrizione); si scartano diritto di superficie e vendita del solo usufrutto
+  const bareOwnership = /nuda[\s-]+propriet/i.test(rightsText);
+  if (/diritto di superfic?i?e/i.test(rightsText)) return { ok: false, reason: 'diritto parziale' };
+  if (!bareOwnership && /usufrutto/i.test(rightsText)) return { ok: false, reason: 'diritto parziale' };
 
   // Pagina elenco: molti prezzi diversi già nella parte alta della pagina
   EURO_RE.lastIndex = 0;
@@ -553,6 +556,7 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
       .join(' · ');
     description = `${auctionInfo}. ${description}`;
   }
+  if (bareOwnership && !/nuda[\s-]+propriet/i.test(description)) description = `NUDA PROPRIETÀ (con usufrutto). ${description}`;
   if (contacts.length) description = `${description}\nContatti: ${contacts.join(' | ')}`;
 
   // Titoli catastali lunghi (aste): si tronca prima dei dati catastali
