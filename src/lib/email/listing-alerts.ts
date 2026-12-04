@@ -11,7 +11,7 @@ import type { NormalizedPropertyInput } from '@/lib/connectors/types';
  * Avvisi email dei portali (ricerche salvate su Immobiliare.it, Idealista, Casa.it) letti dalla casella Gmail
  * di vHouse via IMAP: ogni annuncio citato nell'email diventa un immobile. Nessun accesso ai siti dei portali:
  * si usa solo quello che il portale stesso manda per email all'utente iscritto.
- * Credenziali (password per le app di Gmail): IMAP_USER / IMAP_PASSWORD, oppure GMAIL_USER / GMAIL_APP_PASSWORD,
+ * Credenziali (password per le app di Gmail): IMAP_USER con IMAP_PASSWORD (o SMTP_PASS), oppure GMAIL_USER / GMAIL_APP_PASSWORD,
  * oppure SMTP_USER / SMTP_PASS se SMTP_HOST è Gmail.
  */
 
@@ -38,7 +38,7 @@ const LOOKBACK_DAYS = 3;
 function credentials(): { user: string; pass: string } | null {
   // casella dedicata alla sola lettura degli avvisi (non attiva l'invio delle notifiche email)
   const iUser = process.env.IMAP_USER?.trim();
-  const iPass = process.env.IMAP_PASSWORD?.replace(/\s+/g, '');
+  const iPass = (process.env.IMAP_PASSWORD || process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS)?.replace(/\s+/g, '');
   if (iUser && iPass) return { user: iUser, pass: iPass };
   const gUser = process.env.GMAIL_USER?.trim();
   const gPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
