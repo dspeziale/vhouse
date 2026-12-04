@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { DEED_FIELDS, normalizeDeedRow, normText, type DeedRow } from '@/lib/deeds/normalize';
 import { matchDeeds } from '@/lib/deeds/match';
+import { omiZoneFromNotes } from '@/lib/omi-zones';
 
 export const maxDuration = 300;
 
@@ -86,6 +87,7 @@ export async function POST(req: Request) {
         data: {
           ...d,
           locationId: (d.zone && byName.get(normText(d.zone))) || (d.cap && byCap.get(d.cap)) || null,
+          omiZone: omiZoneFromNotes(d.notes),
           importBatch: batch,
           fileName,
           createdById: session.userId,

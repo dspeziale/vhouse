@@ -1,5 +1,6 @@
 import type { Property, PropertyFeature, Location } from '@prisma/client';
 import { prisma } from './prisma';
+import { getOmiZone, omiSemester } from './omi-zones';
 
 /**
  * Valutazione in euro di un immobile in vendita, solo con regole:
@@ -22,6 +23,8 @@ export interface Valuation {
   askingPrice: number;
   omi?: {
     semester: string | null;
+    /** zona OMI ufficiale da cui viene la forchetta (null = quotazione inserita a mano per il quartiere) */
+    zone?: { code: string; name: string | null; tipo: string } | null;
     minSqm: number;
     maxSqm: number;
     /** 0 = caratteristiche scarse (minimo OMI), 100 = caratteristiche alte (massimo OMI) */
@@ -39,12 +42,15 @@ export interface Valuation {
     months: number;
     estimate: number;
     dealPct: number;
+    /** da dove vengono gli atti: "zona OMI B14" o "quartiere Trastevere" */
+    scope?: string;
   };
   /** perché manca una delle due valutazioni */
   notes: string[];
 }
 
 type PropertyForValuation = Pick<Property, 'price' | 'surfaceSqm' | 'condition' | 'floor' | 'energyClass' | 'propertyType' | 'contractType' | 'locationId'> & {
+  omiZone?: string | null;
   title?: string;
   features: PropertyFeature | null;
   location: Pick<Location, 'omiMinSqm' | 'omiMaxSqm' | 'omiSemester' | 'name'> | null;
@@ -123,8 +129,14 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
   }
   const v: Valuation = { surfaceSqm: p.surfaceSqm, askingPrice: p.price, notes: [] };
 
-  const minSqm = p.location?.omiMinSqm;
-  const maxSqm = p.location?.omiMaxSqm;
+  // 1) quotazione della zona OMI dell'immobile (perimetri e valori ufficiali); 2) in mancanza, quella inserita per il quartiere
+  const zone = getOmiZone(p.omiZone);
+  const villa = p.propertyType === 'VILLA' || p.propertyType === 'VILLINO';
+  const villaRow = villa ? zone?.rows.find((r) => /^ville/i.test(r.tipo) && r.min && r.max) : undefined;
+  const band: [number, number] | null = villaRow ? [villaRow.min!, villaRow.max!] : zone?.civili ?? null;
+  const minSqm = band ? band[0] : p.location?.omiMinSqm;
+  const maxSqm = band ? band[1] : p.location?.omiMaxSqm;
+  const omiSemesterLabel = band ? omiSemester() : p.location?.omiSemester?.slice(0, 7) ?? null;
   if (minSqm && maxSqm && maxSqm >= minSqm) {
     const factors = omiFactors(p);
     // si parte da metà forchetta (caratteristiche nella media)
@@ -132,7 +144,8 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
     const estimateSqm = Math.round(minSqm + ((maxSqm - minSqm) * position) / 100);
     const estimate = round(estimateSqm * p.surfaceSqm);
     v.omi = {
-      semester: p.location?.omiSemester?.slice(0, 7) ?? null,
+      semester: omiSemesterLabel,
+      zone: band && zone ? { code: zone.code, name: zone.name, tipo: villaRow ? 'Ville e villini' : zone.residTipo || 'Abitazioni civili' } : null,
       minSqm: Math.round(minSqm),
       maxSqm: Math.round(maxSqm),
       position,
@@ -144,21 +157,36 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
       factors,
     };
   } else {
-    v.notes.push(p.location ? `Manca la quotazione OMI della zona ${p.location.name}: inseriscila in Analisi → Quotazioni OMI.` : 'Immobile senza zona collegata: nessuna quotazione OMI.');
+    v.notes.push(
+      p.location
+        ? `Manca la quotazione OMI della zona ${p.location.name}: inseriscila in Analisi → Quotazioni OMI.`
+        : 'Immobile senza zona OMI né quartiere: nessuna quotazione OMI.'
+    );
   }
 
-  if (p.locationId) {
-    const months = 24;
-    const deeds = await prisma.saleDeed.findMany({
-      where: { locationId: p.locationId, pricePerSqm: { gt: 0 }, deedDate: { gte: new Date(Date.now() - months * 31 * 86400000) } },
-      select: { pricePerSqm: true },
-    });
-    const vals = deeds.map((d) => d.pricePerSqm!).sort((a, b) => a - b);
+  // prezzi reali: atti della stessa zona OMI (se ce ne sono almeno 3), altrimenti del quartiere
+  const months = 24;
+  const since = new Date(Date.now() - months * 31 * 86400000);
+  const median = (vals: number[]) => {
+    const s = [...vals].sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
+  };
+  let vals: number[] = [];
+  let scope = '';
+  if (p.omiZone) {
+    vals = (await prisma.saleDeed.findMany({ where: { omiZone: p.omiZone, pricePerSqm: { gt: 0 }, deedDate: { gte: since } }, select: { pricePerSqm: true } })).map((d) => d.pricePerSqm!);
+    scope = `zona OMI ${p.omiZone}`;
+  }
+  if (vals.length < 3 && p.locationId) {
+    vals = (await prisma.saleDeed.findMany({ where: { locationId: p.locationId, pricePerSqm: { gt: 0 }, deedDate: { gte: since } }, select: { pricePerSqm: true } })).map((d) => d.pricePerSqm!);
+    scope = p.location?.name ? `quartiere ${p.location.name}` : 'quartiere';
+  }
+  if (p.omiZone || p.locationId) {
     if (vals.length >= 3) {
-      const mid = Math.floor(vals.length / 2);
-      const medianSqm = vals.length % 2 ? vals[mid] : Math.round((vals[mid - 1] + vals[mid]) / 2);
+      const medianSqm = median(vals);
       const estimate = round(medianSqm * p.surfaceSqm);
-      v.sold = { medianSqm, count: vals.length, months, estimate, dealPct: pct(p.price, estimate) };
+      v.sold = { medianSqm, count: vals.length, months, estimate, dealPct: pct(p.price, estimate), scope };
     } else {
       v.notes.push(
         vals.length

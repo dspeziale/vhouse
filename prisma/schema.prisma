@@ -256,6 +256,10 @@ model Property {
   customFields   Json?    @map("custom_fields")
   // da dove viene il quartiere: ANNUNCIO (testo), STRADA (via → quartiere), MANUALE
   quartiereSource String? @map("quartiere_source")
+  // zona OMI dell'Agenzia delle Entrate (es. B14): dalle coordinate verificate o dalla via
+  omiZone        String?  @map("omi_zone")
+  // COORDINATE (posizione verificata nel perimetro OMI), STRADA (via → zona OMI)
+  omiZoneSource  String?  @map("omi_zone_source")
   ownerContact   Contact? @relation("PropertyOwner", fields: [ownerContactId], references: [id], onDelete: SetNull)
   favorites     Favorite[]
   opportunities Opportunity[]
@@ -270,6 +274,7 @@ model Property {
   @@index([dedupFingerprint])
   @@index([latestScore])
   @@index([zoneDeviationPct])
+  @@index([omiZone])
   @@index([auctionDate])
   @@index([ownerContactId])
   @@map("properties")
@@ -807,6 +812,8 @@ model SaleDeed {
   floor             String?
   price             Int
   pricePerSqm       Int?      @map("price_per_sqm")
+  // zona OMI dell'atto (valori dichiarati AdE: dichiarata nell'atto)
+  omiZone           String?   @map("omi_zone")
   notes             String?
   importBatch       String    @map("import_batch")
   fileName          String?   @map("file_name")
@@ -825,6 +832,7 @@ model SaleDeed {
   @@index([matchStatus])
   @@index([propertyId])
   @@index([street])
+  @@index([omiZone])
   @@map("sale_deeds")
 }
 

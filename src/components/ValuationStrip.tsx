@@ -40,6 +40,14 @@ export default function ValuationStrip({ valuation }: { valuation: Valuation }) 
               <p className="text-[11px] text-slate-400">
                 {eur(omi.estimateSqm)}/mq × {valuation.surfaceSqm} mq, stimato dalle caratteristiche
               </p>
+              {omi.zone ? (
+                <p className="mt-0.5 text-[11px] text-teal-200/80">
+                  Zona OMI <b>{omi.zone.code}</b>
+                  {omi.zone.name ? ` · ${omi.zone.name.toLowerCase().replace(/(^|[\s(.])\S/g, (c) => c.toUpperCase())}` : ''} · {omi.zone.tipo}
+                </p>
+              ) : (
+                <p className="mt-0.5 text-[11px] text-slate-500">Quotazione inserita per il quartiere</p>
+              )}
             </div>
             <DealBadge pct={omi.dealPct} />
           </div>
@@ -79,7 +87,7 @@ export default function ValuationStrip({ valuation }: { valuation: Valuation }) 
               </p>
               <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-white">{eur(sold.estimate)}</p>
               <p className="text-[11px] text-slate-400">
-                {eur(sold.medianSqm)}/mq: mediana di {sold.count} atti della zona negli ultimi {sold.months} mesi
+                {eur(sold.medianSqm)}/mq: mediana di {sold.count} atti {sold.scope ? `(${sold.scope})` : 'della zona'} negli ultimi {sold.months} mesi
               </p>
             </div>
             <DealBadge pct={sold.dealPct} />

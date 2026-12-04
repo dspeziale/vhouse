@@ -1,5 +1,6 @@
 import { createPrivateOwners } from '@/lib/owner-contacts';
 import { assignZonesFromStreets } from '@/lib/street-zones';
+import { assignDeedOmiZones, assignOmiZones } from '@/lib/omi-zones';
 import { nextRecall } from '@/lib/contact-rating';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -285,7 +286,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, includeNoPhone } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, includeNoPhone } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
@@ -295,6 +296,17 @@ export async function POST(req: Request) {
       ? createPrivateOwners((done, total) => (job.progress = `venditori privati: ${done}/${total}`), Boolean(includeNoPhone)).then((r) => ({ ...r }))
       : streetZones
       ? assignZonesFromStreets().then((r) => ({ ...r }))
+      : omiZones
+      ? (async () => {
+          job.progress = 'zone OMI degli immobili';
+          const properties = await assignOmiZones();
+          job.progress = 'zone OMI degli atti';
+          const deeds = await assignDeedOmiZones();
+          const r: Record<string, number> = {};
+          for (const [k, v] of Object.entries(properties)) r['immobili_' + k] = v;
+          for (const [k, v] of Object.entries(deeds)) r['atti_' + k] = v;
+          return r;
+        })()
       : recalcRecalls
       ? runRecalcRecalls(job)
       : unmergeImports

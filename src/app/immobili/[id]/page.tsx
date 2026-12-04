@@ -88,6 +88,8 @@ interface PropertyDetail {
   ownerContact?: OwnerContactInfo | null;
   customFields?: CustomField[] | null;
   quartiereSource?: string | null;
+  omiZone?: string | null;
+  omiZoneSource?: string | null;
   images: string[];
   contractType: 'VENDITA' | 'AFFITTO';
   advertiserType: 'AGENZIA' | 'PRIVATO';
@@ -438,6 +440,14 @@ function PropertyDetailContent() {
                     <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-950">Quartiere da assegnare</span>
                   )}
                   {property.quartiereSource === 'STRADA' && <span className="text-[11px] text-slate-400">(ricavato dalla via)</span>}
+                  {property.omiZone && (
+                    <span
+                      className="rounded-md bg-teal-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-200"
+                      title={property.omiZoneSource === 'COORDINATE' ? 'Zona OMI dalla posizione dell’immobile' : 'Zona OMI ricavata dalla via'}
+                    >
+                      Zona OMI {property.omiZone}
+                    </span>
+                  )}
                   {property.comune === 'Roma' && (
                     <button onClick={() => setZoneOpen((o) => !o)} className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-teal-200 underline-offset-2 hover:underline">
                       {property.quartiere ? 'cambia quartiere' : 'assegna'}
