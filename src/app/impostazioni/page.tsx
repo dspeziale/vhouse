@@ -5,6 +5,7 @@ import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import TelegramPanel from './TelegramPanel';
 import EmailPanel from './EmailPanel';
+import NotificationPrefsPanel from './NotificationPrefsPanel';
 import { PageHero, Panel, inputCls } from '@/components/crm/ui';
 import { CalendarClock, Database, Download, KeyRound, MapPin, Plug, Plus, Search, ShieldCheck, UserRound } from 'lucide-react';
 
@@ -164,6 +165,8 @@ export default function ImpostazioniPage() {
           <TelegramPanel />
           <EmailPanel />
         </div>
+
+        <NotificationPrefsPanel />
 
         <Panel title="Servizi collegabili" icon={Plug}>
           <p className="mb-3 text-xs text-slate-500">Si attivano impostando le variabili d’ambiente sul server (Coolify) e riavviando l’applicazione.</p>

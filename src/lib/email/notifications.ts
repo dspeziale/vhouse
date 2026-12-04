@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { appUrl } from '@/lib/telegram/client';
 import { emailLayout, isEmailConfigured, sendEmail } from './mailer';
+import { inQuietHours, readPrefs } from '@/lib/notification-prefs';
 
 /**
  * Invio via email delle notifiche dell'app agli utenti che le hanno attivate.
@@ -17,7 +18,7 @@ export async function dispatchEmailNotifications(): Promise<number> {
       createdAt: { gt: new Date(Date.now() - 24 * 3600 * 1000) },
       user: { emailNotifications: true, isActive: true },
     },
-    include: { user: { select: { id: true, email: true, name: true, emailEnabledAt: true } } },
+    include: { user: { select: { id: true, email: true, name: true, emailEnabledAt: true, notificationPrefs: true } } },
     orderBy: { createdAt: 'asc' },
     take: 200,
   });
@@ -29,6 +30,14 @@ export async function dispatchEmailNotifications(): Promise<number> {
       await prisma.notification.update({ where: { id: n.id }, data: { emailSentAt: new Date(0) } });
       continue;
     }
+    const prefs = readPrefs(n.user.notificationPrefs);
+    // tipo escluso dall'utente: resta nell'app, non si invia
+    if (!prefs.types[n.type]) {
+      await prisma.notification.update({ where: { id: n.id }, data: { emailSentAt: new Date(0) } });
+      continue;
+    }
+    // fascia senza invii: si aspetta la fine
+    if (inQuietHours(prefs.quiet)) continue;
     byUser.set(n.user.id, [...(byUser.get(n.user.id) || []), n]);
   }
 

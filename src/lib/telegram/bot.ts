@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { TelegramError, appUrl, esc, getBotUsername, sendMessage, telegramToken, tg } from './client';
+import { inQuietHours, readPrefs } from '@/lib/notification-prefs';
 
 /**
  * Bot Telegram del sistema:
@@ -145,9 +146,9 @@ export async function dispatchNotifications(): Promise<number> {
       createdAt: { gt: new Date(Date.now() - 24 * 3600 * 1000) },
       user: { telegramChatId: { not: null }, isActive: true },
     },
-    include: { user: { select: { id: true, telegramChatId: true, telegramLinkedAt: true } } },
+    include: { user: { select: { id: true, telegramChatId: true, telegramLinkedAt: true, notificationPrefs: true } } },
     orderBy: { createdAt: 'asc' },
-    take: 25,
+    take: 100,
   });
   let sent = 0;
   for (const n of pending) {
@@ -155,6 +156,13 @@ export async function dispatchNotifications(): Promise<number> {
       await prisma.notification.update({ where: { id: n.id }, data: { telegramSentAt: new Date(0) } });
       continue;
     }
+    const prefs = readPrefs(n.user.notificationPrefs);
+    if (!prefs.types[n.type]) {
+      await prisma.notification.update({ where: { id: n.id }, data: { telegramSentAt: new Date(0) } });
+      continue;
+    }
+    if (inQuietHours(prefs.quiet)) continue;
+    if (sent >= 25) break;
     try {
       await sendMessage(
         n.user.telegramChatId,

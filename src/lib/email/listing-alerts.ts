@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { ingestPropertiesForSource, type ImportSummary } from '@/lib/connectors/importer';
 import { cleanText, decodeEntities, detectGeo, detectPropertyType } from '@/lib/connectors/listing-extract';
 import type { NormalizedPropertyInput } from '@/lib/connectors/types';
+import { notifyNewAlertListings } from '@/lib/notify-new-listings';
 
 /**
  * Avvisi email dei portali (ricerche salvate su Immobiliare.it, Idealista, Casa.it) letti dalla casella Gmail
@@ -232,6 +233,8 @@ export interface AlertsResult {
   listings: number;
   skipped: Record<string, number>;
   import?: ImportSummary;
+  /** notifiche "Nuovo annuncio" create */
+  notified?: number;
 }
 
 /** Legge gli avvisi degli ultimi giorni e importa gli annunci (gli annunci già presenti vengono aggiornati). */
@@ -298,6 +301,11 @@ export async function importListingAlerts(days = LOOKBACK_DAYS): Promise<AlertsR
         })
         .catch(() => undefined);
     }
+    // notifica "Nuovo annuncio" agli utenti, secondo i filtri di ciascuno
+    out.notified = await notifyNewAlertListings(out.import.createdIds || []).catch((err) => {
+      console.error('[Avvisi email] notifiche non create:', err instanceof Error ? err.message : err);
+      return 0;
+    });
   }
   return out;
 }
@@ -318,7 +326,7 @@ export function startListingAlertsScheduler() {
     if (running) return;
     running = true;
     importListingAlerts()
-      .then((r) => r.listings && console.log('[Avvisi email]', JSON.stringify({ email: r.emails, annunci: r.listings, creati: r.import?.created, aggiornati: r.import?.updated, uniti: r.import?.merged, saltati: r.skipped })))
+      .then((r) => r.listings && console.log('[Avvisi email]', JSON.stringify({ email: r.emails, annunci: r.listings, creati: r.import?.created, aggiornati: r.import?.updated, uniti: r.import?.merged, notifiche: r.notified, saltati: r.skipped })))
       .catch((err) => console.error('[Avvisi email] errore:', err instanceof Error ? err.message : err))
       .finally(() => (running = false));
   };

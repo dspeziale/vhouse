@@ -33,6 +33,8 @@ model User {
   // notifiche via email (Gmail con password per le app): attivabili da ciascun utente in Impostazioni
   emailNotifications  Boolean   @default(false) @map("email_notifications")
   emailEnabledAt      DateTime? @map("email_enabled_at")
+  // preferenze di notifica (tipi da inviare, fascia senza invii, filtri sui nuovi annunci): vedi src/lib/notification-prefs.ts
+  notificationPrefs   Json?     @map("notification_prefs")
 
   savedSearches  SavedSearch[]
   favorites      Favorite[]
