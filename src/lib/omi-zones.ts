@@ -3,6 +3,7 @@ import path from 'node:path';
 import { prisma } from './prisma';
 import { streetFromText } from './street-zones';
 import { normText } from './deeds/normalize';
+import { GEO_COMUNI, GEO_ZONE } from './connectors/geo-coords';
 
 /**
  * Zone OMI di Roma (Agenzia delle Entrate, consultazione pubblica GEOPOI, semestre in `semester`):
@@ -106,16 +107,36 @@ export interface OmiGuess {
   source: 'COORDINATE' | 'STRADA';
 }
 
+/**
+ * Coordinate messe dal sistema per la mappa (centroide di zona o comune con un piccolo scostamento, vedi geo-fallback):
+ * non sono la posizione dell'immobile. Si riconoscono perché cadono a ridosso di un centroide.
+ */
+function isApproximatePosition(lat: number, lon: number): boolean {
+  for (const [la, lo] of Object.values(GEO_ZONE)) if (Math.abs(lat - la) <= 0.0041 && Math.abs(lon - lo) <= 0.0053) return true;
+  // Roma senza quartiere: scostamento ampio attorno al centro (si perdono anche alcune posizioni vere del centro storico, che però hanno quasi sempre la via)
+  const [rla, rlo] = GEO_COMUNI['Roma'];
+  if (Math.abs(lat - rla) <= 0.0301 && Math.abs(lon - rlo) <= 0.0391) return true;
+  return false;
+}
+
 export function guessOmiZone(p: { comune: string; latitude: number | null; longitude: number | null; isAddressVerified: boolean; address: string | null; title: string }): OmiGuess | null {
   if (p.comune !== 'Roma') return null;
-  if (p.isAddressVerified && p.latitude && p.longitude) {
-    const code = omiZoneAt(p.latitude, p.longitude);
+  const hasPoint = p.latitude != null && p.longitude != null;
+  // 1) posizione verificata
+  if (hasPoint && p.isAddressVerified) {
+    const code = omiZoneAt(p.latitude!, p.longitude!);
     if (code) return { code, source: 'COORDINATE' };
   }
+  // 2) via nel testo dell'annuncio
   const s = streetFromText(p.address, p.title);
   if (s && !s.truncated) {
     const code = omiZoneForStreet(s.street);
     if (code) return { code, source: 'STRADA' };
+  }
+  // 3) coordinate pubblicate dall'annuncio (non quelle approssimative messe per la mappa)
+  if (hasPoint && !isApproximatePosition(p.latitude!, p.longitude!)) {
+    const code = omiZoneAt(p.latitude!, p.longitude!);
+    if (code) return { code, source: 'COORDINATE' };
   }
   return null;
 }
