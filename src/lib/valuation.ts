@@ -1,4 +1,4 @@
-import type { Property, PropertyFeature, Location } from '@prisma/client';
+import type { Prisma, Property, PropertyFeature, Location } from '@prisma/client';
 import { prisma } from './prisma';
 import { getOmiZone, omiSemester, omiZonesOfQuartiere } from './omi-zones';
 import { italiaOmiBand, italiaOmiSemester } from './geo/omi-italia';
@@ -125,7 +125,8 @@ const NON_RESIDENTIAL_TYPES = new Set(['TERRENO', 'NEGOZIO', 'UFFICIO', 'STABILE
 const NON_RESIDENTIAL_TITLE =
   /\bter\.|\b(terren[oi]|lott[oi]|box|garage|autorimessa|posto auto|cantin[ae]|magazzin[oi]|deposit[oi]|negozi?o?|locale commerciale|capannone|laboratorio|ufficio|azienda)\b/i;
 
-export async function valueProperty(p: PropertyForValuation): Promise<Valuation | null> {
+/** deedCache: €/mq degli atti per zona OMI o quartiere, condivisa quando si valutano molti immobili insieme (pagina Affari) */
+export async function valueProperty(p: PropertyForValuation, opts: { deedCache?: Map<string, number[]> } = {}): Promise<Valuation | null> {
   if (p.contractType !== 'VENDITA' || !p.surfaceSqm || p.surfaceSqm < 10 || !p.price) return null;
   if (NON_RESIDENTIAL_TYPES.has(p.propertyType)) return null;
   if (p.propertyType === 'ALTRO' && p.title) {
@@ -208,12 +209,19 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
   };
   let vals: number[] = [];
   let scope = '';
+  const deeds = async (key: string, where: Prisma.SaleDeedWhereInput) => {
+    const hit = opts.deedCache?.get(key);
+    if (hit) return hit;
+    const v = (await prisma.saleDeed.findMany({ where: { ...where, pricePerSqm: { gt: 0 }, deedDate: { gte: since } }, select: { pricePerSqm: true } })).map((d) => d.pricePerSqm!);
+    opts.deedCache?.set(key, v);
+    return v;
+  };
   if (p.omiZone) {
-    vals = (await prisma.saleDeed.findMany({ where: { omiZone: p.omiZone, pricePerSqm: { gt: 0 }, deedDate: { gte: since } }, select: { pricePerSqm: true } })).map((d) => d.pricePerSqm!);
+    vals = await deeds(`z:${p.omiZone}`, { omiZone: p.omiZone });
     scope = `zona OMI ${p.omiZone}`;
   }
   if (!p.omiZone && p.locationId) {
-    vals = (await prisma.saleDeed.findMany({ where: { locationId: p.locationId, pricePerSqm: { gt: 0 }, deedDate: { gte: since } }, select: { pricePerSqm: true } })).map((d) => d.pricePerSqm!);
+    vals = await deeds(`l:${p.locationId}`, { locationId: p.locationId });
     scope = p.location?.name ? `quartiere ${p.location.name}` : 'quartiere';
   }
   if (p.omiZone || p.locationId) {

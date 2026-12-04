@@ -36,6 +36,7 @@ import {
   Server,
   Landmark,
   MapPinned,
+  BadgePercent,
 } from 'lucide-react';
 import AiAssistantDrawer from './AiAssistantDrawer';
 import AppFooter from './AppFooter';
@@ -61,6 +62,7 @@ const NAV_GROUPS: NavGroup[] = [
     tone: 'teal',
     items: [
       { href: '/ricerca', label: 'Ricerca immobili', icon: Search },
+      { href: '/affari', label: 'Affari', icon: BadgePercent },
       { href: '/opportunita', label: 'Opportunità', icon: Radar },
       { href: '/mappa', label: 'Mappa', icon: MapIcon },
       { href: '/prospecting', label: 'Prospecting', icon: Layers },
