@@ -27,44 +27,111 @@ import {
   UserCog,
   BookOpen,
   FileSignature,
+  ChevronDown,
+  ChevronsLeft,
+  ChevronsRight,
+  Home,
+  LineChart,
+  CalendarClock,
+  Server,
+  Landmark,
+  MapPinned,
 } from 'lucide-react';
 import AiAssistantDrawer from './AiAssistantDrawer';
 import AppFooter from './AppFooter';
 
-const NAV_GROUPS: { label: string; items: { href: string; label: string; icon: typeof Settings; adminOnly?: boolean }[] }[] = [
+type NavItem = { href: string; label: string; icon: typeof Settings; adminOnly?: boolean };
+type NavGroup = { key: string; label: string; icon: typeof Settings; tone: keyof typeof TONES; items: NavItem[] };
+
+/** Colori vivaci per gruppo (classi complete, lette da Tailwind). */
+const TONES = {
+  teal: { dot: 'bg-teal-400', icon: 'text-teal-300', active: 'from-teal-400 to-emerald-500 shadow-teal-500/40', bar: 'bg-teal-400', soft: 'bg-teal-400/15 text-teal-200' },
+  sky: { dot: 'bg-sky-400', icon: 'text-sky-300', active: 'from-sky-400 to-blue-600 shadow-sky-500/40', bar: 'bg-sky-400', soft: 'bg-sky-400/15 text-sky-200' },
+  violet: { dot: 'bg-violet-400', icon: 'text-violet-300', active: 'from-violet-500 to-fuchsia-500 shadow-violet-500/40', bar: 'bg-violet-400', soft: 'bg-violet-400/15 text-violet-200' },
+  amber: { dot: 'bg-amber-400', icon: 'text-amber-300', active: 'from-amber-400 to-orange-500 shadow-amber-500/40', bar: 'bg-amber-400', soft: 'bg-amber-400/15 text-amber-200' },
+  rose: { dot: 'bg-rose-400', icon: 'text-rose-300', active: 'from-rose-500 to-pink-500 shadow-rose-500/40', bar: 'bg-rose-400', soft: 'bg-rose-400/15 text-rose-200' },
+  slate: { dot: 'bg-slate-300', icon: 'text-slate-300', active: 'from-slate-500 to-slate-700 shadow-slate-500/40', bar: 'bg-slate-300', soft: 'bg-white/10 text-slate-200' },
+} as const;
+
+const NAV_GROUPS: NavGroup[] = [
   {
+    key: 'immobili',
     label: 'Immobili',
+    icon: Home,
+    tone: 'teal',
     items: [
-      { href: '/', label: 'Dashboard', icon: LayoutDashboard },
       { href: '/ricerca', label: 'Ricerca immobili', icon: Search },
       { href: '/opportunita', label: 'Opportunità', icon: Radar },
       { href: '/mappa', label: 'Mappa', icon: MapIcon },
       { href: '/prospecting', label: 'Prospecting', icon: Layers },
+      { href: '/immobili/da-assegnare', label: 'Da assegnare a zona', icon: MapPinned },
+    ],
+  },
+  {
+    key: 'mercato',
+    label: 'Mercato',
+    icon: LineChart,
+    tone: 'sky',
+    items: [
       { href: '/analisi', label: 'Analisi di mercato', icon: BarChart3 },
+      { href: '/analisi/omi', label: 'Quotazioni OMI', icon: Landmark },
       { href: '/atti', label: 'Atti di vendita', icon: FileSignature },
     ],
   },
   {
+    key: 'clienti',
     label: 'Clienti',
+    icon: Users,
+    tone: 'violet',
     items: [
       { href: '/crm/venditori', label: 'Venditori', icon: Briefcase },
       { href: '/crm/acquirenti', label: 'Acquirenti', icon: Users },
       { href: '/contatti', label: 'Contatti', icon: Contact },
-      { href: '/agenda', label: 'Agenda', icon: Calendar },
     ],
   },
   {
-    label: 'Sistema',
+    key: 'attivita',
+    label: 'Attività',
+    icon: CalendarClock,
+    tone: 'amber',
     items: [
+      { href: '/agenda', label: 'Agenda', icon: Calendar },
       { href: '/alert', label: 'Alert', icon: Bell },
+    ],
+  },
+  {
+    key: 'dati',
+    label: 'Dati',
+    icon: Server,
+    tone: 'rose',
+    items: [
       { href: '/fonti', label: 'Fonti dati', icon: Database },
       { href: '/monitoraggio-fonti', label: 'Monitoraggio fonti', icon: Activity },
+    ],
+  },
+  {
+    key: 'sistema',
+    label: 'Sistema',
+    icon: Settings,
+    tone: 'slate',
+    items: [
       { href: '/utenti', label: 'Utenti', icon: UserCog, adminOnly: true },
       { href: '/impostazioni', label: 'Impostazioni', icon: Settings },
       { href: '/guida', label: 'Guida', icon: BookOpen },
     ],
   },
 ];
+
+/** Voce attiva: la più specifica che corrisponde all'indirizzo (/analisi/omi non accende anche /analisi). */
+function activeHref(pathname: string): string | null {
+  let best: string | null = null;
+  for (const g of NAV_GROUPS)
+    for (const it of g.items)
+      if ((pathname === it.href || pathname.startsWith(it.href + '/')) && (!best || it.href.length > best.length)) best = it.href;
+  return best;
+}
+
+const NAV_STATE_KEY = 'vhouse.nav';
 
 export default function AppShell({
   children,
@@ -82,6 +149,41 @@ export default function AppShell({
   const [unreadCount, setUnreadCount] = useState(0);
   const [headerQuery, setHeaderQuery] = useState('');
   const [user, setUser] = useState<{ name: string; email: string; role: string } | null>(null);
+  // gruppi aperti/chiusi e barra ridotta a icone: ricordati nel browser
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [compact, setCompact] = useState(false);
+  const current = activeHref(pathname);
+  const currentGroup = NAV_GROUPS.find((g) => g.items.some((i) => i.href === current))?.key;
+
+  useEffect(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(NAV_STATE_KEY) || '{}') as { open?: Record<string, boolean>; compact?: boolean };
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- stato letto dal browser dopo il montaggio
+      setOpenGroups(s.open || {});
+      setCompact(Boolean(s.compact));
+    } catch {
+      // stato non leggibile: valori predefiniti
+    }
+  }, []);
+
+  function saveNav(open: Record<string, boolean>, c: boolean) {
+    try {
+      localStorage.setItem(NAV_STATE_KEY, JSON.stringify({ open, compact: c }));
+    } catch {
+      // archiviazione non disponibile
+    }
+  }
+  // il gruppo della pagina corrente è aperto finché non lo si chiude esplicitamente
+  const isOpen = (key: string) => openGroups[key] ?? key === currentGroup;
+  function toggleGroup(key: string) {
+    const next = { ...openGroups, [key]: !isOpen(key) };
+    setOpenGroups(next);
+    saveNav(next, compact);
+  }
+  function toggleCompact() {
+    setCompact(!compact);
+    saveNav(openGroups, !compact);
+  }
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -109,7 +211,7 @@ export default function AppShell({
   }
 
   return (
-    <div className="min-h-screen flex bg-[#F4F7FA] text-slate-900">
+    <div className="min-h-screen flex text-slate-900">
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
@@ -118,96 +220,136 @@ export default function AppShell({
         />
       )}
 
-      {/* Obsidian Sidebar */}
+      {/* Barra laterale: gruppi con sottomenu che si aprono e chiudono; su desktop riducibile a icone */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#060D1A] text-white flex flex-col border-r border-white/5 transition-transform duration-200 lg:static lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-gradient-to-b from-[#0a1630] via-[#0b1438] to-[#1a0f3d] text-white transition-all duration-200 lg:static lg:translate-x-0 ${
+          compact ? 'lg:w-[76px]' : 'lg:w-64'
+        } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="relative flex items-center justify-between px-5 py-5 border-b border-white/10 overflow-hidden">
-          <div className="pointer-events-none absolute -top-10 -left-10 h-28 w-28 rounded-full bg-teal-500/20 blur-2xl" />
+        <div className="relative flex items-center justify-between overflow-hidden border-b border-white/10 px-4 py-5">
+          <div className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-fuchsia-500/25 blur-2xl" />
+          <div className="pointer-events-none absolute -right-8 top-2 h-20 w-20 rounded-full bg-teal-400/30 blur-2xl" />
           <Link href="/" className="relative flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 shadow-lg shadow-teal-500/25">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-300 via-cyan-400 to-fuchsia-500 shadow-lg shadow-fuchsia-500/30">
               <Building2 className="h-5 w-5 text-white" />
             </div>
-            <div className="leading-tight">
-              <span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-teal-400">
-                vHouse
-              </span>
-              <span className="block text-xs font-bold tracking-wide text-white">
-                ROMA INTELLIGENCE
-              </span>
+            <div className={`leading-tight ${compact ? 'lg:hidden' : ''}`}>
+              <span className="block bg-gradient-to-r from-teal-300 to-fuchsia-300 bg-clip-text text-[11px] font-black uppercase tracking-[0.22em] text-transparent">vHouse</span>
+              <span className="block text-xs font-bold tracking-wide text-white">REAL ESTATE INTELLIGENCE</span>
             </div>
           </Link>
-          <button
-            onClick={() => setSidebarOpen(false)}
-            className="lg:hidden text-slate-400 hover:text-white"
-          >
+          <button onClick={() => setSidebarOpen(false)} className="text-slate-300 hover:text-white lg:hidden">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label}>
-              <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                {group.label}
-              </p>
-              <div className="space-y-0.5">
-                {group.items.filter((item) => !item.adminOnly || user?.role === 'ADMIN').map((item) => {
-                  const active =
-                    item.href === '/'
-                      ? pathname === '/'
-                      : pathname.startsWith(item.href);
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setSidebarOpen(false)}
-                      className={`group flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-all ${
-                        active
-                          ? 'bg-teal-500 text-white border border-teal-400 shadow-[0_8px_24px_-10px_rgba(20,184,166,0.9)]'
-                          : 'text-slate-400 hover:bg-white/5 hover:text-white border border-transparent'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon
-                          className={`h-4 w-4 shrink-0 transition-colors ${
-                            active ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'
-                          }`}
-                        />
-                        {item.label}
-                      </span>
-                      {item.href === '/alert' && unreadCount > 0 && (
-                        <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
-                          {unreadCount}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+          {/* Dashboard: voce singola */}
+          <Link
+            href="/"
+            onClick={() => setSidebarOpen(false)}
+            title="Dashboard"
+            className={`mb-2 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-bold transition-all ${
+              pathname === '/'
+                ? 'bg-gradient-to-r from-teal-400 to-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/30'
+                : 'text-slate-200 hover:bg-white/10 hover:text-white'
+            } ${compact ? 'lg:justify-center lg:px-0' : ''}`}
+          >
+            <LayoutDashboard className="h-[18px] w-[18px] shrink-0" />
+            <span className={compact ? 'lg:hidden' : ''}>Dashboard</span>
+          </Link>
+
+          {NAV_GROUPS.map((group) => {
+            const tone = TONES[group.tone];
+            const items = group.items.filter((item) => !item.adminOnly || user?.role === 'ADMIN');
+            if (!items.length) return null;
+            const open = isOpen(group.key);
+            const hasActive = group.key === currentGroup;
+            const GroupIcon = group.icon;
+            const badge = group.key === 'attivita' && unreadCount > 0 ? unreadCount : 0;
+            return (
+              <div key={group.key} className="rounded-2xl">
+                {/* intestazione del gruppo: apre/chiude il sottomenu (nascosta nella barra a icone) */}
+                <button
+                  onClick={() => toggleGroup(group.key)}
+                  aria-expanded={open}
+                  className={`group flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition ${
+                    hasActive ? 'bg-white/[0.07]' : 'hover:bg-white/[0.06]'
+                  } ${compact ? 'lg:hidden' : ''}`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className={`grid h-7 w-7 place-items-center rounded-lg ${tone.soft}`}>
+                      <GroupIcon className="h-4 w-4" />
+                    </span>
+                    <span className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-white/90">{group.label}</span>
+                    {badge > 0 && !open && <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">{badge}</span>}
+                  </span>
+                  <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform duration-200 group-hover:text-white ${open ? 'rotate-0' : '-rotate-90'}`} />
+                </button>
+                {compact && <div className={`mx-auto my-2 hidden h-0.5 w-6 rounded-full lg:block ${tone.bar}`} />}
+
+                {/* sottomenu: altezza animata con grid-rows */}
+                <div className={`grid transition-[grid-template-rows] duration-200 ${open || compact ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'} ${compact && !open ? 'max-lg:grid-rows-[0fr]' : ''}`}>
+                  <div className="overflow-hidden">
+                    <div className={`relative mt-1 space-y-0.5 pb-1 ${compact ? 'lg:ml-0 lg:pl-0' : 'ml-[22px] border-l border-white/10 pl-3'}`}>
+                      {items.map((item) => {
+                        const active = item.href === current;
+                        const Icon = item.icon;
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            title={item.label}
+                            onClick={() => setSidebarOpen(false)}
+                            className={`group relative flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-semibold transition-all ${
+                              active ? `bg-gradient-to-r ${tone.active} text-white shadow-lg` : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                            } ${compact ? 'lg:justify-center lg:px-0' : ''}`}
+                          >
+                            <span className="flex items-center gap-2.5">
+                              <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-white' : `${tone.icon} opacity-80 group-hover:opacity-100`}`} />
+                              <span className={compact ? 'lg:hidden' : ''}>{item.label}</span>
+                            </span>
+                            {item.href === '/alert' && unreadCount > 0 && (
+                              <span className={`rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950 ${compact ? 'lg:absolute lg:-right-1 lg:-top-1' : ''}`}>
+                                {unreadCount}
+                              </span>
+                            )}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
 
-        <div className="border-t border-white/10 p-3 space-y-2.5 bg-[#040913]">
+        <div className="space-y-2.5 border-t border-white/10 bg-black/20 p-3">
+          <button
+            onClick={toggleCompact}
+            title={compact ? 'Espandi il menu' : 'Riduci il menu a icone'}
+            className="hidden w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-[11px] font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white lg:flex"
+          >
+            {compact ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+            <span className={compact ? 'lg:hidden' : ''}>Riduci menu</span>
+          </button>
           <button
             onClick={() => setAiOpen(true)}
-            className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow-lg shadow-teal-500/20 hover:brightness-110 transition"
+            title="Chiedi all'assistente AI"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 via-cyan-500 to-fuchsia-500 px-3 py-2.5 text-xs font-bold text-white shadow-lg shadow-fuchsia-500/25 transition hover:brightness-110"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            Chiedi all&apos;assistente AI
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span className={compact ? 'lg:hidden' : ''}>Chiedi all&apos;assistente AI</span>
           </button>
 
           {user && (
-            <div className="flex items-center justify-between rounded-xl bg-white/5 border border-white/5 px-3 py-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-500/20 text-[11px] font-bold text-teal-300">
+            <div className={`flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2 ${compact ? 'lg:justify-center lg:px-1' : ''}`}>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-fuchsia-500 text-[11px] font-bold text-white">
                   {user.name.slice(0, 1).toUpperCase()}
                 </div>
-                <div className="min-w-0">
+                <div className={`min-w-0 ${compact ? 'lg:hidden' : ''}`}>
                   <p className="truncate text-xs font-semibold text-white">{user.name}</p>
                   <p className="truncate text-[10px] text-slate-400">{user.role}</p>
                 </div>
@@ -216,7 +358,7 @@ export default function AppShell({
                 onClick={handleLogout}
                 disabled={loggingOut}
                 title="Esci"
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-300 hover:bg-white/10 hover:text-white transition disabled:opacity-50"
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white disabled:opacity-50 ${compact ? 'lg:hidden' : ''}`}
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Esci
@@ -228,7 +370,7 @@ export default function AppShell({
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-white/80 backdrop-blur-md px-4 py-3.5 lg:px-8">
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-white/85 backdrop-blur-md px-4 py-3.5 lg:px-8 before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-gradient-to-r before:from-teal-400 before:via-cyan-400 before:to-fuchsia-500">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -238,7 +380,7 @@ export default function AppShell({
             </button>
             <div>
               {title && (
-                <h1 className="text-lg font-extrabold tracking-tight text-[#0B192C]">
+                <h1 className="bg-gradient-to-r from-[#0B192C] via-teal-700 to-violet-700 bg-clip-text text-lg font-extrabold tracking-tight text-transparent">
                   {title}
                 </h1>
               )}

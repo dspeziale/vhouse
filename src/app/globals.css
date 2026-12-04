@@ -2,12 +2,12 @@
 @import "leaflet/dist/leaflet.css";
 
 :root {
-  --background: #f4f7fa;
+  --background: #eef3fb;
   --foreground: #0f172a;
   --obsidian: #060d1a;
   --navy: #0b192c;
-  --teal: #0d9488;
-  --teal-glow: #14b8a6;
+  --teal: #00a896;
+  --teal-glow: #13d6c1;
 }
 
 @theme inline {
@@ -17,8 +17,31 @@
   --font-mono: var(--font-mono);
 }
 
+/* palette più vivace: turchese, viola e ambra più saturi in tutto il sito */
+@theme {
+  --color-teal-50: oklch(97.5% 0.03 180);
+  --color-teal-100: oklch(94.5% 0.07 180);
+  --color-teal-200: oklch(90% 0.12 180);
+  --color-teal-300: oklch(85% 0.16 179);
+  --color-teal-400: oklch(78% 0.18 178);
+  --color-teal-500: oklch(70% 0.18 178);
+  --color-teal-600: oklch(60% 0.16 180);
+  --color-teal-700: oklch(51% 0.13 182);
+  --color-teal-800: oklch(43% 0.1 184);
+  --color-violet-500: oklch(60% 0.25 292);
+  --color-violet-600: oklch(53% 0.27 292);
+  --color-fuchsia-500: oklch(66% 0.29 322);
+  --color-amber-400: oklch(83% 0.18 80);
+  --color-amber-500: oklch(77% 0.19 70);
+  --color-sky-500: oklch(68% 0.18 237);
+}
+
 body {
-  background: var(--background);
+  background:
+    radial-gradient(1200px 500px at 100% -10%, rgba(217, 70, 239, 0.07), transparent 60%),
+    radial-gradient(900px 400px at -10% 0%, rgba(19, 214, 193, 0.09), transparent 60%),
+    var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
 }
@@ -35,8 +58,8 @@ body {
 }
 
 .card-elevated:hover {
-  border-color: rgba(13, 148, 136, 0.35);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05), 0 12px 28px -6px rgba(13, 148, 136, 0.08);
+  border-color: rgba(0, 168, 150, 0.55);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06), 0 14px 32px -8px rgba(0, 168, 150, 0.22), 0 6px 20px -10px rgba(217, 70, 239, 0.18);
 }
 
 .leaflet-container {
