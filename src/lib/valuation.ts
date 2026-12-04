@@ -5,9 +5,8 @@ import { italiaOmiBand, italiaOmiSemester } from './geo/omi-italia';
 
 /**
  * Valutazione in euro di un immobile in vendita, solo con regole:
- * 1) OMI: la forchetta min–max €/mq della zona; la posizione nella forchetta dipende dalle caratteristiche
- *    (stato, piano e ascensore, spazi esterni, box, classe energetica, tipologia). Caratteristiche scarse → verso il minimo,
- *    caratteristiche alte → verso il massimo.
+ * 1) OMI: la forchetta min–max €/mq della zona; si parte dal minimo e si sale a gradini (scaletta) secondo le caratteristiche:
+ *    stato, box e posti auto, spazi esterni, esposizione, piano e ascensore, classe energetica (vedi omiFactors).
  * 2) Prezzi reali: mediana €/mq degli atti di compravendita della stessa zona (ultimi 24 mesi, almeno 3 atti),
  *    caricati da "Atti di vendita" (anche copiandoli dalla consultazione valori dichiarati dell'Agenzia delle Entrate).
  * Lo scostamento % del prezzo richiesto dal valore stimato dice se è un affare (es. −15%).
@@ -15,7 +14,7 @@ import { italiaOmiBand, italiaOmiSemester } from './geo/omi-italia';
 
 export interface ValuationFactor {
   label: string;
-  /** spostamento nella forchetta OMI, in punti percentuali (−35…+25) */
+  /** gradino della scaletta OMI: punti verso il massimo della forchetta (0…40) */
   delta: number;
 }
 
@@ -53,6 +52,7 @@ export interface Valuation {
 type PropertyForValuation = Pick<Property, 'price' | 'surfaceSqm' | 'condition' | 'floor' | 'energyClass' | 'propertyType' | 'contractType' | 'locationId'> & {
   omiZone?: string | null;
   title?: string;
+  description?: string | null;
   comune?: string | null;
   quartiere?: string | null;
   latitude?: number | null;
@@ -73,46 +73,56 @@ function floorInfo(floor: string | null): { level: number | null; top: boolean }
   return { level: Number.isFinite(n) ? n : null, top: false };
 }
 
+/**
+ * Scaletta OMI: si parte dal minimo della forchetta (0) e si sale verso il massimo (100) per gradini,
+ * in ordine di importanza: stato (fino a 40), box e posti auto (18), spazi esterni (15), esposizione e luce (10),
+ * piano e ascensore (10), classe energetica (5). La somma è la posizione nella forchetta.
+ */
 export function omiFactors(p: PropertyForValuation): ValuationFactor[] {
   const out: ValuationFactor[] = [];
-  const add = (label: string, delta: number) => delta !== 0 && out.push({ label, delta });
-  switch (p.condition) {
-    case 'NUOVA_COSTRUZIONE':
-      add('Nuova costruzione', 30);
-      break;
-    case 'RISTRUTTURATO':
-      add('Ristrutturato', 25);
-      break;
-    case 'OTTIMO':
-      add('Ottimo stato', 20);
-      break;
-    case 'ABITABILE':
-      add('Abitabile, da rinfrescare', -15);
-      break;
-    case 'DA_RISTRUTTURARE':
-      add('Da ristrutturare', -35);
-      break;
-  }
+  const add = (label: string, delta: number) => out.push({ label, delta });
+  // 1. stato
+  const STATE: Record<string, [string, number]> = {
+    NUOVA_COSTRUZIONE: ['Nuova costruzione', 40],
+    RISTRUTTURATO: ['Ristrutturato', 40],
+    OTTIMO: ['Ottimo stato', 32],
+    BUONO: ['Buono stato', 20],
+    ABITABILE: ['Abitabile, da rinfrescare', 10],
+    DA_RISTRUTTURARE: ['Da ristrutturare', 0],
+  };
+  const [stateLabel, statePts] = STATE[p.condition] || STATE.BUONO;
+  add(stateLabel, statePts);
+  // 2. box e posti auto
+  if (p.features?.hasGarage) add('Box auto', 18);
+  else if (p.features?.hasParking) add('Posto auto', 12);
+  // 3. spazi esterni
+  if (p.features?.hasGarden && p.features?.hasTerrace) add('Giardino e terrazzo', 15);
+  else if (p.features?.hasGarden) add('Giardino', 15);
+  else if (p.features?.hasTerrace || p.propertyType === 'ATTICO') add('Terrazzo', 13);
+  else if (p.features?.hasBalcony) add('Balcone', 6);
+  // 4. esposizione e luce (dal testo dell'annuncio)
+  const text = `${p.title || ''} ${p.description || ''}`.toLowerCase();
+  if (/(doppia|tripla|quadrupla)\s+esposizione|esposto\s+a\s+sud|esposizione\s+(a\s+)?sud|angolare|su\s+tre\s+lati|panoramic/.test(text)) add('Doppia esposizione o vista', 10);
+  else if (/luminos|soleggiat|molto\s+luce|tanta\s+luce/.test(text)) add('Luminoso', 6);
+  // 5. piano e ascensore
   const { level, top } = floorInfo(p.floor);
   const lift = p.features?.hasElevator;
   if (level !== null) {
-    if (level <= -1) add('Seminterrato', -20);
-    else if (level === 0) add('Piano terra', -5);
-    else if (level >= 2 && lift === false) add(`${level}° piano senza ascensore`, -10);
-    else if (level >= 2 && lift) add('Piano alto con ascensore', 5);
-    if (top) add('Ultimo piano', 5);
-  } else if (lift) add('Ascensore', 3);
-  if (p.features?.hasTerrace) add('Terrazzo', 8);
-  else if (p.features?.hasBalcony) add('Balcone', 3);
-  if (p.features?.hasGarden) add('Giardino', 8);
-  if (p.features?.hasGarage) add('Box auto', 5);
-  else if (p.features?.hasParking) add('Posto auto', 3);
+    let pts = 0;
+    let label = '';
+    if (level <= -1) label = 'Seminterrato';
+    else if (level === 0) label = 'Piano terra';
+    else if (level === 1) [pts, label] = [5, 'Primo piano'];
+    else if (lift === false) [pts, label] = [2, `${level}° piano senza ascensore`];
+    else [pts, label] = [8, lift ? 'Piano alto con ascensore' : 'Piano alto'];
+    if (top && pts) [pts, label] = [Math.min(10, pts + 2), `${label}, ultimo piano`];
+    add(label, pts);
+  } else if (lift) add('Ascensore', 5);
+  // 6. classe energetica
   const ec = (p.energyClass || '').toUpperCase().trim();
-  if (/^A/.test(ec)) add(`Classe energetica ${ec}`, 8);
-  else if (ec === 'B') add('Classe energetica B', 4);
-  else if (ec === 'G') add('Classe energetica G', -5);
-  if (p.propertyType === 'ATTICO') add('Attico', 10);
-  if (p.propertyType === 'LOFT') add('Loft', 3);
+  if (/^A/.test(ec)) add(`Classe energetica ${ec}`, 5);
+  else if (ec === 'B') add('Classe energetica B', 3);
+  else if (ec === 'C') add('Classe energetica C', 1);
   return out;
 }
 
@@ -126,7 +136,7 @@ const NON_RESIDENTIAL_TITLE =
   /\bter\.|\b(terren[oi]|lott[oi]|box|garage|autorimessa|posto auto|cantin[ae]|magazzin[oi]|deposit[oi]|negozi?o?|locale commerciale|capannone|laboratorio|ufficio|azienda)\b/i;
 
 /** deedCache: €/mq degli atti per zona OMI o quartiere, condivisa quando si valutano molti immobili insieme (pagina Affari) */
-export async function valueProperty(p: PropertyForValuation, opts: { deedCache?: Map<string, number[]> } = {}): Promise<Valuation | null> {
+export async function valueProperty(p: PropertyForValuation, opts: { deedCache?: Map<string, number[]>; skipDeeds?: boolean } = {}): Promise<Valuation | null> {
   if (p.contractType !== 'VENDITA' || !p.surfaceSqm || p.surfaceSqm < 10 || !p.price) return null;
   if (NON_RESIDENTIAL_TYPES.has(p.propertyType)) return null;
   if (p.propertyType === 'ALTRO' && p.title) {
@@ -175,8 +185,8 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
   const omiSemesterLabel = band ? semester : p.location?.omiSemester?.slice(0, 7) ?? null;
   if (minSqm && maxSqm && maxSqm >= minSqm) {
     const factors = omiFactors(p);
-    // si parte da metà forchetta (caratteristiche nella media)
-    const position = Math.max(0, Math.min(100, 50 + factors.reduce((s, f) => s + f.delta, 0)));
+    // scaletta: dal minimo OMI, ogni caratteristica aggiunge un gradino verso il massimo
+    const position = Math.max(0, Math.min(100, factors.reduce((s, f) => s + f.delta, 0)));
     const estimateSqm = Math.round(minSqm + ((maxSqm - minSqm) * position) / 100);
     const estimate = round(estimateSqm * p.surfaceSqm);
     v.omi = {
@@ -218,15 +228,15 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
     opts.deedCache?.set(key, v);
     return v;
   };
-  if (p.omiZone) {
+  if (p.omiZone && !opts.skipDeeds) {
     vals = await deeds(`z:${p.omiZone}`, { omiZone: p.omiZone });
     scope = `zona OMI ${p.omiZone}`;
   }
-  if (!p.omiZone && p.locationId && romaLocation) {
+  if (!p.omiZone && p.locationId && romaLocation && !opts.skipDeeds) {
     vals = await deeds(`l:${p.locationId}`, { locationId: p.locationId });
     scope = p.location?.name ? `quartiere ${p.location.name}` : 'quartiere';
   }
-  if (p.omiZone || (p.locationId && romaLocation)) {
+  if (!opts.skipDeeds && (p.omiZone || (p.locationId && romaLocation))) {
     if (vals.length >= 3) {
       const medianSqm = median(vals);
       const estimate = round(medianSqm * p.surfaceSqm);

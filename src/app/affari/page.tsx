@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, ArrowUpRight, BadgePercent, CheckCircle2, ExternalLink, Gavel, Home, Info, Lightbulb, Loader2, Phone, RefreshCw, Search, Sparkles, TrendingDown, User } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, BadgePercent, ExternalLink, Gavel, Handshake, Home, Landmark, Lightbulb, Loader2, Phone, RefreshCw, Repeat, Search, Sparkles, TrendingDown, User } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import PropertyPhoto from '@/components/PropertyPhoto';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
@@ -25,7 +25,7 @@ const VERDICT: Record<Deal['verdict'], { label: string; tone: string; ring: stri
   DA_VERIFICARE: { label: 'Da verificare', tone: 'bg-amber-100 text-amber-800', ring: 'border-slate-200' },
 };
 
-const CONF: Record<Deal['confidence'], string> = { ALTA: 'Affidabilità alta', MEDIA: 'Affidabilità media', BASSA: 'Affidabilità bassa' };
+const PART_ICON: Record<Deal['parts'][number]['key'], typeof Home> = { omi: Landmark, annunci: Search, rotazione: Repeat, trattativa: Handshake };
 
 const eur = (n: number) =>
   n >= 1_000_000 ? `€${(n / 1_000_000).toLocaleString('it-IT', { maximumFractionDigits: 2 })} mln` : `€${n.toLocaleString('it-IT')}`;
@@ -94,10 +94,11 @@ export default function AffariPage() {
                 <BadgePercent className="h-5 w-5 text-emerald-300" /> Come capisco se è un affare
               </h2>
               <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-slate-300">
-                Per ogni immobile stimo il valore con tre riferimenti indipendenti: i <strong className="text-white">prezzi reali</strong> delle compravendite della zona, la{' '}
-                <strong className="text-white">quotazione OMI</strong> corretta per le caratteristiche (stato, piano, esterni) e i <strong className="text-white">prezzi chiesti</strong> dagli
-                annunci simili. È un <strong className="text-emerald-300">affare</strong> quando lo sconto supera il 15% e almeno due riferimenti sono d’accordo. Ribassi, tempo online,
-                vendita da privato e dati d’asta pesano sul punteggio.
+                Il valore viene dalla <strong className="text-white">quotazione OMI</strong> con una scaletta: si parte dal minimo della zona e si sale verso il massimo per stato, box e
+                posti auto, spazi esterni, esposizione e piano. Il confronto con gli <strong className="text-white">annunci simili</strong> conferma. Lo{' '}
+                <strong className="text-white">score (0–100)</strong> somma quattro parti: prezzo rispetto all’OMI (40), prezzo rispetto agli annunci (20),{' '}
+                <strong className="text-white">rotazione delle vendite</strong> nella zona per quel taglio (20) e margine di trattativa (20). È un{' '}
+                <strong className="text-emerald-300">affare</strong> con score 55+ e sconto oltre il 15%.
               </p>
             </div>
             {data && (
@@ -229,7 +230,6 @@ function DealCard({ d }: { d: Deal }) {
             {d.kind === 'ASTA' && <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800"><Gavel className="h-3 w-3" /> Asta</span>}
             {d.kind === 'PREASTA' && <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-orange-800">Preasta</span>}
             {d.isPrivate && <span className="rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Privato</span>}
-            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{CONF[d.confidence]}</span>
           </div>
           <Link href={`/immobili/${d.id}`} className="line-clamp-2 text-sm font-bold text-slate-900 hover:text-teal-700">
             {d.title}
@@ -264,30 +264,67 @@ function DealCard({ d }: { d: Deal }) {
         <span>{d.summary}</span>
       </div>
 
-      {/* riferimenti a colpo d'occhio */}
-      <div className="mx-4 mt-2 flex flex-wrap gap-1.5">
-        {d.references.map((r) => (
-          <span
-            key={r.key}
-            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${r.pct <= -10 ? 'bg-emerald-100 text-emerald-800' : r.pct < 5 ? 'bg-slate-100 text-slate-700' : 'bg-rose-50 text-rose-700'}`}
-          >
-            {r.label}: {r.pct > 0 ? '+' : r.pct < 0 ? '−' : ''}
-            {Math.abs(Math.round(r.pct))}%
-          </span>
+      {/* score: quattro parti */}
+      <div className="mx-4 mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5">
+        <div className="row-span-4 flex h-16 w-16 flex-col items-center justify-center rounded-2xl bg-slate-900 text-white">
+          <span className="text-2xl font-extrabold leading-none tabular-nums">{d.score}</span>
+          <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">score</span>
+        </div>
+        {d.parts.map((p) => (
+          <div key={p.key} className="flex items-center gap-2 text-[11px]">
+            <span className="w-40 shrink-0 truncate font-semibold text-slate-600">{p.label}</span>
+            <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+              <span className="absolute inset-y-0 left-0 rounded-full bg-emerald-500" style={{ width: `${(p.points / p.max) * 100}%` }} />
+            </span>
+            <span className="w-10 shrink-0 text-right font-bold tabular-nums text-slate-700">
+              {p.points}/{p.max}
+            </span>
+          </div>
         ))}
       </div>
 
-      {/* perché */}
-      <div className="flex-1 px-4 pb-3 pt-3">
-        <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Perché è un affare</div>
-        <ul className="space-y-1">
-          {d.why.map((w, i) => (
-            <li key={i} className="flex gap-2 text-[12.5px] leading-snug text-slate-700">
-              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-              <span>{w}</span>
-            </li>
-          ))}
-        </ul>
+      {/* scaletta OMI: dal minimo al massimo della zona */}
+      {d.ladder && (
+        <div className="mx-4 mt-3 rounded-xl border border-slate-200 p-3">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+            <span>Scaletta OMI · {d.ladder.zone}</span>
+            <span className="tabular-nums">{d.ladder.position}/100</span>
+          </div>
+          <div className="relative mt-2 h-2 rounded-full bg-gradient-to-r from-slate-200 via-teal-200 to-teal-500">
+            <span className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-900 shadow" style={{ left: `${d.ladder.position}%` }} />
+          </div>
+          <div className="mt-1 flex justify-between text-[10px] tabular-nums text-slate-500">
+            <span>minimo €{d.ladder.minSqm.toLocaleString('it-IT')}/mq</span>
+            <span className="font-bold text-slate-800">stima €{d.ladder.estimateSqm.toLocaleString('it-IT')}/mq</span>
+            <span>massimo €{d.ladder.maxSqm.toLocaleString('it-IT')}/mq</span>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1">
+            {d.ladder.steps.map((s) => (
+              <span key={s.label} className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${s.points > 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
+                +{s.points} {s.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* spiegazione per parti */}
+      <div className="flex-1 space-y-2.5 px-4 pb-3 pt-3">
+        {d.parts.map((p) => {
+          const Icon = PART_ICON[p.key];
+          return (
+            <div key={p.key}>
+              <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                <Icon className="h-3.5 w-3.5 text-slate-400" /> {p.label}
+              </div>
+              {p.lines.map((l, i) => (
+                <p key={i} className="text-[12.5px] leading-snug text-slate-700">
+                  {l}
+                </p>
+              ))}
+            </div>
+          );
+        })}
         {d.watch.length > 0 && (
           <>
             <div className="mb-1 mt-3 text-[11px] font-bold uppercase tracking-wide text-slate-500">Da verificare</div>
@@ -318,9 +355,6 @@ function DealCard({ d }: { d: Deal }) {
             <Phone className="h-3.5 w-3.5" /> {d.phone}
           </a>
         )}
-        <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-slate-400" title="Punteggio usato per l'ordinamento: sconto, accordo tra i riferimenti, ribassi, privato, novità">
-          <Info className="h-3 w-3" /> punteggio {d.score}
-        </span>
       </div>
     </article>
   );

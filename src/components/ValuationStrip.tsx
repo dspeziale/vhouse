@@ -67,21 +67,23 @@ export default function ValuationStrip({ valuation }: { valuation: Valuation }) 
             </div>
             <div className="mt-1 flex justify-between text-[10px] tabular-nums text-slate-400">
               <span>
-                Caratteristiche scarse <b className="text-slate-200">{eur(omi.min)}</b> ({eur(omi.minSqm)}/mq)
+                Minimo OMI <b className="text-slate-200">{eur(omi.min)}</b> ({eur(omi.minSqm)}/mq)
               </span>
               <span className="text-right">
-                Caratteristiche alte <b className="text-slate-200">{eur(omi.max)}</b> ({eur(omi.maxSqm)}/mq)
+                Massimo OMI <b className="text-slate-200">{eur(omi.max)}</b> ({eur(omi.maxSqm)}/mq)
               </span>
             </div>
           </div>
+          {/* scaletta: dal minimo OMI ogni caratteristica aggiunge punti verso il massimo */}
           {omi.factors.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap gap-1">
+            <div className="mt-2.5 flex flex-wrap items-center gap-1">
+              <span className="text-[10px] font-semibold text-slate-400">Scaletta:</span>
               {omi.factors.map((f) => (
-                <span key={f.label} className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${f.delta > 0 ? 'bg-emerald-400/15 text-emerald-200' : 'bg-orange-400/15 text-orange-200'}`}>
-                  {f.delta > 0 ? '+' : ''}
-                  {f.delta} {f.label}
+                <span key={f.label} className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${f.delta > 0 ? 'bg-emerald-400/15 text-emerald-200' : 'bg-white/10 text-slate-300'}`}>
+                  +{f.delta} {f.label}
                 </span>
               ))}
+              <span className="text-[10px] font-bold text-white">= {omi.position}/100</span>
             </div>
           )}
         </div>
