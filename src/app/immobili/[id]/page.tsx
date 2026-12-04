@@ -440,10 +440,17 @@ function PropertyDetailContent() {
                     <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-950">Quartiere da assegnare</span>
                   )}
                   {property.quartiereSource === 'STRADA' && <span className="text-[11px] text-slate-400">(ricavato dalla via)</span>}
+                  {property.quartiereSource === 'ZONA_OMI' && <span className="text-[11px] text-slate-400">(ricavato dalla zona OMI)</span>}
                   {property.omiZone && (
                     <span
                       className="rounded-md bg-teal-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-200"
-                      title={property.omiZoneSource === 'COORDINATE' ? 'Zona OMI dalla posizione dell’immobile' : 'Zona OMI ricavata dalla via'}
+                      title={
+                        property.omiZoneSource === 'COORDINATE'
+                          ? 'Zona OMI dalla posizione dell’immobile'
+                          : property.omiZoneSource === 'LOCALITA'
+                            ? 'Zona OMI indicativa, dalla località citata nell’annuncio'
+                            : 'Zona OMI ricavata dalla via'
+                      }
                     >
                       Zona OMI {property.omiZone}
                     </span>

@@ -110,7 +110,67 @@ export function omiZonesForStreet(street: string): string[] {
 
 export interface OmiGuess {
   code: string;
-  source: 'COORDINATE' | 'STRADA';
+  /** LOCALITA: dal nome di località citato nell'annuncio (indicativa) */
+  source: 'COORDINATE' | 'STRADA' | 'LOCALITA';
+}
+
+/** Testo dall'indirizzo della pagina dell'annuncio, solo per i siti che vi scrivono via o zona ("…-in-via-palermo-a-roma.html"). */
+const SLUG_HOSTS = /(^|\.)(subito\.it|casadaprivato\.it|ioaffitto\.it|mioaffitto\.it|bakeca\.it|tecnocasa\.it|residenze\.com)$/i;
+export function urlSlugText(urls: (string | null | undefined)[]): string {
+  const parts: string[] = [];
+  for (const u of urls) {
+    if (!u) continue;
+    try {
+      const url = new URL(u);
+      if (!SLUG_HOSTS.test(url.hostname)) continue;
+      parts.push(decodeURIComponent(url.pathname).replace(/\.html?$/i, '').replace(/[-_/]+/g, ' ').replace(/\b\d{5,}\b/g, ' ').replace(/\s+/g, ' ').trim());
+    } catch {
+      // link non valido
+    }
+  }
+  return parts.join(' . ');
+}
+
+/**
+ * Nomi di località che portano a una sola zona OMI:
+ *  - denominazioni delle zone OMI ("TORRE MAURA (…)" → E3), solo se il nome indica una zona sola e non è anche il nome di una via;
+ *  - località OpenStreetMap (quartieri, borgate, frazioni) → zona OMI del punto.
+ */
+const LOCALITY_STOP = new Set(['roma', 'centro', 'zona', 'villa', 'parco', 'monte', 'ponte', 'porta', 'torre', 'santa', 'casal', 'borgo', 'centro storico']);
+let localityCache: Map<string, string> | null = null;
+function localities(): Map<string, string> {
+  if (localityCache) return localityCache;
+  const d = data();
+  const byName = new Map<string, Set<string>>();
+  const add = (name: string, code: string | null) => {
+    const n = normText(name);
+    if (!code || n.length < 5 || LOCALITY_STOP.has(n) || d.streets[n] || d.multi[n]) return;
+    (byName.get(n) || byName.set(n, new Set()).get(n)!).add(code);
+  };
+  for (const z of d.zones) {
+    if (!z.name) continue;
+    for (const part of z.name.split('(')[0].split(/ - | E |\//)) add(part, z.code);
+  }
+  try {
+    const pl = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src', 'data', 'roma-localita.json'), 'utf8')) as { places: [string, number, number][] };
+    for (const [name, lat, lon] of pl.places) add(name, omiZoneAt(lat, lon));
+  } catch {
+    // file assente: solo i nomi delle zone OMI
+  }
+  localityCache = new Map([...byName].filter(([, set]) => set.size === 1).map(([n, set]) => [n, [...set][0]]));
+  return localityCache;
+}
+
+/** Zone OMI delle località citate nel testo (in ordine di apparizione, senza ripetizioni). */
+function localityZonesIn(text: string | null | undefined): string[] {
+  if (!text) return [];
+  const t = ` ${normText(text)} `;
+  const hits: { pos: number; code: string }[] = [];
+  for (const [name, code] of localities()) {
+    const pos = t.indexOf(` ${name} `);
+    if (pos >= 0) hits.push({ pos, code });
+  }
+  return [...new Set(hits.sort((a, b) => a.pos - b.pos).map((h) => h.code))];
 }
 
 /**
@@ -125,7 +185,17 @@ function isApproximatePosition(lat: number, lon: number): boolean {
   return false;
 }
 
-export function guessOmiZone(p: { comune: string; latitude: number | null; longitude: number | null; isAddressVerified: boolean; address: string | null; title: string; description?: string | null }): OmiGuess | null {
+export function guessOmiZone(p: {
+  comune: string;
+  latitude: number | null;
+  longitude: number | null;
+  isAddressVerified: boolean;
+  address: string | null;
+  title: string;
+  description?: string | null;
+  quartiere?: string | null;
+  urls?: (string | null)[];
+}): OmiGuess | null {
   if (p.comune !== 'Roma') return null;
   const hasPoint = p.latitude != null && p.longitude != null;
   // 1) posizione verificata
@@ -133,8 +203,9 @@ export function guessOmiZone(p: { comune: string; latitude: number | null; longi
     const code = omiZoneAt(p.latitude!, p.longitude!);
     if (code) return { code, source: 'COORDINATE' };
   }
-  // 2) via nel testo dell'annuncio
-  const s = streetFromText(p.address, p.title, p.description);
+  // 2) via nell'annuncio (indirizzo, titolo, descrizione, link della pagina)
+  const slug = urlSlugText(p.urls || []);
+  const s = streetFromText(p.address, p.title, [p.description, slug].filter(Boolean).join(' . '));
   if (s && !s.truncated) {
     const code = omiZoneForStreet(s.street);
     if (code) return { code, source: 'STRADA' };
@@ -144,25 +215,58 @@ export function guessOmiZone(p: { comune: string; latitude: number | null; longi
     const code = omiZoneAt(p.latitude!, p.longitude!);
     if (code) return { code, source: 'COORDINATE' };
   }
+  // 4) località citata: prima nel titolo, poi nel quartiere dell'annuncio, poi in descrizione e link (lì solo se tutte le località indicano la stessa zona)
+  const inTitle = localityZonesIn(p.title);
+  if (inTitle.length) return { code: inTitle[0], source: 'LOCALITA' };
+  const inQuartiere = localityZonesIn(p.quartiere);
+  if (inQuartiere.length === 1) return { code: inQuartiere[0], source: 'LOCALITA' };
+  const inText = localityZonesIn(`${p.description || ''} . ${slug}`);
+  if (inText.length === 1) return { code: inText[0], source: 'LOCALITA' };
   return null;
 }
 
 /** Zona OMI per gli immobili di Roma (tutti o solo quelli indicati). Aggiorna solo quando cambia. */
-export async function assignOmiZones(onlyIds?: string[]): Promise<{ checked: number; assigned: number; changed: number; none: number }> {
+export async function assignOmiZones(onlyIds?: string[]): Promise<{ checked: number; assigned: number; changed: number; none: number; quartieri: number }> {
   const props = await prisma.property.findMany({
     where: { comune: 'Roma', ...(onlyIds ? { id: { in: onlyIds } } : {}) },
-    select: { id: true, comune: true, latitude: true, longitude: true, isAddressVerified: true, address: true, title: true, description: true, omiZone: true, omiZoneSource: true },
+    select: {
+      id: true,
+      comune: true,
+      latitude: true,
+      longitude: true,
+      isAddressVerified: true,
+      address: true,
+      title: true,
+      description: true,
+      quartiere: true,
+      omiZone: true,
+      omiZoneSource: true,
+      listings: { select: { originalUrl: true } },
+    },
   });
-  const out = { checked: props.length, assigned: 0, changed: 0, none: 0 };
+  const out = { checked: props.length, assigned: 0, changed: 0, none: 0, quartieri: 0 };
+  const locations = await prisma.location.findMany({ where: { type: { in: ['QUARTIERE', 'ZONA_URBANISTICA'] } }, select: { id: true, name: true, municipio: true } });
+  const locByName = new Map(locations.map((l) => [normText(l.name), l]));
   for (const p of props) {
-    const g = guessOmiZone(p);
+    const g = guessOmiZone({ ...p, urls: p.listings.map((l) => l.originalUrl) });
     if (!g) {
       out.none++;
       continue;
     }
     out.assigned++;
-    if (g.code === p.omiZone && g.source === p.omiZoneSource) continue;
-    await prisma.property.update({ where: { id: p.id }, data: { omiZone: g.code, omiZoneSource: g.source } });
+    // senza quartiere: quello prevalente della zona OMI (resta modificabile a mano)
+    const zq = !p.quartiere ? getOmiZone(g.code)?.quartiere : null;
+    const loc = zq ? locByName.get(normText(zq)) : undefined;
+    if (g.code === p.omiZone && g.source === p.omiZoneSource && !zq) continue;
+    await prisma.property.update({
+      where: { id: p.id },
+      data: {
+        omiZone: g.code,
+        omiZoneSource: g.source,
+        ...(zq ? { quartiere: zq, quartiereSource: 'ZONA_OMI', ...(loc ? { locationId: loc.id, municipio: loc.municipio } : {}) } : {}),
+      },
+    });
+    if (zq) out.quartieri++;
     out.changed++;
   }
   return out;
