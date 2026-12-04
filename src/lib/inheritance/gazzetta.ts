@@ -193,6 +193,10 @@ export async function syncInheritances(opts: { maxIssues?: number; years?: numbe
   const maxIssues = opts.maxIssues ?? 40;
   const result: InheritanceSyncResult = { issues: 0, created: 0, remaining: 0 };
   try {
+    // tribunale salvato con la sezione ("Roma ottava"): solo il nome della sede
+    for (const name of ['Roma', 'Tivoli', 'Velletri', 'Civitavecchia']) {
+      await prisma.inheritanceNotice.updateMany({ where: { tribunale: { startsWith: `${name} `, mode: 'insensitive' } }, data: { tribunale: name } });
+    }
     const now = new Date();
     const years = opts.years ?? [now.getFullYear(), now.getFullYear() - 1];
     const all: IssueRef[] = [];
@@ -217,7 +221,7 @@ export async function syncInheritances(opts: { maxIssues?: number; years?: numbe
         await sleep(DELAY_MS);
         if (!raw) continue;
         const p = parseNotice(e.title, raw);
-        const tribunale = e.issuer.replace(/\s+/g, ' ').replace(/^TRIBUNALE\s+(CIVILE\s+|ORDINARIO\s+)?(DI\s+)?/i, '').split(/\s{1,}(?=Sezione|Ufficio|Volontaria|VIII|VII|IX)/i)[0];
+        const tribunale = (e.issuer.match(INHERITANCE_TRIBUNALI)?.[1] || 'Roma').toLowerCase();
         await prisma.inheritanceNotice.create({
           data: {
             code: e.code,
