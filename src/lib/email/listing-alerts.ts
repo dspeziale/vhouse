@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import { ImapFlow } from 'imapflow';
+import type { PropertyCondition } from '@prisma/client';
 import { simpleParser } from 'mailparser';
 import { prisma } from '@/lib/prisma';
 import { ingestPropertiesForSource, type ImportSummary } from '@/lib/connectors/importer';
@@ -75,16 +77,46 @@ const num = (s?: string) => {
 
 export interface AlertListing {
   portal: string;
+  /** codice dell'annuncio sul portale; vuoto finché il link di tracciamento non è stato risolto */
   id: string;
   url: string;
   text: string;
+  /** link dell'email ("Vedi dettagli"), spesso un redirect di tracciamento */
+  href?: string;
+  title?: string;
+  image?: string;
 }
 
+const blockText = (html: string) =>
+  cleanText(html.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<\/(td|tr|p|div|h\d|li|table)>/gi, '\n'))
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join('\n');
+
+/** Foto dell'annuncio nel formato più grande del CDN di Immobiliare.it (l'email porta la miniatura). */
+const bigImage = (src?: string) => src?.replace(/\/(xxs|xs|s)-c\.jpg$/, '/m-c.jpg');
+
 /**
- * Annunci di un'email: per ogni annuncio il testo del blocco HTML che va dal suo primo link al primo link
- * dell'annuncio successivo (foto, prezzo, titolo, locali, superficie).
+ * Annunci di un'email.
+ *  - Immobiliare.it: un blocco "realEstateBlock" per annuncio (foto, titolo, zona, prezzo, m² | locali | bagni | stato);
+ *    i link sono redirect di tracciamento, risolti poi da resolveListingIds.
+ *  - altri portali: il testo dal primo link di un annuncio al primo link dell'annuncio successivo.
  */
 export function listingsFromEmail(html: string, portal: Portal): AlertListing[] {
+  const blocks = html.split(/class=["']realEstateBlock["']/i).slice(1);
+  if (blocks.length) {
+    return blocks
+      .map((b) => {
+        const href = /<a\b[^>]*href\s*=\s*["']([^"']+)["']/i.exec(b)?.[1];
+        const title = decodeEntities(/<a\b[^>]*title\s*=\s*["']([^"']+)["']/i.exec(b)?.[1] || '').trim();
+        const image = /<img\b[^>]*class=["']realEstateBlock__image["'][^>]*src=["']([^"']+)["']/i.exec(b)?.[1] ?? /src=["'](https:\/\/pwm\.im-cdn\.it\/[^"']+)["']/i.exec(b)?.[1];
+        const direct = href ? portal.listing.exec(unwrap(href)) : null;
+        const id = direct?.[1] || '';
+        return { portal: portal.name, id, url: id ? portal.url(id) : '', text: blockText(b), href: href ? decodeEntities(href) : undefined, title: title || undefined, image: bigImage(image) };
+      })
+      .filter((a) => a.href && /€/.test(a.text));
+  }
   const anchors = [...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["']/gi)];
   const firsts: { id: string; index: number }[] = [];
   const seen = new Set<string>();
@@ -96,13 +128,49 @@ export function listingsFromEmail(html: string, portal: Portal): AlertListing[] 
   }
   return firsts.map((f, i) => {
     const block = html.slice(f.index, firsts[i + 1]?.index ?? Math.min(html.length, f.index + 6000));
-    const text = cleanText(block.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<\/(td|tr|p|div|h\d|li|table)>/gi, '\n'))
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .join('\n');
-    return { portal: portal.name, id: f.id, url: portal.url(f.id), text };
+    return { portal: portal.name, id: f.id, url: portal.url(f.id), text: blockText(block) };
   });
+}
+
+/** Domini dei redirect di tracciamento delle email dei portali (si legge solo la destinazione, senza aprirla). */
+const TRACKING_HOSTS = /^https:\/\/(clicks\.immobiliare\.it|[\w.-]*go\.link|links?\.[\w-]+\.(it|com))\//i;
+
+/**
+ * Come cliccare "Vedi dettagli": si segue il solo redirect di tracciamento e si legge l'indirizzo dell'annuncio
+ * (codice e link). La pagina dell'annuncio non viene scaricata.
+ */
+export async function resolveListingIds(list: AlertListing[], portal: Portal): Promise<void> {
+  for (const a of list) {
+    if (a.id || !a.href || !TRACKING_HOSTS.test(a.href)) continue;
+    let url = a.href;
+    for (let hop = 0; hop < 3 && !portal.listing.test(url); hop++) {
+      try {
+        const r = await fetch(url, { method: 'GET', redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (vHouse avvisi email)' }, signal: AbortSignal.timeout(10000) });
+        const loc = r.headers.get('location');
+        await r.body?.cancel().catch(() => undefined);
+        if (!loc) break;
+        url = new URL(loc, url).toString();
+      } catch {
+        break;
+      }
+    }
+    const m = portal.listing.exec(unwrap(url));
+    if (m) {
+      a.id = m[1];
+      a.url = portal.url(m[1]);
+    }
+  }
+}
+
+/** Stato dell'immobile scritto nell'avviso ("Lusso", "Ottimo / Ristrutturato", "Da ristrutturare"…). */
+function conditionOf(t: string): PropertyCondition | undefined {
+  const s = t.toLowerCase();
+  if (/da ristrutturar/.test(s)) return 'DA_RISTRUTTURARE';
+  if (/nuovo|in costruzione/.test(s)) return 'NUOVA_COSTRUZIONE';
+  if (/ristrutturat/.test(s)) return 'RISTRUTTURATO';
+  if (/lusso|ottim/.test(s)) return 'OTTIMO';
+  if (/buono|abitabile/.test(s)) return 'BUONO';
+  return undefined;
 }
 
 /** Annuncio dell'email → immobile. Senza prezzo o superficie l'annuncio viene saltato. */
@@ -115,9 +183,12 @@ export function alertToProperty(a: AlertListing, subject: string): { item?: Norm
   const lines = t.split('\n');
   // titolo: la riga più descrittiva senza prezzo (es. "Trilocale via Ugo Amaldi, Marconi, Roma")
   const title =
+    a.title ||
     lines
       .filter((l) => !/€|^\d|^(vedi|scopri|guarda|nuovo|ribasso|mostra)/i.test(l) && l.length >= 12 && l.length <= 160)
       .sort((x, y) => Number(/,/.test(y)) - Number(/,/.test(x)) || y.length - x.length)[0] || `Annuncio ${a.portal} ${a.id}`;
+  // senza codice (redirect non risolto): chiave stabile da titolo, prezzo e superficie
+  const id = a.id || `h${crypto.createHash('sha1').update(`${title}|${price}|${surface}`).digest('hex').slice(0, 16)}`;
   const rooms = num(/(\d{1,2})\s*local/i.exec(t)?.[1]) ?? num(/(\d{1,2})\+?\s*vani/i.exec(t)?.[1]);
   const bathrooms = num(/(\d)\s*bagn/i.exec(t)?.[1]);
   const floor = /piano\s+([\w-]+)/i.exec(t)?.[1];
@@ -127,8 +198,10 @@ export function alertToProperty(a: AlertListing, subject: string): { item?: Norm
   const street = /\b((?:via|viale|piazza|piazzale|largo|vicolo|corso|lungotevere|circonvallazione|borgo|salita|strada)\s[^,\n]{3,60})/i.exec(title)?.[1];
   return {
     item: {
-      externalId: `${a.portal}-${a.id}`,
-      originalUrl: a.url,
+      externalId: `${a.portal}-${id}`,
+      originalUrl: a.url || undefined,
+      images: a.image ? [a.image] : undefined,
+      condition: conditionOf(t),
       title: title.slice(0, 160),
       propertyType: detectPropertyType(title),
       price: Math.round(price),
@@ -178,6 +251,7 @@ export async function importListingAlerts(days = LOOKBACK_DAYS): Promise<AlertsR
           if (!mail.html) continue;
           const found = listingsFromEmail(mail.html, portal);
           if (!found.length) continue;
+          await resolveListingIds(found, portal);
           out.emails++;
           for (const a of found) {
             const r = alertToProperty(a, mail.subject || '');
