@@ -108,8 +108,12 @@ export function listingsFromEmail(html: string, portal: Portal): AlertListing[] 
   if (blocks.length) {
     return blocks
       .map((b) => {
-        const href = /<a\b[^>]*href\s*=\s*["']([^"']+)["']/i.exec(b)?.[1];
-        const title = decodeEntities(/<a\b[^>]*title\s*=\s*["']([^"']+)["']/i.exec(b)?.[1] || '').trim();
+        const href = /<a\b[^>]*href\s*=\s*(["'])(.+?)\1/i.exec(b)?.[2];
+        // virgolette dello stesso tipo: "Bilocale via Fosso dell'osa 426" non si tronca all'apostrofo
+        const title = decodeEntities(/<a\b[^>]*title\s*=\s*(["'])(.+?)\1/i.exec(b)?.[2] || /class=["']realEstateBlock__title["'][^>]*>\s*<a\b[^>]*>([\s\S]*?)<\/a>/i.exec(b)?.[1] || '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
         const image = /<img\b[^>]*class=["']realEstateBlock__image["'][^>]*src=["']([^"']+)["']/i.exec(b)?.[1] ?? /src=["'](https:\/\/pwm\.im-cdn\.it\/[^"']+)["']/i.exec(b)?.[1];
         const direct = href ? portal.listing.exec(unwrap(href)) : null;
         const id = direct?.[1] || '';
@@ -281,6 +285,19 @@ export async function importListingAlerts(days = LOOKBACK_DAYS): Promise<AlertsR
       },
     });
     out.import = await ingestPropertiesForSource(ALERTS_SOURCE.code, [...items.values()]);
+    // immobili nati da un avviso: titolo e descrizione seguono l'ultima lettura (corregge letture precedenti sbagliate)
+    for (const it of items.values()) {
+      await prisma.property
+        .updateMany({
+          where: {
+            title: { not: it.title },
+            listings: { some: { externalId: it.externalId, source: { code: ALERTS_SOURCE.code } } },
+            NOT: { listings: { some: { source: { code: { not: ALERTS_SOURCE.code } } } } },
+          },
+          data: { title: it.title, description: it.description },
+        })
+        .catch(() => undefined);
+    }
   }
   return out;
 }
