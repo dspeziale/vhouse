@@ -145,7 +145,9 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
   let band: [number, number] | null = villaRow ? [villaRow.min!, villaRow.max!] : zone?.civili ?? null;
   let zoneInfo: { code: string; name: string | null; tipo: string } | null =
     band && zone ? { code: zone.code, name: zone.name, tipo: villaRow ? 'Ville e villini' : zone.residTipo || 'Abitazioni civili' } : null;
-  if (!band && !zone && p.location?.name) {
+  // i quartieri (Location) sono di Roma: un immobile di un altro comune con un quartiere omonimo (es. "Trieste" a Ciampino) non li usa
+  const romaLocation = (p.comune ?? 'Roma') === 'Roma';
+  if (!band && !zone && p.location?.name && romaLocation) {
     const qz = omiZonesOfQuartiere(p.location.name).filter((z) => z.civili);
     if (qz.length) {
       const med = (xs: number[]) => {
@@ -168,8 +170,8 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
         : { code: '', name: `mediana delle zone centrali e semicentrali di ${p.comune}`, tipo: it.tipo };
     }
   }
-  const minSqm = band ? band[0] : p.location?.omiMinSqm;
-  const maxSqm = band ? band[1] : p.location?.omiMaxSqm;
+  const minSqm = band ? band[0] : romaLocation ? p.location?.omiMinSqm : null;
+  const maxSqm = band ? band[1] : romaLocation ? p.location?.omiMaxSqm : null;
   const omiSemesterLabel = band ? semester : p.location?.omiSemester?.slice(0, 7) ?? null;
   if (minSqm && maxSqm && maxSqm >= minSqm) {
     const factors = omiFactors(p);
@@ -220,11 +222,11 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
     vals = await deeds(`z:${p.omiZone}`, { omiZone: p.omiZone });
     scope = `zona OMI ${p.omiZone}`;
   }
-  if (!p.omiZone && p.locationId) {
+  if (!p.omiZone && p.locationId && romaLocation) {
     vals = await deeds(`l:${p.locationId}`, { locationId: p.locationId });
     scope = p.location?.name ? `quartiere ${p.location.name}` : 'quartiere';
   }
-  if (p.omiZone || p.locationId) {
+  if (p.omiZone || (p.locationId && romaLocation)) {
     if (vals.length >= 3) {
       const medianSqm = median(vals);
       const estimate = round(medianSqm * p.surfaceSqm);

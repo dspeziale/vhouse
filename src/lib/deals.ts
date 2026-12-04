@@ -142,7 +142,9 @@ function evaluate(p: Row, v: Valuation | null): Deal | null {
   const minDiscount = kind === 'MERCATO' ? -8 : -12;
   if (discount > minDiscount) return null;
   if (discount < (kind === 'MERCATO' ? -60 : -75)) return null;
-  const suspicious = kind === 'MERCATO' ? discount < -45 : discount < -65;
+  // sul mercato libero oltre −40% di solito c'è un errore (superficie, prezzo) o qualcosa che l'annuncio non dice
+  const suspicious = kind === 'MERCATO' ? discount < -40 : discount < -65;
+  const veryStrong = kind === 'MERCATO' && !suspicious && discount < -30;
 
   // perché: un riferimento alla volta, con i numeri
   if (v?.sold && v.sold.count >= 5) {
@@ -176,7 +178,7 @@ function evaluate(p: Row, v: Valuation | null): Deal | null {
   const isPrivate = p.advertiserType === 'PRIVATO';
   if (isPrivate) why.push('Lo vende un privato: trattativa diretta con il proprietario, senza agenzia di mezzo.');
   const ageH = (Date.now() - new Date(p.createdAt).getTime()) / 3600_000;
-  if (ageH < 72) why.push(`Pubblicato ${ageH < 24 ? 'nelle ultime 24 ore' : `${Math.round(ageH / 24)} giorni fa`}: chi chiama per primo ha un vantaggio.`);
+  if (ageH < 72) why.push(`Trovato da vHouse ${ageH < 24 ? 'nelle ultime 24 ore' : `${Math.round(ageH / 24)} giorni fa`}: chi chiama per primo ha un vantaggio.`);
 
   // aste
   if (kind === 'ASTA') {
@@ -201,6 +203,7 @@ function evaluate(p: Row, v: Valuation | null): Deal | null {
   if (p.occupancy && OCCUPIED[p.occupancy] !== undefined) watch.push(`Occupato ${OCCUPIED[p.occupancy]}: tempi e costi di liberazione da valutare.`.replace('  ', ' '));
   if (p.condition === 'DA_RISTRUTTURARE')
     watch.push(`Da ristrutturare: la stima ne tiene già conto, ma metti in conto i lavori (indicativamente ${eur(p.surfaceSqm * 700)}–${eur(p.surfaceSqm * 1100)}).`);
+  if (veryStrong) watch.push('Sconto molto forte (oltre il 30%): prima di proporlo controlla superficie, piano e stato nelle foto, e che non ci siano vincoli (usufrutto, occupazione, abusi).');
   if (suspicious) watch.push("Sconto molto alto: controlla che prezzo e superficie dell'annuncio siano giusti (a volte è un errore, o un immobile particolare).");
   if (refs.length === 1) watch.push('Un solo riferimento di prezzo disponibile: verifica con un sopralluogo o con gli atti della zona.');
   if (!p.omiZone && !p.isAddressVerified) watch.push("Indirizzo non verificato: la zona esatta potrebbe essere diversa da quella stimata.");
@@ -226,7 +229,10 @@ function evaluate(p: Row, v: Valuation | null): Deal | null {
     }: verificalo prima di proporlo.`;
 
   // punteggio per l'ordinamento
-  let score = Math.min(70, Math.round(-discount * 2.2));
+  // lo sconto conta fino a −30% (aste −45%); oltre, sul mercato libero, il punteggio scende: più spesso è un errore che un affare
+  const sweet = kind === 'MERCATO' ? 30 : 45;
+  const off = -discount;
+  let score = Math.round(off <= sweet ? off * (60 / sweet) : Math.max(20, 60 - (off - sweet) * 2));
   if (agree >= 2) score += 10;
   if (agree >= 3) score += 5;
   if (dropPct !== null && dropPct <= -10) score += 6;
