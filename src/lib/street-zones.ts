@@ -12,28 +12,84 @@ import { splitAddress } from './deeds/normalize';
 const STREET_RE =
   /\b(via|viale|v\.\s?le|piazza|p\.\s?zza|piazzale|largo|l\.\s?go|corso|c\.\s?so|vicolo|lungotevere|circonvallazione|borgo|salita|clivo|strada|passeggiata|galleria)\s+([^,;|()\n–—-]{3,60})/i;
 
+const STREET_RE_G = new RegExp(STREET_RE.source, 'gi');
+
+/** Vie di Roma conosciute (OpenStreetMap): quelle con quartiere e quelle con zona OMI, anche se ne attraversano più d'una. */
+let knownCache: Set<string> | null = null;
+function knownStreets(): Set<string> {
+  if (knownCache) return knownCache;
+  const set = new Set<string>(Object.keys(osmStreets()));
+  try {
+    const omi = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src', 'data', 'roma-omi-strade.json'), 'utf8')) as {
+      streets?: Record<string, string>;
+      multi?: Record<string, string[]>;
+    };
+    for (const k of Object.keys(omi.streets || {})) set.add(k);
+    for (const k of Object.keys(omi.multi || {})) set.add(k);
+  } catch {
+    // file assente: restano le vie con quartiere
+  }
+  knownCache = set;
+  return set;
+}
+
+export interface StreetFound {
+  street: string;
+  /** nome tagliato dai puntini ("via Giuseppe.... Ottimo stato"): è solo l'inizio della via */
+  truncated: boolean;
+  /** la via esiste nell'elenco delle vie di Roma */
+  known: boolean;
+}
+
 /**
- * Via dal testo dell'annuncio (indirizzo o titolo): "Bilocale in Via del Casaletto 12, Roma" → "del casaletto".
- * truncated: il nome è tagliato dai puntini ("via Giuseppe.... Ottimo stato"), quindi è solo l'inizio della via.
+ * Via citata nel testo che corrisponde a una via vera di Roma. Per ogni "via …" trovata si prova il nome
+ * parola per parola, dal più lungo al più corto: "via Ettore Tito. Buono stato" → "ettore tito";
+ * "Via Tuscolana a pochi passi dalla metro" → "tuscolana".
  */
-export function streetFromText(...texts: (string | null | undefined)[]): { street: string; truncated: boolean } | null {
-  for (const t of texts) {
-    if (!t) continue;
-    const m = STREET_RE.exec(t);
-    if (!m) continue;
+function knownStreetIn(text: string): string | null {
+  const known = knownStreets();
+  STREET_RE_G.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = STREET_RE_G.exec(text))) {
     const cut = /\.{2,}|…/.exec(m[2]);
-    const raw = cut ? m[2].slice(0, cut.index) : m[2];
-    // "Via Mar della Cina a Roma", "Via Tuscolana zona Cinecittà": via senza le parole che la seguono
-    const name = raw.replace(/\s+(zona|vicino|presso|nei pressi|angolo|ang\.|altezza|quartiere|in|a)\b.*$/i, '');
-    const { street } = splitAddress(`${m[1]} ${name}`);
-    if (street && street.length >= 3) return { street, truncated: !!cut };
+    if (cut) continue;
+    const words = m[2].trim().split(/\s+/).slice(0, 7);
+    for (let n = words.length; n >= 1; n--) {
+      const { street } = splitAddress(`${m[1]} ${words.slice(0, n).join(' ')}`);
+      if (street && street.length >= 4 && known.has(street)) return street;
+    }
   }
   return null;
 }
 
-/** Via completa dal testo dell'annuncio; null se manca o se il nome è troncato. */
-export function streetKeyFromText(...texts: (string | null | undefined)[]): string | null {
-  const s = streetFromText(...texts);
+/**
+ * Via dall'annuncio: prima una via vera di Roma citata in indirizzo, titolo o descrizione;
+ * in mancanza, la via scritta in indirizzo o titolo così com'è (per le assegnazioni manuali per via).
+ * "Bilocale in Via del Casaletto 12, Roma" → "del casaletto".
+ */
+export function streetFromText(address?: string | null, title?: string | null, description?: string | null): StreetFound | null {
+  for (const t of [address, title, description]) {
+    if (!t) continue;
+    const street = knownStreetIn(t);
+    if (street) return { street, truncated: false, known: true };
+  }
+  for (const t of [address, title]) {
+    if (!t) continue;
+    const m = STREET_RE.exec(t);
+    if (!m) continue;
+    const cut = /\.{2,}|…/.exec(m[2]);
+    const raw = (cut ? m[2].slice(0, cut.index) : m[2]).split(/\.\s/)[0];
+    // "Via Mar della Cina a Roma", "Via Tuscolana zona Cinecittà": via senza le parole che la seguono
+    const name = raw.replace(/\s+(zona|vicino|presso|nei pressi|angolo|ang\.|altezza|quartiere|in|a)\b.*$/i, '');
+    const { street } = splitAddress(`${m[1]} ${name}`);
+    if (street && street.length >= 3) return { street, truncated: !!cut, known: false };
+  }
+  return null;
+}
+
+/** Via completa dall'annuncio; null se manca o se il nome è troncato. */
+export function streetKeyFromText(address?: string | null, title?: string | null, description?: string | null): string | null {
+  const s = streetFromText(address, title, description);
   return s && !s.truncated ? s.street : null;
 }
 
@@ -89,12 +145,12 @@ export async function assignZonesFromStreets(onlyIds?: string[]): Promise<{ chec
   const manual = new Map((await prisma.streetZone.findMany({ select: { street: true, quartiere: true } })).map((s) => [s.street, s.quartiere]));
   const props = await prisma.property.findMany({
     where: { comune: 'Roma', OR: [{ quartiere: null }, { quartiere: '' }], ...(onlyIds ? { id: { in: onlyIds } } : {}) },
-    select: { id: true, address: true, title: true },
+    select: { id: true, address: true, title: true, description: true },
   });
   const out = { checked: props.length, assigned: 0, noStreet: 0, unknownStreet: 0 };
   const locCache = new Map<string, { id: string; municipio: string | null } | null>();
   for (const p of props) {
-    const found = streetFromText(p.address, p.title);
+    const found = streetFromText(p.address, p.title, p.description);
     if (!found) {
       out.noStreet++;
       continue;
@@ -130,13 +186,13 @@ export async function assignZonesFromStreets(onlyIds?: string[]): Promise<{ chec
  * il quartiere va anche agli altri immobili senza quartiere sulla stessa via.
  */
 export async function setPropertyZone(propertyId: string, quartiere: string, userId: string, applyToStreet: boolean) {
-  const p = await prisma.property.findUnique({ where: { id: propertyId }, select: { id: true, address: true, title: true } });
+  const p = await prisma.property.findUnique({ where: { id: propertyId }, select: { id: true, address: true, title: true, description: true } });
   if (!p) throw new Error('NOT_FOUND');
   const loc = await locationFor(quartiere);
   const zoneData = { quartiere, quartiereSource: 'MANUALE', ...(loc ? { locationId: loc.id, municipio: loc.municipio } : { locationId: null }) };
   await prisma.property.update({ where: { id: p.id }, data: zoneData });
 
-  const street = streetKeyFromText(p.address, p.title);
+  const street = streetKeyFromText(p.address, p.title, p.description);
   let others = 0;
   if (street) {
     await prisma.streetZone.upsert({
@@ -147,9 +203,9 @@ export async function setPropertyZone(propertyId: string, quartiere: string, use
     if (applyToStreet) {
       const candidates = await prisma.property.findMany({
         where: { comune: 'Roma', id: { not: p.id }, OR: [{ quartiere: null }, { quartiere: '' }] },
-        select: { id: true, address: true, title: true },
+        select: { id: true, address: true, title: true, description: true },
       });
-      const same = candidates.filter((c) => streetKeyFromText(c.address, c.title) === street).map((c) => c.id);
+      const same = candidates.filter((c) => streetKeyFromText(c.address, c.title, c.description) === street).map((c) => c.id);
       if (same.length) {
         const r = await prisma.property.updateMany({ where: { id: { in: same } }, data: zoneData });
         others = r.count;

@@ -125,7 +125,7 @@ function isApproximatePosition(lat: number, lon: number): boolean {
   return false;
 }
 
-export function guessOmiZone(p: { comune: string; latitude: number | null; longitude: number | null; isAddressVerified: boolean; address: string | null; title: string }): OmiGuess | null {
+export function guessOmiZone(p: { comune: string; latitude: number | null; longitude: number | null; isAddressVerified: boolean; address: string | null; title: string; description?: string | null }): OmiGuess | null {
   if (p.comune !== 'Roma') return null;
   const hasPoint = p.latitude != null && p.longitude != null;
   // 1) posizione verificata
@@ -134,7 +134,7 @@ export function guessOmiZone(p: { comune: string; latitude: number | null; longi
     if (code) return { code, source: 'COORDINATE' };
   }
   // 2) via nel testo dell'annuncio
-  const s = streetFromText(p.address, p.title);
+  const s = streetFromText(p.address, p.title, p.description);
   if (s && !s.truncated) {
     const code = omiZoneForStreet(s.street);
     if (code) return { code, source: 'STRADA' };
@@ -151,7 +151,7 @@ export function guessOmiZone(p: { comune: string; latitude: number | null; longi
 export async function assignOmiZones(onlyIds?: string[]): Promise<{ checked: number; assigned: number; changed: number; none: number }> {
   const props = await prisma.property.findMany({
     where: { comune: 'Roma', ...(onlyIds ? { id: { in: onlyIds } } : {}) },
-    select: { id: true, comune: true, latitude: true, longitude: true, isAddressVerified: true, address: true, title: true, omiZone: true, omiZoneSource: true },
+    select: { id: true, comune: true, latitude: true, longitude: true, isAddressVerified: true, address: true, title: true, description: true, omiZone: true, omiZoneSource: true },
   });
   const out = { checked: props.length, assigned: 0, changed: 0, none: 0 };
   for (const p of props) {

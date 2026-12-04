@@ -22,13 +22,14 @@ export async function GET(req: Request) {
     const [props, zoneValues, locations] = await Promise.all([
       prisma.property.findMany({
         where: { comune: 'Roma', status: { notIn: ['ARCHIVED'] }, isDemoData: false, OR: [{ quartiere: null }, { quartiere: '' }] },
-        select: { id: true, title: true, address: true, price: true, surfaceSqm: true, contractType: true, advertiserType: true, publishedAt: true, images: true },
+        select: { id: true, title: true, address: true, price: true, surfaceSqm: true, contractType: true, advertiserType: true, publishedAt: true, images: true, description: true },
       }),
       prisma.property.groupBy({ by: ['quartiere'], where: { quartiere: { not: null } }, _count: { id: true } }),
       prisma.location.findMany({ where: { type: 'QUARTIERE' }, select: { name: true } }),
     ]);
 
-    const rows = props.map((p) => ({ ...p, street: streetKeyFromText(p.address, p.title), sameStreet: 0 }));
+    // la descrizione serve solo a trovare la via: non va nella risposta
+    const rows = props.map(({ description, ...p }) => ({ ...p, street: streetKeyFromText(p.address, p.title, description), sameStreet: 0 }));
     const byStreet = new Map<string, number>();
     for (const r of rows) if (r.street) byStreet.set(r.street, (byStreet.get(r.street) || 0) + 1);
     for (const r of rows) r.sameStreet = r.street ? byStreet.get(r.street)! : 0;
