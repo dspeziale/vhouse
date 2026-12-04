@@ -2,6 +2,7 @@ import { createPrivateOwners } from '@/lib/owner-contacts';
 import { assignZonesFromStreets } from '@/lib/street-zones';
 import { assignDeedOmiZones, assignOmiZones } from '@/lib/omi-zones';
 import { importListingAlerts } from '@/lib/email/listing-alerts';
+import { areaOf } from '@/lib/geo/regioni';
 import { nextRecall } from '@/lib/contact-rating';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -12,7 +13,7 @@ import { matchNewProperties } from '@/lib/matching';
 import { Prisma } from '@prisma/client';
 import { ListingChecker } from '@/lib/connectors/listing-check';
 import { fillMissingDetails } from '@/lib/connectors/fill-details';
-import { cleanText, detectPropertyType } from '@/lib/connectors/listing-extract';
+import { cleanText, detectPropertyType, ROMA_PROVINCE_COMUNI } from '@/lib/connectors/listing-extract';
 
 /**
  * Scollega gli annunci degli elenchi importati uniti per errore a un altro immobile: contratto diverso
@@ -275,6 +276,23 @@ async function runMaintenance(match: boolean, job: MaintenanceJob) {
   return result;
 }
 
+/** Provincia e regione degli immobili ricavate dal comune (Roma e provincia → RM/Lazio; regioni aperte dall'elenco ISTAT). */
+async function runRegions(job: MaintenanceJob) {
+  const result: Record<string, number> = { roma: 0, altre: 0, sconosciuti: 0 };
+  job.progress = 'Roma e provincia';
+  result.roma = (await prisma.property.updateMany({ where: { comune: { in: [...ROMA_PROVINCE_COMUNI] }, regione: null }, data: { provincia: 'RM', regione: 'Lazio' } })).count;
+  const rest = await prisma.property.groupBy({ by: ['comune'], where: { regione: null }, _count: true });
+  for (const r of rest) {
+    const a = areaOf(r.comune, ROMA_PROVINCE_COMUNI);
+    if (!a) {
+      result.sconosciuti += r._count;
+      continue;
+    }
+    result.altre += (await prisma.property.updateMany({ where: { comune: r.comune, regione: null }, data: a })).count;
+  }
+  return result;
+}
+
 export async function GET() {
   try {
     await requireAuth(['ADMIN']);
@@ -287,13 +305,15 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, emailAlerts, days, includeNoPhone } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, emailAlerts, days, regions, includeNoPhone } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (emailAlerts
+    void (regions
+      ? runRegions(job)
+      : emailAlerts
       ? importListingAlerts(Math.min(Math.max(Number(days) || 3, 1), 60)).then((r) => {
           const out: Record<string, number> = { email: r.emails, annunci: r.listings };
           for (const [k, v] of Object.entries(r.import || {})) if (typeof v === 'number') out[k] = v;

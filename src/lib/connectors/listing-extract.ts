@@ -1,4 +1,5 @@
 import type { PropertyType } from '@prisma/client';
+import { findExtraComune } from '@/lib/geo/regioni';
 
 /**
  * Estrazione euristica dei dati di una singola scheda immobile dal testo HTML
@@ -119,7 +120,8 @@ const COMUNE_ALIASES: Record<string, string> = {
   'Le Castella': 'Fiumicino',
 };
 
-const COMUNI_SORTED = [...ROMA_PROVINCE_COMUNI, ...Object.keys(COMUNE_ALIASES)].sort((a, b) => b.length - a.length);
+
+const COMUNI_SORTED =[...ROMA_PROVINCE_COMUNI, ...Object.keys(COMUNE_ALIASES)].sort((a, b) => b.length - a.length);
 const ZONE_SORTED = [...ROMA_ZONE].sort((a, b) => b.length - a.length);
 
 function findName(names: string[], haystack: string, skip?: Set<string>): string | undefined {
@@ -146,29 +148,47 @@ function findName(names: string[], haystack: string, skip?: Set<string>): string
 export interface GeoDetection {
   comune?: string;
   quartiere?: string;
+  /** comune riconosciuto nella Città Metropolitana di Roma */
   inRomaProvince: boolean;
+  /** comune riconosciuto in un'area coperta: Roma e provincia o le regioni aperte (Toscana, Umbria, Abruzzo, Campania) */
+  inArea: boolean;
+  provincia?: string;
+  regione?: string;
 }
 
 /**
  * Cerca prima in titolo e URL (fonti affidabili), poi nel testo vicino al titolo.
+ * Roma e provincia hanno la precedenza; poi i comuni delle regioni aperte.
  */
 export function detectGeo(primary: string, secondary = ''): GeoDetection {
   const resolve = (c?: string) => (c ? COMUNE_ALIASES[c] || c : c);
   let comune = resolve(findName(COMUNI_SORTED, primary));
-  let quartiere = findName(ZONE_SORTED, primary) || findName(ZONE_SORTED, secondary);
+  const zoneInPrimary = findName(ZONE_SORTED, primary);
+  let quartiere = zoneInPrimary || findName(ZONE_SORTED, secondary);
   // Una zona da sola (es. "San Paolo") identifica Roma solo se la pagina nomina anche Roma
   // (evita casi come "Loiri Porto San Paolo").
-  if (
-    !comune &&
-    quartiere &&
-    AMBIGUOUS_ZONES.has(quartiere) &&
-    !/ roma /.test(` ${normalize(`${primary} ${secondary}`)} `)
-  ) {
+  const mentionsRoma = / roma /.test(` ${normalize(`${primary} ${secondary}`)} `);
+  if (!comune && quartiere && AMBIGUOUS_ZONES.has(quartiere) && !mentionsRoma) {
     quartiere = undefined;
+  }
+  // comune delle regioni aperte nel titolo/URL, se non c'è né un comune né un quartiere (sicuro) di Roma
+  if (!comune && !(quartiere && zoneInPrimary === quartiere && (!AMBIGUOUS_ZONES.has(quartiere) || mentionsRoma))) {
+    const extra = findExtraComune(primary);
+    if (extra) return { comune: extra.nome, inRomaProvince: false, inArea: true, provincia: extra.provincia, regione: extra.regione };
   }
   if (!comune && quartiere) comune = 'Roma';
   if (!comune) comune = resolve(findName(COMUNI_SORTED, secondary, AMBIGUOUS_COMUNI));
-  return { comune, quartiere: comune === 'Roma' ? quartiere : undefined, inRomaProvince: Boolean(comune) };
+  if (!comune) {
+    const extra = findExtraComune(secondary);
+    if (extra) return { comune: extra.nome, inRomaProvince: false, inArea: true, provincia: extra.provincia, regione: extra.regione };
+  }
+  return {
+    comune,
+    quartiere: comune === 'Roma' ? quartiere : undefined,
+    inRomaProvince: Boolean(comune),
+    inArea: Boolean(comune),
+    ...(comune ? { provincia: 'RM', regione: 'Lazio' } : {}),
+  };
 }
 
 // Tipologie riconoscibili nel testo: vince quella citata per prima (a parità di posizione, l'ordine dell'elenco).
@@ -547,7 +567,7 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
       propertyType: isLand ? 'TERRENO' : detectPropertyType(`${labeledType} ${title}`),
       comune: geo.comune,
       quartiere: geo.quartiere,
-      inRomaProvince: geo.inRomaProvince,
+      inRomaProvince: geo.inArea, // area coperta (Roma e provincia o regioni aperte)
     },
   };
 }

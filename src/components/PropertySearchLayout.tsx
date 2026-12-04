@@ -76,7 +76,8 @@ export function usePropertySearch<T>(opts: {
   const [reloadKey, setReloadKey] = useState(0);
   const [locations, setLocations] = useState<LocationOption[]>([]);
   const [zones, setZones] = useState<{ name: string; count?: number }[]>([]);
-  const [comuni, setComuni] = useState<{ name: string; count: number }[]>([]);
+  const [comuni, setComuni] = useState<{ name: string; count: number; regione?: string; provincia?: string }[]>([]);
+  const [regioni, setRegioni] = useState<{ name: string; province: string[] }[]>([]);
 
   const query = useMemo(() => new URLSearchParams(filtersToParams(filters)).toString(), [filters]);
 
@@ -122,6 +123,8 @@ export function usePropertySearch<T>(opts: {
       if (u.get('minScore')) patch.minScore = u.get('minScore')!;
       if (u.get('quartiere')) patch.quartiere = u.get('quartiere')!;
       if (u.get('comune')) patch.comune = u.get('comune')!;
+      if (u.get('regione')) patch.regione = u.get('regione')!;
+      if (u.get('provincia')) patch.provincia = u.get('provincia')!.toUpperCase();
       if (u.get('contract')) patch.contract = u.get('contract')!.toUpperCase();
       if (u.get('advertiser')) patch.advertiser = u.get('advertiser')!.toUpperCase();
       if (Object.keys(patch).length) setFilters((f) => ({ ...f, ...patch }));
@@ -136,6 +139,7 @@ export function usePropertySearch<T>(opts: {
         setLocations(d.locations || []);
         setZones(d.propertyZones || []);
         setComuni(d.propertyComuni || []);
+        setRegioni(d.regioni || []);
       })
       .catch(() => {});
   }, []);
@@ -147,11 +151,12 @@ export function usePropertySearch<T>(opts: {
     return {
       zones: [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'it')),
       comuni,
+      regioni,
       municipi: Array.from(new Set(locations.map((l) => l.municipio).filter(Boolean) as string[])).sort((a, b) =>
         a.localeCompare(b, 'it', { numeric: true })
       ),
     };
-  }, [zones, locations, comuni]);
+  }, [zones, locations, comuni, regioni]);
 
   return {
     filters,

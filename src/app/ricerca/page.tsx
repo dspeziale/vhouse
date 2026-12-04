@@ -32,7 +32,7 @@ export default function RicercaPage() {
   const quartieri = search.options.zones.map((z) => z.name);
 
   return (
-    <AppShell title="Ricerca immobili" subtitle="Roma e provincia · mercato libero e aste giudiziarie, con Opportunity Score">
+    <AppShell title="Ricerca immobili" subtitle="Roma e provincia, Toscana, Umbria, Abruzzo, Campania · mercato libero e aste, con Opportunity Score">
       {feedback && (
         <div className="mb-4 flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs text-teal-900">
           <span>{feedback}</span>

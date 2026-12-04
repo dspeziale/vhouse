@@ -206,6 +206,9 @@ model Property {
   locationId           String?           @map("location_id")
   location             Location?         @relation(fields: [locationId], references: [id])
   comune               String            @default("Roma")
+  /// sigla della provincia (RM, FI, NA…) e regione (Lazio, Toscana…), ricavate dal comune
+  provincia            String?
+  regione              String?
   municipio            String?
   quartiere            String?
   zona                 String?
@@ -275,6 +278,7 @@ model Property {
   @@index([latestScore])
   @@index([zoneDeviationPct])
   @@index([omiZone])
+  @@index([regione, provincia])
   @@index([auctionDate])
   @@index([ownerContactId])
   @@map("properties")

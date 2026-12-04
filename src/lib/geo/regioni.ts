@@ -1,0 +1,92 @@
+import comuniData from '@/data/italia-comuni.json';
+
+/**
+ * Comuni delle regioni aperte oltre a Roma e provincia: Toscana, Umbria, Abruzzo, Campania (elenco ISTAT).
+ * Ogni comune: nome, sigla provincia, regione, codice catastale, popolazione.
+ */
+export interface ComuneInfo {
+  nome: string;
+  provincia: string;
+  regione: string;
+  codiceCatastale: string;
+  popolazione: number;
+}
+
+export const EXTRA_REGIONI = comuniData.regioni as string[];
+
+const EXTRA: ComuneInfo[] = (comuniData.comuni as [string, string, string, string, number][]).map(([nome, provincia, regione, codiceCatastale, popolazione]) => ({
+  nome,
+  provincia,
+  regione,
+  codiceCatastale,
+  popolazione,
+}));
+
+const BY_NAME = new Map(EXTRA.map((c) => [c.nome.toLowerCase(), c]));
+
+/** Sigle delle province per regione (per i filtri). */
+export const PROVINCE_BY_REGIONE: Record<string, string[]> = {};
+for (const c of EXTRA) {
+  const list = (PROVINCE_BY_REGIONE[c.regione] ||= []);
+  if (!list.includes(c.provincia)) list.push(c.provincia);
+}
+PROVINCE_BY_REGIONE.Lazio = ['RM'];
+
+export function extraComune(nome?: string | null): ComuneInfo | undefined {
+  return nome ? BY_NAME.get(nome.toLowerCase()) : undefined;
+}
+
+/** Provincia e regione di un comune: Roma e provincia (Lazio, RM) o le regioni aperte; altrimenti nulla. */
+export function areaOf(comune: string | null | undefined, romaProvince: readonly string[]): { provincia: string; regione: string } | null {
+  if (!comune) return null;
+  if (romaProvince.some((c) => c.toLowerCase() === comune.toLowerCase())) return { provincia: 'RM', regione: 'Lazio' };
+  const c = extraComune(comune);
+  return c ? { provincia: c.provincia, regione: c.regione } : null;
+}
+
+// nomi che sono anche parole comuni ("prato", "massa", "lettere", "vasto"…) o molto corti: valgono solo scritti con la maiuscola
+const CASE_SENSITIVE = new Set(
+  ['Prato', 'Massa', 'Vasto', 'Meta', 'Calci', 'Lettere', 'Rio', 'Ponte', 'Liberi', 'Tufo', 'Ocre', 'Lauro', 'Atri', 'Ari', 'Opi', 'Cesa', 'Buti', 'Zeri', 'Gioi', 'Stio'].concat(
+    EXTRA.filter((c) => !/[\s'-]/.test(c.nome) && c.nome.length <= 4).map((c) => c.nome)
+  )
+);
+
+const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// nomi più lunghi prima: "Castellammare di Stabia" prima di "Castellammare"
+const PATTERNS = [...EXTRA]
+  .sort((a, b) => b.nome.length - a.nome.length)
+  .map((c) => ({
+    c,
+    // parole separate da spazi, trattini o apostrofi ("Isola del Gran Sasso d'Italia", "Castellammare-di-Stabia")
+    re: new RegExp(
+      `(^|[^\\p{L}])(${strip(c.nome)
+        .split(/[\s'’`-]+/)
+        .filter(Boolean)
+        .map(esc)
+        .join("[\\s'’`-]*")})(?=$|[^\\p{L}])`,
+      CASE_SENSITIVE.has(c.nome) ? 'gu' : 'giu'
+    ),
+  }));
+
+// "via Napoli", "piazza Firenze", "corso Siena": nomi di strada, non il comune dell'immobile
+const STREET_BEFORE = /(via|viale|v\.le|piazza|piazzale|p\.zza|largo|corso|vicolo|lungotevere|circonvallazione|strada|contrada|borgo|salita|ponte|porta|stazione|uscita|casello|autostrada|direzione)\s+((di|del|della|dei|de|da|a)\s+)?$/i;
+
+/** Comune delle regioni aperte citato nel testo: vince la prima occorrenza (a parità, il nome più lungo). */
+export function findExtraComune(text: string): ComuneInfo | undefined {
+  if (!text) return undefined;
+  const t = strip(text);
+  let best: { c: ComuneInfo; idx: number; len: number } | undefined;
+  for (const { c, re } of PATTERNS) {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(t))) {
+      const idx = m.index + m[1].length;
+      if (!STREET_BEFORE.test(t.slice(Math.max(0, idx - 40), idx))) {
+        if (!best || idx < best.idx || (idx === best.idx && m[2].length > best.len)) best = { c, idx, len: m[2].length };
+        break;
+      }
+    }
+  }
+  return best?.c;
+}

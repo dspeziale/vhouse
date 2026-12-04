@@ -47,6 +47,10 @@ export interface FilterState {
   q: string;
   view: QuickView;
   comune: string;
+  /** Lazio, Toscana, Umbria, Abruzzo, Campania */
+  regione: string;
+  /** sigla provincia (RM, FI, NA…) */
+  provincia: string;
   quartiere: string;
   municipio: string;
   propertyTypes: string[];
@@ -81,6 +85,8 @@ export const EMPTY_FILTERS: FilterState = {
   q: '',
   view: 'all',
   comune: '',
+  regione: '',
+  provincia: '',
   quartiere: '',
   municipio: '',
   propertyTypes: [],
@@ -121,6 +127,8 @@ export function filtersToParams(f: FilterState): Record<string, string> {
   };
   set('q', f.q);
   set('comune', f.comune);
+  set('regione', f.regione || '');
+  set('provincia', f.provincia || '');
   set('quartiere', f.quartiere);
   set('municipio', f.municipio);
   set('propertyType', f.propertyTypes.join(','));
@@ -238,6 +246,8 @@ export function activeChips(f: FilterState): ActiveChip[] {
   const chips: ActiveChip[] = [];
   if (f.q.trim()) chips.push({ key: 'q', label: `“${f.q.trim()}”`, clear: (s) => ({ ...s, q: '' }) });
   if (f.minScore) chips.push({ key: 'score', label: `Score ${f.minScore}+`, clear: (s) => ({ ...s, minScore: '' }) });
+  if (f.regione) chips.push({ key: 'regione', label: f.regione, clear: (s) => ({ ...s, regione: '', provincia: '', comune: '' }) });
+  if (f.provincia) chips.push({ key: 'provincia', label: `Provincia ${f.provincia}`, clear: (s) => ({ ...s, provincia: '', comune: '' }) });
   if (f.comune) chips.push({ key: 'comune', label: f.comune, clear: (s) => ({ ...s, comune: '' }) });
   if (f.quartiere) chips.push({ key: 'zona', label: `Zona ${f.quartiere}`, clear: (s) => ({ ...s, quartiere: '' }) });
   if (f.municipio) chips.push({ key: 'mun', label: f.municipio, clear: (s) => ({ ...s, municipio: '' }) });
@@ -671,7 +681,8 @@ function ZoneCombobox({
 
 export interface FilterOptions {
   zones: { name: string; count?: number }[];
-  comuni: { name: string; count: number }[];
+  comuni: { name: string; count: number; regione?: string; provincia?: string }[];
+  regioni?: { name: string; province: string[] }[];
   municipi: string[];
 }
 
@@ -716,9 +727,40 @@ export function FilterPanel({
       <Section
         icon={MapPin}
         title="Dove"
-        hint="Comune e quartiere (es. Garbatella, Olgiata)"
-        active={[filters.comune, filters.quartiere, filters.municipio].filter(Boolean).length}
+        hint="Regione, provincia, comune e quartiere"
+        active={[filters.regione, filters.provincia, filters.comune, filters.quartiere, filters.municipio].filter(Boolean).length}
       >
+        <div className="grid grid-cols-2 gap-1.5">
+          <select
+            value={filters.regione || ''}
+            onChange={(e) => set({ regione: e.target.value, provincia: '', comune: '', ...(e.target.value && e.target.value !== 'Lazio' ? { quartiere: '', municipio: '' } : {}) })}
+            className={`w-full rounded-xl border px-2.5 py-2 text-sm focus:border-teal-600 focus:outline-none ${
+              filters.regione ? 'border-teal-600 bg-teal-50 font-bold text-teal-800' : 'border-slate-200 bg-slate-50 text-slate-700'
+            }`}
+          >
+            <option value="">Tutte le regioni</option>
+            {(options.regioni || []).map((r) => (
+              <option key={r.name} value={r.name}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={filters.provincia || ''}
+            disabled={!filters.regione}
+            onChange={(e) => set({ provincia: e.target.value, comune: '' })}
+            className={`w-full rounded-xl border px-2.5 py-2 text-sm focus:border-teal-600 focus:outline-none disabled:opacity-50 ${
+              filters.provincia ? 'border-teal-600 bg-teal-50 font-bold text-teal-800' : 'border-slate-200 bg-slate-50 text-slate-700'
+            }`}
+          >
+            <option value="">{filters.regione ? 'Tutte le province' : 'Provincia'}</option>
+            {(options.regioni || []).find((r) => r.name === filters.regione)?.province.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </div>
         <select
           value={filters.comune}
           onChange={(e) => set({ comune: e.target.value, ...(e.target.value && e.target.value.toLowerCase() !== 'roma' ? { municipio: '' } : {}) })}
@@ -726,12 +768,14 @@ export function FilterPanel({
             filters.comune ? 'border-teal-600 bg-teal-50 font-bold text-teal-800' : 'border-slate-200 bg-slate-50 text-slate-700'
           }`}
         >
-          <option value="">Roma e tutta la provincia</option>
-          {options.comuni.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.name} ({c.count})
-            </option>
-          ))}
+          <option value="">{filters.provincia ? `Tutti i comuni (${filters.provincia})` : filters.regione ? `Tutti i comuni (${filters.regione})` : 'Tutti i comuni'}</option>
+          {options.comuni
+            .filter((c) => (!filters.regione || c.regione === filters.regione) && (!filters.provincia || c.provincia === filters.provincia))
+            .map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name} ({c.count})
+              </option>
+            ))}
         </select>
         <ZoneCombobox value={filters.quartiere} options={options.zones} onChange={(v) => set({ quartiere: v })} />
         <Link href="/immobili/da-assegnare" className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900 hover:bg-amber-100">

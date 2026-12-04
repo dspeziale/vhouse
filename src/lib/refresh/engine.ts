@@ -46,6 +46,11 @@ export const DEFAULT_REFRESH_SEEDS = [
   'https://www.tecnocasa.it/',
   'https://www.remax.it/vendita-appartamenti/roma',
   'https://www.engelvoelkers.com/it/it/proprieta/res/vendita/immobili/lazio/roma',
+  // regioni aperte: Toscana, Umbria, Abruzzo, Campania (capoluoghi RE/MAX e pagine regionali Engel & Völkers)
+  ...['firenze', 'pisa', 'siena', 'lucca', 'arezzo', 'livorno', 'perugia', 'terni', 'pescara', 'l-aquila', 'chieti', 'teramo', 'napoli', 'salerno', 'caserta'].map(
+    (c) => `https://www.remax.it/vendita-appartamenti/${c}`
+  ),
+  ...['toscana', 'umbria', 'abruzzo', 'campania'].map((r) => `https://www.engelvoelkers.com/it/it/proprieta/res/vendita/immobili/${r}`),
 ];
 
 const envInt = (key: string, def: number, min: number, max: number) => {

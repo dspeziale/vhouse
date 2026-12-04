@@ -256,7 +256,7 @@ export function extractPropertiesFromBody(
               isAddressVerified: false,
               description: desc,
               isDemoData: false,
-              areaDetected: geo.inRomaProvince,
+              areaDetected: geo.inArea,
             });
           }
         }
@@ -320,7 +320,7 @@ export function extractPropertiesFromBody(
         isAddressVerified: false,
         description: ogDesc.trim() || ogTitle.trim(),
         isDemoData: false,
-        areaDetected: geo.inRomaProvince,
+        areaDetected: geo.inArea,
       });
     }
   }

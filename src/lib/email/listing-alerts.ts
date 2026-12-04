@@ -222,7 +222,7 @@ export function alertToProperty(a: AlertListing, subject: string): { item?: Norm
       advertiserType: /\bprivat[oi]\b/.test(low) ? 'PRIVATO' : 'AGENZIA',
       portal: a.portal,
       isDemoData: false,
-      areaDetected: geo.inRomaProvince,
+      areaDetected: geo.inArea,
     },
   };
 }

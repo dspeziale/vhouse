@@ -61,6 +61,10 @@ export function buildPropertyWhere(
     });
   }
   if (comune) where.comune = { equals: comune, mode: 'insensitive' };
+  const regione = get('regione');
+  const provincia = get('provincia');
+  if (regione) where.regione = regione;
+  if (provincia) where.provincia = provincia.toUpperCase();
   if (municipio) where.municipio = { equals: municipio, mode: 'insensitive' };
   if (quartiere) where.quartiere = { equals: quartiere, mode: 'insensitive' };
   if (zona) where.zona = { contains: zona, mode: 'insensitive' };

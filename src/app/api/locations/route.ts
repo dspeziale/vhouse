@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
+import { areaOf, EXTRA_REGIONI, PROVINCE_BY_REGIONE } from '@/lib/geo/regioni';
+import { ROMA_PROVINCE_COMUNI } from '@/lib/connectors/listing-extract';
 
 const locationSchema = z.object({
   name: z.string().min(2),
@@ -42,9 +44,11 @@ export async function GET() {
         .filter((z) => z.quartiere)
         .map((z) => ({ name: z.quartiere as string, count: z._count.id }))
         .sort((a, b) => a.name.localeCompare(b.name, 'it')),
+      // con provincia e regione, per i filtri a cascata regione → provincia → comune
       propertyComuni: comuni
-        .map((c) => ({ name: c.comune, count: c._count.id }))
+        .map((c) => ({ name: c.comune, count: c._count.id, ...(areaOf(c.comune, ROMA_PROVINCE_COMUNI) ?? {}) }))
         .sort((a, b) => b.count - a.count),
+      regioni: ['Lazio', ...EXTRA_REGIONI].map((r) => ({ name: r, province: PROVINCE_BY_REGIONE[r] || [] })),
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';

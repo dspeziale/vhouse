@@ -8,8 +8,9 @@ import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import type { NormalizedPropertyInput } from './types';
 import { approximateCoordinates } from './geo-fallback';
 import { matchNewProperties } from '@/lib/matching';
-import { cleanText } from './listing-extract';
+import { cleanText, ROMA_PROVINCE_COMUNI } from './listing-extract';
 import { applyAuctionDetails, fillMissingDetails } from './fill-details';
+import { areaOf } from '@/lib/geo/regioni';
 
 export interface ImportSummary {
   fetched: number;
@@ -101,6 +102,8 @@ export async function ingestPropertiesForSource(
             price: item.price,
             pricePerSqm,
             lastVerifiedAt: new Date(),
+            // provincia e regione per gli immobili creati prima dell'apertura alle regioni
+            ...(!existingListing.property.regione ? (areaOf(existingListing.property.comune, ROMA_PROVINCE_COMUNI) ?? {}) : {}),
             ...(item.images?.length ? { images: item.images } : {}),
             ...(item.advertiserPhone ? { advertiserPhone: item.advertiserPhone, advertiserName: item.advertiserName, otherPhones: item.otherPhones } : {}),
             status:
@@ -262,6 +265,7 @@ export async function ingestPropertiesForSource(
           isAddressVerified: Boolean(item.isAddressVerified),
           locationId,
           comune: item.comune,
+          ...(areaOf(item.comune, ROMA_PROVINCE_COMUNI) ?? {}),
           municipio: item.municipio ?? locationMunicipio,
           // la zona (quartiere) non è un indirizzo: si conserva anche se l'indirizzo non è verificato
           quartiere: item.quartiere ?? null,

@@ -565,7 +565,7 @@ export async function crawlAuthorizedSite(rawUrl: string, options: CrawlOptions 
     for (const it of found) {
       if (it.areaDetected === false) {
         outOfArea++;
-        note = `fuori provincia di Roma: ${it.title.slice(0, 50)}`;
+        note = `fuori dalle aree coperte: ${it.title.slice(0, 50)}`;
         continue;
       }
       if (itemKeys.has(it.externalId)) continue;
