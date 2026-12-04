@@ -13,7 +13,7 @@ import { matchNewProperties } from '@/lib/matching';
 import { Prisma } from '@prisma/client';
 import { ListingChecker } from '@/lib/connectors/listing-check';
 import { fillMissingDetails } from '@/lib/connectors/fill-details';
-import { cleanText, detectPropertyType, ROMA_PROVINCE_COMUNI } from '@/lib/connectors/listing-extract';
+import { cleanText, detectPropertyType, markAuctionTitle, ROMA_PROVINCE_COMUNI } from '@/lib/connectors/listing-extract';
 
 /**
  * Scollega gli annunci degli elenchi importati uniti per errore a un altro immobile: contratto diverso
@@ -119,7 +119,7 @@ async function runRetypeLand(job: MaintenanceJob) {
     result.checked++;
     const url = p.listings[0]?.originalUrl || '';
     if (/\/terren[oi]\//i.test(url)) continue;
-    const type = detectPropertyType(p.title.replace(/^\[ASTA\]\s*/, ''));
+    const type = detectPropertyType(p.title.replace(/^\[(PRE)?ASTA\]\s*/, ''));
     if (type !== 'TERRENO') {
       await prisma.property.update({ where: { id: p.id }, data: { propertyType: type } });
       result.retyped++;
@@ -293,6 +293,42 @@ async function runRegions(job: MaintenanceJob) {
   return result;
 }
 
+/** Aste e preaste riconosciute dal testo negli annunci già importati; descrizioni degli avvisi email senza i resti di HTML. */
+async function runAuctionText(job: MaintenanceJob) {
+  const result: Record<string, number> = { controllati: 0, aste: 0, preaste: 0, descrizioniPulite: 0 };
+  job.progress = 'descrizioni degli avvisi email';
+  const junk = /^\s*"?\s*(align|style|class|width|bgcolor|cellpadding|valign)\s*=[^>]*>\s*/i;
+  const dirty = await prisma.property.findMany({
+    where: { OR: [{ description: { contains: 'mso-table' } }, { description: { startsWith: '" align=' } }] },
+    select: { id: true, description: true },
+  });
+  for (const p of dirty) {
+    const d = (p.description || '').replace(junk, '');
+    if (d !== p.description) {
+      await prisma.property.update({ where: { id: p.id }, data: { description: d } });
+      result.descrizioniPulite++;
+    }
+  }
+  job.progress = 'aste e preaste nel testo';
+  const words = ['asta', 'stralcio', 'esperimento di vendita', 'procedura esecutiva', 'procedura fallimentare', 'custode giudiziario', 'delegato alla vendita'];
+  const props = await prisma.property.findMany({
+    where: {
+      NOT: [{ title: { startsWith: '[ASTA]' } }, { title: { startsWith: '[PREASTA]' } }],
+      OR: words.flatMap((w) => [{ title: { contains: w, mode: 'insensitive' as const } }, { description: { contains: w, mode: 'insensitive' as const } }]),
+    },
+    select: { id: true, title: true, description: true },
+  });
+  result.controllati = props.length;
+  for (const p of props) {
+    const t = markAuctionTitle(p.title, p.description);
+    if (t === p.title) continue;
+    await prisma.property.update({ where: { id: p.id }, data: { title: t } });
+    if (t.startsWith('[PREASTA]')) result.preaste++;
+    else result.aste++;
+  }
+  return result;
+}
+
 export async function GET() {
   try {
     await requireAuth(['ADMIN']);
@@ -305,13 +341,15 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, emailAlerts, days, regions, includeNoPhone } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, emailAlerts, days, regions, includeNoPhone, auctionText } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (regions
+    void (auctionText
+      ? runAuctionText(job)
+      : regions
       ? runRegions(job)
       : emailAlerts
       ? importListingAlerts(Math.min(Math.max(Number(days) || 3, 1), 60)).then((r) => {

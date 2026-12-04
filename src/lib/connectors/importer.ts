@@ -8,7 +8,7 @@ import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import type { NormalizedPropertyInput } from './types';
 import { approximateCoordinates } from './geo-fallback';
 import { matchNewProperties } from '@/lib/matching';
-import { cleanText, ROMA_PROVINCE_COMUNI } from './listing-extract';
+import { cleanText, markAuctionTitle, ROMA_PROVINCE_COMUNI } from './listing-extract';
 import { applyAuctionDetails, fillMissingDetails } from './fill-details';
 import { areaOf } from '@/lib/geo/regioni';
 
@@ -56,6 +56,8 @@ export async function ingestPropertiesForSource(
   for (const raw of items) {
     // titoli e descrizioni senza entità HTML (es. "d&#8217;epoca")
     const item = { ...raw, title: cleanText(raw.title), description: cleanText(raw.description || '') };
+    // aste pubblicate da portali e agenzie: riconosciute dal testo
+    item.title = markAuctionTitle(item.title, item.description);
     try {
       const pricePerSqm = Math.round(item.price / Math.max(item.surfaceSqm, 1));
       const fingerprint = buildDedupFingerprint({

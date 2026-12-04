@@ -108,6 +108,8 @@ export function buildPropertyWhere(
   if (flag('withPhone'))
     and.push({ OR: [{ AND: [{ advertiserPhone: { not: null } }, { advertiserPhone: { not: '' } }] }, { AND: [{ otherPhones: { not: null } }, { otherPhones: { not: '' } }] }] });
   if (flag('onlyAuctions')) and.push({ title: { startsWith: '[ASTA]' } });
+  // preaste: acquisto prima dell'asta (saldo e stralcio)
+  if (flag('onlyPreAuctions')) and.push({ title: { startsWith: '[PREASTA]' } });
   if (flag('excludeAuctions')) and.push({ NOT: { title: { startsWith: '[ASTA]' } } });
   // stato del contatto con il proprietario
   const call = get('callStatus')?.toUpperCase();

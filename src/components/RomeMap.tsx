@@ -75,7 +75,7 @@ export default function RomeMap({
         fillOpacity: 0.9,
       }).addTo(map);
 
-      const title = escapeHtml(p.title.replace(/^\[ASTA\]\s*/, ''));
+      const title = escapeHtml(p.title.replace(/^\[(PRE)?ASTA\]\s*/, ''));
       const place = escapeHtml(p.quartiere || p.comune || 'Roma');
       marker.bindPopup(`
         <div style="min-width:210px;font-family:inherit">

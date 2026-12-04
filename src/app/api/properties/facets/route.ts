@@ -4,7 +4,7 @@ import { requireAuth } from '@/lib/auth';
 import { buildPropertyWhere } from '@/lib/property-filters';
 
 // Flag delle "viste rapide": esclusivi tra loro, si contano a parità degli altri filtri
-const VIEW_FLAGS = ['onlyAuctions', 'excludeAuctions', 'priceReduced', 'onlyNew', 'onlyFavorites'] as const;
+const VIEW_FLAGS = ['onlyAuctions', 'onlyPreAuctions', 'excludeAuctions', 'priceReduced', 'onlyNew', 'onlyFavorites'] as const;
 
 /** Conteggi per le viste rapide della ricerca (Tutti, Mercato, Aste, Ribassati, Nuovi, Salvati). */
 export async function GET(req: Request) {
@@ -18,15 +18,16 @@ export async function GET(req: Request) {
       if (flag) p.set(flag, 'true');
       return prisma.property.count({ where: buildPropertyWhere(p, session.userId) });
     };
-    const [all, auctions, market, reduced, fresh, favorites] = await Promise.all([
+    const [all, auctions, preauctions, market, reduced, fresh, favorites] = await Promise.all([
       countWith(),
       countWith('onlyAuctions'),
+      countWith('onlyPreAuctions'),
       countWith('excludeAuctions'),
       countWith('priceReduced'),
       countWith('onlyNew'),
       countWith('onlyFavorites'),
     ]);
-    return NextResponse.json({ all, auctions, market, reduced, new: fresh, favorites });
+    return NextResponse.json({ all, auctions, preauctions, market, reduced, new: fresh, favorites });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

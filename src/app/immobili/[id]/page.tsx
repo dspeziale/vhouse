@@ -366,7 +366,8 @@ function PropertyDetailContent() {
   const score = property.latestScore ?? ai?.opportunityScore ?? 0;
   const isFav = property.favorites.length > 0;
   const isAuction = property.title.startsWith('[ASTA]');
-  const title = property.title.replace(/^\[ASTA\]\s*/, '');
+  const isPreAuction = property.title.startsWith('[PREASTA]');
+  const title = property.title.replace(/^\[(PRE)?ASTA\]\s*/, '');
   const { auction, text } = splitDescription(property.description);
   const TypeIcon = TYPE_ICON[property.propertyType] || Building2;
   const status = STATUS_LABEL[property.status] || STATUS_LABEL.ACTIVE;
@@ -415,6 +416,9 @@ function PropertyDetailContent() {
                   )}
                   {property.soldAt && (
                     <span className="rounded-md bg-rose-500 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white">Venduto</span>
+                  )}
+                  {isPreAuction && (
+                    <span className="rounded-md bg-orange-400 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-orange-950">Preasta · prima dell’asta</span>
                   )}
                   {isAuction && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-950">
@@ -776,7 +780,7 @@ function PropertyDetailContent() {
                         href={`/immobili/${c.id}`}
                         className="group rounded-xl border border-slate-100 bg-slate-50 p-3 transition hover:border-teal-500 hover:bg-white"
                       >
-                        <p className="truncate text-xs font-bold text-slate-800 group-hover:text-teal-700">{c.title.replace(/^\[ASTA\]\s*/, '')}</p>
+                        <p className="truncate text-xs font-bold text-slate-800 group-hover:text-teal-700">{c.title.replace(/^\[(PRE)?ASTA\]\s*/, '')}</p>
                         <div className="mt-1 flex items-baseline justify-between gap-2">
                           <p className="text-sm font-extrabold tabular-nums text-[#0B192C]">{eur(c.price)}</p>
                           <p className="text-[11px] tabular-nums text-slate-500">

@@ -89,7 +89,8 @@ export interface AlertListing {
 }
 
 const blockText = (html: string) =>
-  cleanText(html.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<\/(td|tr|p|div|h\d|li|table)>/gi, '\n'))
+  // il blocco inizia dentro il tag che lo apre ("… align="center" style="…">"): si salta fino alla sua chiusura
+  cleanText(html.replace(/^[^<]*?>/, ' ').replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<\/(td|tr|p|div|h\d|li|table)>/gi, '\n'))
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)

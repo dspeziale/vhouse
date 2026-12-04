@@ -482,7 +482,7 @@ function ContactDetailContent() {
                             {p.latestScore ?? '—'}
                           </span>
                           <Link href={`/immobili/${p.id}`} className="min-w-0 flex-1">
-                            <span className="block truncate text-xs font-bold text-[#0B192C] hover:text-teal-700">{p.title.replace(/^\[ASTA\]\s*/, '')}</span>
+                            <span className="block truncate text-xs font-bold text-[#0B192C] hover:text-teal-700">{p.title.replace(/^\[(PRE)?ASTA\]\s*/, '')}</span>
                             <span className="block truncate text-[11px] text-slate-500">
                               {p.quartiere || p.comune} · {p.surfaceSqm} mq · {eur(p.price)}
                             </span>
@@ -515,7 +515,7 @@ function ContactDetailContent() {
                           className="group rounded-xl border border-slate-100 bg-slate-50 p-3 transition hover:border-teal-500 hover:bg-white"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="truncate text-xs font-bold text-slate-800 group-hover:text-teal-700">{pr.property.title.replace(/^\[ASTA\]\s*/, '')}</p>
+                            <p className="truncate text-xs font-bold text-slate-800 group-hover:text-teal-700">{pr.property.title.replace(/^\[(PRE)?ASTA\]\s*/, '')}</p>
                             <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${PROPOSAL_STATUS[pr.status] || PROPOSAL_STATUS.PROPOSTO}`}>
                               {pr.status.toLowerCase()}
                             </span>

@@ -239,6 +239,23 @@ export function decodeEntities(s: string): string {
   return out;
 }
 
+// Aste e preaste riconosciute dal testo, per gli annunci che arrivano da portali o agenzie (non da siti d'aste)
+const AUCTION_TITLE = /(^\s*asta\b|\ball['’]\s?asta\b|\bin asta\b|\basta\s+(giudiziaria|immobiliare|telematica|fallimentare|pubblica)\b)/i;
+const AUCTION_TEXT =
+  /(\bvendita\s+(all['’]\s?asta|giudiziaria|telematica)\b|\b(immobile|appartamento|villa|unit[aà] immobiliare)\s+all['’]\s?asta\b|\basta\s+(giudiziaria|immobiliare|telematica|fallimentare)\b|\bbase\s+d['’]\s?asta\b|\besperimento\s+di\s+vendita\b|\bdelegat[oa]\s+alla\s+vendita\b|\bprocedura\s+(esecutiva|fallimentare|concorsuale)\b|\bcustode\s+giudiziario\b|\br\.?\s?g\.?\s?e\.?\s*n\.?\s*\d)/i;
+const NOT_AUCTION = /(\bnon\s+(è|e'|si\s+tratta\s+di)\s+(un['’]\s?)?asta\b|\bno\s+aste\b|\bniente\s+aste\b|\bnessuna\s+asta\b)/i;
+// preasta: acquisto dal debitore (o dalla banca) prima che l'immobile vada all'asta, di solito a saldo e stralcio
+const PRE_AUCTION = /(\bpre[\s-]?ast[ae]\b|\bprima\s+(dell['’]\s?|che\s+(vada|finisca)\s+(all['’]\s?)?)asta\b|\bevitare\s+l['’]\s?asta\b|\bsaldo\s+e\s+stralcio\b)/i;
+
+/** Titolo con il prefisso [ASTA] o [PREASTA] se il testo dell'annuncio descrive una vendita all'asta o prima dell'asta. */
+export function markAuctionTitle(title: string, description?: string | null): string {
+  if (/^\[(ASTA|PREASTA)\]/i.test(title)) return title;
+  const text = `${title}\n${description || ''}`;
+  if (PRE_AUCTION.test(text)) return `[PREASTA] ${title.replace(/^\s*pre[\s-]?asta\s*[-–:]?\s+/i, '')}`;
+  if (NOT_AUCTION.test(text)) return title;
+  return AUCTION_TITLE.test(title) || AUCTION_TEXT.test(description || '') ? `[ASTA] ${title.replace(/^\s*asta\s*[-–:]?\s+/i, '')}` : title;
+}
+
 /** Testo pulito da salvare: entità convertite, tag rimossi, spazi compattati (a capo mantenuti). */
 export function cleanText(s: string): string {
   return decodeEntities(s.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' '))

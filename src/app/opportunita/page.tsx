@@ -100,7 +100,7 @@ export default function OpportunityRadarPage() {
                         href={`/immobili/${p.id}`}
                         className="line-clamp-2 text-[15px] font-bold leading-snug text-[#0B192C] after:absolute after:inset-0 group-hover:text-teal-700"
                       >
-                        {p.title.replace(/^\[ASTA\]\s*/, '')}
+                        {p.title.replace(/^\[(PRE)?ASTA\]\s*/, '')}
                       </Link>
                       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                         <span className="inline-flex items-center gap-1">

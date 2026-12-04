@@ -118,7 +118,8 @@ export default function PropertyCard({
   const dev = Math.round(zoneRef ? p.zoneDeviationPct! : (p.aiAnalyses[0]?.deviationPct ?? 0));
   const isFav = p.favorites.length > 0;
   const isAuction = p.title.startsWith('[ASTA]');
-  const title = p.title.replace(/^\[ASTA\]\s*/, '');
+  const isPreAuction = p.title.startsWith('[PREASTA]');
+  const title = p.title.replace(/^\[(PRE)?ASTA\]\s*/, '');
   const isNew = now > 0 && now - new Date(p.createdAt).getTime() < 7 * 86400000;
   const docs = p.listings.reduce((n, l) => n + (l.documents?.length || 0), 0);
   const hasContacts = p.listings.some((l) => (l.contacts?.length || 0) > 0);
@@ -141,7 +142,7 @@ export default function PropertyCard({
           </span>
         )}
       </div>
-      <div className={`h-1 w-full ${isAuction ? 'bg-amber-400' : score >= 75 ? 'bg-teal-500' : 'bg-slate-200'}`} />
+      <div className={`h-1 w-full ${isAuction ? 'bg-amber-400' : isPreAuction ? 'bg-orange-400' : score >= 75 ? 'bg-teal-500' : 'bg-slate-200'}`} />
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -158,6 +159,9 @@ export default function PropertyCard({
               )}
               {isPrivate && (
                 <span className="rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Privato</span>
+              )}
+              {isPreAuction && (
+                <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange-800">Preasta</span>
               )}
               {isAuction && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">

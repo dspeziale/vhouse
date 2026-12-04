@@ -2,46 +2,13 @@
 
 import Link from 'next/link';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  ArrowUpFromLine,
-  BedDouble,
-  Bookmark,
-  Briefcase,
-  Building,
-  Building2,
-  Car,
-  Check,
-  ChevronDown,
-  Clock,
-  Euro,
-  House,
-  Fence,
-  Flower2,
-  Gavel,
-  Home,
-  Hotel,
-  LandPlot,
-  LayoutGrid,
-  MapPin,
-  Radar,
-  RotateCcw,
-  Ruler,
-  Search,
-  Shapes,
-  Sparkles,
-  Store,
-  Sun,
-  TrendingDown,
-  Warehouse,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowUpFromLine, BedDouble, Bookmark, Briefcase, Building, Building2, Car, Check, ChevronDown, Clock, Euro, House, Fence, Flower2, Gavel, Home, Hotel, LandPlot, LayoutGrid, MapPin, Radar, RotateCcw, Ruler, Search, Shapes, Sparkles, Store, Sun, TrendingDown, Warehouse, X, type LucideIcon, Hourglass } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
 /* Stato dei filtri                                                     */
 /* ------------------------------------------------------------------ */
 
-export type QuickView = 'all' | 'market' | 'auctions' | 'reduced' | 'new' | 'favorites';
+export type QuickView = 'all' | 'market' | 'auctions' | 'preauctions' | 'reduced' | 'new' | 'favorites';
 
 export interface FilterState {
   q: string;
@@ -117,6 +84,7 @@ const VIEW_FLAG: Record<QuickView, string | null> = {
   all: null,
   market: 'excludeAuctions',
   auctions: 'onlyAuctions',
+  preauctions: 'onlyPreAuctions',
   reduced: 'priceReduced',
   new: 'onlyNew',
   favorites: 'onlyFavorites',
@@ -332,6 +300,7 @@ const VIEWS: { value: QuickView; label: string; hint: string; icon: LucideIcon }
   { value: 'all', label: 'Tutti', hint: 'mercato + aste', icon: LayoutGrid },
   { value: 'market', label: 'Mercato libero', hint: 'agenzie e costruttori', icon: Home },
   { value: 'auctions', label: 'Aste giudiziarie', hint: 'con perizia e avviso', icon: Gavel },
+  { value: 'preauctions', label: 'Preaste', hint: 'prima dell’asta, saldo e stralcio', icon: Hourglass },
   { value: 'reduced', label: 'Ribassati', hint: 'prezzo sceso', icon: TrendingDown },
   { value: 'new', label: 'Nuovi', hint: 'ultimi 7 giorni', icon: Sparkles },
   { value: 'favorites', label: 'Salvati', hint: 'i tuoi preferiti', icon: Bookmark },
