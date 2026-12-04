@@ -41,13 +41,15 @@ const TOS_RESTRICTED_DOMAINS: Record<string, string> = {
     "I termini d'uso di Engel & Völkers vietano la lettura/estrazione automatizzata dei contenuti.",
   'quimmo.it':
     "I termini d'uso di Quimmo (Abilio) vietano la riproduzione anche parziale del sito senza autorizzazione scritta (verificati il 03/12/2026).",
+  'abilio.com':
+    "I termini d'uso di Abilio (stesso gruppo di Quimmo) vietano la riproduzione anche parziale del sito senza autorizzazione scritta (verificati il 04/12/2026).",
   'immobildream.it':
     "Le condizioni d'uso di Immobildream vietano l'uso dei dati degli immobili per finalità professionali.",
 };
 
 // Sotto-sitemap che contengono schede immobile
 const LISTING_SITEMAP_RE =
-  /(propert|immobil|annunc|listing|classified|residenzial|commercial|constructionsite|cantier|rem_property|dynamic-properties|\/properties\/)/i;
+  /(propert|immobil|annunc|listing|classified|residenzial|commercial|constructionsite|cantier|rem_property|dynamic-properties|\/properties\/|(?<![a-z])(beni|lotti|aste)(?![a-z]))/i;
 // Sotto-sitemap di tassonomie / contenuti editoriali
 // (i token corti valgono solo come parole: "tag" sì in post_tag, no in "SchedeDettagliate")
 const TAXONOMY_SITEMAP_RE =
@@ -77,6 +79,13 @@ export interface CrawlOptions {
   maxPages?: number;
   /** 'terreni': priorità a schede e sitemap di terreni, lotti e aree edificabili */
   focus?: 'terreni';
+  /** schede già in archivio e viste di recente: in fondo alla coda, così ogni giro trova prima gli annunci nuovi */
+  recentlySeen?: Set<string>;
+}
+
+/** Chiave di confronto di un URL di scheda (senza protocollo, www, slash finale e frammento). */
+export function urlKey(u: string): string {
+  return u.replace(/^https?:\/\/(www\.)?/i, '').replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase();
 }
 
 const LAND_URL_RE = /terren|agricol|edificabil|appezzament|\blott[oi]\b/i;
@@ -105,11 +114,28 @@ export function hostMatches(host: string, domain: string): boolean {
   return h === d || h.endsWith(`.${d}`);
 }
 
+/**
+ * Domini verificati il 04/12/2026 (robots.txt senza divieti, nessun anti-bot, schede pubbliche leggibili),
+ * approvati in aggiunta a SCRAPER_ALLOWED_DOMAINS.
+ */
+export const VERIFIED_DOMAINS = [
+  // aste giudiziarie e vendite da procedure
+  'reteaste.it', 'abilio.com', 'astebook.it',
+  // portali e reti di agenzie
+  'case24.it', 'tecnorete.it', 'casadaprivato.it', 'toscano.it', 'gabetti.it', 'italy-sothebysrealty.com', 'homepanda.it',
+  'dove.it', 'casavo.com', 'rexer.it', 'caasa.it',
+  // immobili di proprietà di banche (REO)
+  'proprieta.intesasanpaolo.com',
+  // agenzie romane
+  'stimacasa.it', 'qualityimmobiliare.it', 'dominvestonline.it', 'homeplacegroup.it', 'mondore.it',
+];
+
 export function getAllowedDomains(): string[] {
-  return (process.env.SCRAPER_ALLOWED_DOMAINS || '')
+  const env = (process.env.SCRAPER_ALLOWED_DOMAINS || '')
     .split(',')
     .map((d) => d.trim())
     .filter(Boolean);
+  return [...new Set([...env, ...VERIFIED_DOMAINS])];
 }
 
 export interface RobotsRules {
@@ -459,7 +485,8 @@ export async function crawlAuthorizedSite(rawUrl: string, options: CrawlOptions 
     seen.add(key);
     // modalità terreni: le schede di terreni passano davanti a tutto il resto
     const focusBonus = options.focus === 'terreni' ? (LAND_URL_RE.test(key) ? 12 : -3) : 0;
-    queue.push({ url: key, score: s + bonus + focusBonus });
+    const seenPenalty = options.recentlySeen?.has(urlKey(key)) ? -8 : 0;
+    queue.push({ url: key, score: s + bonus + focusBonus + seenPenalty });
   };
 
   // 1) Sitemap: si scelgono le sotto-sitemap degli annunci

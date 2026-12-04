@@ -123,6 +123,14 @@ const COMUNE_ALIASES: Record<string, string> = {
 
 const COMUNI_SORTED =[...ROMA_PROVINCE_COMUNI, ...Object.keys(COMUNE_ALIASES)].sort((a, b) => b.length - a.length);
 const ZONE_SORTED = [...ROMA_ZONE].sort((a, b) => b.length - a.length);
+// capoluoghi e città fuori da Roma e provincia e dalle regioni aperte (siti di reti nazionali)
+const OUTSIDE_CITIES = [
+  'Torino', 'Milano', 'Genova', 'Bologna', 'Venezia', 'Verona', 'Padova', 'Brescia', 'Bergamo', 'Como', 'Varese', 'Novara', 'Monza',
+  'Parma', 'Modena', 'Reggio Emilia', 'Rimini', 'Ferrara', 'Ravenna', 'Bari', 'Lecce', 'Taranto', 'Brindisi', 'Foggia', 'Palermo',
+  'Catania', 'Messina', 'Siracusa', 'Cagliari', 'Sassari', 'Olbia', 'Ancona', 'Pesaro', 'Trento', 'Bolzano', 'Udine', 'Vicenza',
+  'Treviso', 'Frosinone', 'Viterbo', 'Rieti', 'Cosenza', 'Reggio Calabria', 'Potenza', 'Matera', 'Campobasso', 'Aosta',
+  'La Spezia', 'Savona', 'Sanremo', 'Imperia', 'Alessandria', 'Cuneo', 'Asti', 'Lugano',
+].sort((a, b) => b.length - a.length);
 
 function findName(names: string[], haystack: string, skip?: Set<string>): string | undefined {
   // Vince la prima occorrenza nel testo (il titolo viene prima dell'URL); a parità, il nome più lungo.
@@ -171,8 +179,12 @@ export function detectGeo(primary: string, secondary = ''): GeoDetection {
   if (!comune && quartiere && AMBIGUOUS_ZONES.has(quartiere) && !mentionsRoma) {
     quartiere = undefined;
   }
+  // città fuori dalle aree coperte nel titolo/URL (reti nazionali): niente indovinelli dal resto del testo
+  if (!comune && !zoneInPrimary && findName(OUTSIDE_CITIES, primary)) {
+    return { inRomaProvince: false, inArea: false };
+  }
   // comune delle regioni aperte nel titolo/URL, se non c'è né un comune né un quartiere (sicuro) di Roma
-  if (!comune && !(quartiere && zoneInPrimary === quartiere && (!AMBIGUOUS_ZONES.has(quartiere) || mentionsRoma))) {
+  if (!comune &&!(quartiere && zoneInPrimary === quartiere && (!AMBIGUOUS_ZONES.has(quartiere) || mentionsRoma))) {
     const extra = findExtraComune(primary);
     if (extra) return { comune: extra.nome, inRomaProvince: false, inArea: true, provincia: extra.provincia, regione: extra.regione };
   }

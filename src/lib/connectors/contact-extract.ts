@@ -21,7 +21,7 @@ export interface ListingContact {
   url?: string;
 }
 
-const AUCTION_HOST_RE = /(^|\.)(astegiudiziarie|fallcoaste|asteannunci|astalegale|pvp\.giustizia)/i;
+const AUCTION_HOST_RE = /(^|\.)(astegiudiziarie|fallcoaste|asteannunci|astalegale|pvp\.giustizia|reteaste|asteinvista|astebook)/i;
 
 // email/telefoni di servizio da non proporre come contatto dell'annuncio
 const EMAIL_BLACKLIST_RE =

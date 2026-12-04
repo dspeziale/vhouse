@@ -49,6 +49,9 @@ const CASE_SENSITIVE = new Set(
   )
 );
 
+// comuni che sono anche parole d'uso negli annunci ("quarto piano", "scala B", "parete", "marmo di Carrara", "ponte")
+const WORD_COMUNI = new Set(['Quarto', 'Scala', 'Parete', 'Ponte', 'Carrara', 'Lettere']);
+
 const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // nomi più lunghi prima: "Castellammare di Stabia" prima di "Castellammare"
@@ -80,7 +83,14 @@ export function findExtraComune(text: string): ComuneInfo | undefined {
     let m: RegExpExecArray | null;
     while ((m = re.exec(t))) {
       const idx = m.index + m[1].length;
-      if (!STREET_BEFORE.test(t.slice(Math.max(0, idx - 40), idx))) {
+      // "Quarto piano", "Scala B", "Parete attrezzata", "Carrara" (marmo): valgono solo con un contesto di luogo
+      const wordOk =
+        !WORD_COMUNI.has(c.nome) ||
+        /(^|[\s,(])(a|ad|in|comune di|zona|loc\.?|località|localita|provincia di)\s+$/i.test(t.slice(Math.max(0, idx - 20), idx)) ||
+        /^\S+\s*\(\s*[A-Z]{2}\s*\)/.test(t.slice(idx, idx + 30));
+      // e solo con la maiuscola, non seguiti da una parola minuscola ("a Scala chiusa")
+      const wordShape = !WORD_COMUNI.has(c.nome) || (/^[A-Z]/.test(t.slice(idx, idx + 1)) && !/^\S+\s+[a-zà-ù]/.test(t.slice(idx, idx + 40)));
+      if (wordOk && wordShape && !STREET_BEFORE.test(t.slice(Math.max(0, idx - 40), idx))) {
         if (!best || idx < best.idx || (idx === best.idx && m[2].length > best.len)) best = { c, idx, len: m[2].length };
         break;
       }

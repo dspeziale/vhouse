@@ -347,8 +347,8 @@ export function extractPropertiesFromBody(
     } catch {
       // foto non estraibili
     }
-    // Quimmo pubblica sia aste sia vendite dirette: le aste hanno il titolo che comincia con "Asta"
-    if (/(^|\.)quimmo\.it$/i.test(parsed.hostname)) {
+    // Quimmo e Abilio (stesso gruppo) pubblicano sia aste sia vendite dirette: le aste hanno il titolo che comincia con "Asta"
+    if (/(^|\.)(quimmo\.it|abilio\.com)$/i.test(parsed.hostname)) {
       const t = items[0].title.replace(/^\[ASTA\]\s*/i, '');
       items[0].title = /^asta\b/i.test(t) ? `[ASTA] ${t.replace(/^asta\s+/i, '')}` : t;
     }

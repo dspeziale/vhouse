@@ -53,6 +53,27 @@ export const DEFAULT_REFRESH_SEEDS = [
     'colleferro', 'mentana', 'santa-marinella', 'grottaferrata', 'palestrina', 'zagarolo', 'valmontone', 'fiano-romano', 'formello', 'campagnano-di-roma',
   ].map((c) => `https://www.remax.it/vendita-appartamenti/${c}`),
   'https://www.engelvoelkers.com/it/it/proprieta/res/vendita/immobili/lazio',
+  // fonti aggiunte il 04/12/2026 (verificate: robots.txt, anti-bot, estrazione)
+  'https://www.reteaste.it/',
+  'https://www.abilio.com/',
+  'https://www.astebook.it/',
+  'https://www.proprieta.intesasanpaolo.com/immobili',
+  'https://www.case24.it/',
+  'https://www.tecnorete.it/',
+  'https://www.casadaprivato.it/',
+  'https://www.toscano.it/',
+  'https://www.gabetti.it/',
+  'https://www.homepanda.it/',
+  'https://www.dove.it/',
+  'https://casavo.com/it/',
+  'https://www.rexer.it/',
+  'https://www.caasa.it/',
+  'https://www.italy-sothebysrealty.com/it/',
+  'https://www.stimacasa.it/',
+  'https://qualityimmobiliare.it/',
+  'https://www.dominvestonline.it/',
+  'https://www.homeplacegroup.it/',
+  'https://www.mondore.it/',
   // regioni aperte: Toscana, Umbria, Abruzzo, Campania (capoluoghi RE/MAX e pagine regionali Engel & Völkers)
   ...['firenze', 'pisa', 'siena', 'lucca', 'arezzo', 'livorno', 'perugia', 'terni', 'pescara', 'l-aquila', 'chieti', 'teramo', 'napoli', 'salerno', 'caserta'].map(
     (c) => `https://www.remax.it/vendita-appartamenti/${c}`

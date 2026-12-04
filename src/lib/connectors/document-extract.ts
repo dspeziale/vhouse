@@ -23,7 +23,7 @@ export interface ListingDocument {
   url: string;
 }
 
-export const AUCTION_HOST_RE = /(^|\.)(astegiudiziarie|fallcoaste|asteannunci|astalegale|pvp\.giustizia)/i;
+export const AUCTION_HOST_RE = /(^|\.)(astegiudiziarie|fallcoaste|asteannunci|astalegale|pvp\.giustizia|reteaste|asteinvista|astebook)/i;
 
 const FILE_RE = /\.(pdf|p7m|docx?|rtf|xlsx?|zip|odt)(?=$|[?#/])/i;
 const ATTACHMENT_PATH_RE = /\/allegat[oi]\//i;

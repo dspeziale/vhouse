@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { logAudit } from '@/lib/audit';
-import { crawlAuthorizedSite } from './web-crawler';
+import { crawlAuthorizedSite, urlKey } from './web-crawler';
 import { ingestPropertiesForSource } from './importer';
 import { CONNECTOR_DEFINITIONS } from './registry';
 
@@ -48,7 +48,20 @@ export async function ensureCrawlerSource() {
 
 export async function runCrawl(url: string, maxPages: number | undefined, dryRun: boolean, userId?: string, focus?: 'terreni') {
   const source = await ensureCrawlerSource();
-  const result = await crawlAuthorizedSite(url.trim(), { maxPages, focus });
+  // schede dello stesso sito già viste negli ultimi 7 giorni: visitate per ultime (le altre prima)
+  let recentlySeen: Set<string> | undefined;
+  try {
+    const host = new URL(url.trim()).hostname.replace(/^www\./, '');
+    const rows = await prisma.propertyListing.findMany({
+      where: { originalUrl: { contains: host }, lastSeenAt: { gte: new Date(Date.now() - 7 * 86400000) } },
+      select: { originalUrl: true },
+      take: 50000,
+    });
+    recentlySeen = new Set(rows.filter((r) => r.originalUrl).map((r) => urlKey(r.originalUrl!)));
+  } catch {
+    // senza archivio: ordine normale
+  }
+  const result = await crawlAuthorizedSite(url.trim(), { maxPages, focus, recentlySeen });
 
   const warningText = result.warnings.length ? ' ' + result.warnings.join(' ') : '';
   const crawlInfo = {
