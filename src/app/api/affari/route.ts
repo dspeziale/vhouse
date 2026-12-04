@@ -21,6 +21,7 @@ export async function GET(req: Request) {
     const maxPrice = Number(sp.get('maxPrice') || 0);
     const q = norm(sp.get('q'));
     const verdict = sp.get('verdict') || '';
+    const hideBait = sp.get('hideBait') === 'true';
     const sort = sp.get('sort') || 'score';
 
     const base = deals.filter(
@@ -28,7 +29,8 @@ export async function GET(req: Request) {
         (!minDiscount || d.discountPct <= -minDiscount) &&
         (!maxPrice || d.price <= maxPrice) &&
         (!q || norm(`${d.quartiere || ''} ${d.comune} ${d.title}`).includes(q)) &&
-        (!verdict || d.verdict === verdict)
+        (!verdict || d.verdict === verdict) &&
+        (!hideBait || d.bait?.level !== 'ALTO')
     );
     const byKind: Record<string, (d: Deal) => boolean> = {
       tutti: () => true,
@@ -53,7 +55,9 @@ export async function GET(req: Request) {
       BUON_PREZZO: base.filter((d) => d.verdict === 'BUON_PREZZO').length,
       DA_VERIFICARE: base.filter((d) => d.verdict === 'DA_VERIFICARE').length,
     };
-    return NextResponse.json({ items: list.slice(0, 150), total: list.length, counts, verdicts, computedAt });
+    // possibili specchietti per le allodole tra gli affari (prima del filtro che li nasconde)
+    const bait = { ALTO: deals.filter((d) => d.bait?.level === 'ALTO').length, MEDIO: deals.filter((d) => d.bait?.level === 'MEDIO').length };
+    return NextResponse.json({ items: list.slice(0, 150), total: list.length, counts, verdicts, bait, computedAt });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

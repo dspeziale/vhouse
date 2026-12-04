@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { sanitizeCustomFields } from '@/lib/custom-fields';
 import { setPropertyZone } from '@/lib/street-zones';
 import { valueProperty } from '@/lib/valuation';
+import { assessBait, baitContextFor } from '@/lib/bait';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
@@ -58,7 +59,14 @@ export async function GET(
     });
 
     const valuation = await valueProperty(property).catch(() => null);
-    return NextResponse.json({ property, comparables, valuation });
+    // rischio "specchietto per le allodole" (solo vendite: sconto dalla quotazione OMI, altrimenti dagli annunci della zona)
+    const bait =
+      property.contractType === 'VENDITA'
+        ? await baitContextFor(property)
+            .then((ctx) => assessBait(property, ctx, valuation?.omi?.dealPct ?? null))
+            .catch(() => null)
+        : null;
+    return NextResponse.json({ property, comparables, valuation, bait });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

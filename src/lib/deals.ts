@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { valueProperty, type Valuation } from './valuation';
 import { isBareOwnership } from './bare-ownership';
+import { assessBait, buildBaitContext, type BaitContext, type BaitRisk } from './bait';
 
 /**
  * Pagina Affari: immobili in vendita con un prezzo sotto il loro valore, con uno score spiegato.
@@ -58,6 +59,8 @@ export interface Deal {
   ladder: { zone: string; minSqm: number; maxSqm: number; position: number; estimateSqm: number; steps: DealLadderStep[] } | null;
   rotation: { segment: string; forSale: number; soldYear: number; monthsOfSupply: number | null; avgDays: number | null; avgDaysSample: number } | null;
   priceDropPct: number | null;
+  /** rischio che sia uno specchietto per le allodole (annuncio fasullo o prezzo non reale) */
+  bait: BaitRisk | null;
   verdict: DealVerdict;
   score: number;
   parts: DealPart[];
@@ -105,7 +108,9 @@ const SELECT = {
   features: true,
   location: { select: { omiMinSqm: true, omiMaxSqm: true, omiSemester: true, name: true } },
   priceHistory: { select: { price: true, recordedAt: true }, orderBy: { recordedAt: 'asc' as const } },
-  listings: { select: { originalUrl: true }, take: 1, orderBy: { lastSeenAt: 'desc' as const } },
+  listings: { select: { originalUrl: true, lastSeenAt: true, source: { select: { code: true } } }, take: 1, orderBy: { lastSeenAt: 'desc' as const } },
+  address: true,
+  advertiserName: true,
 } satisfies Prisma.PropertySelect;
 
 type Row = Prisma.PropertyGetPayload<{ select: typeof SELECT }>;
@@ -189,7 +194,7 @@ async function buildRotation(rows: Row[]): Promise<Rotation> {
 /* Valutazione di un immobile                                          */
 /* ------------------------------------------------------------------ */
 
-function evaluate(p: Row, v: Valuation | null, rot: Rotation): Deal | null {
+function evaluate(p: Row, v: Valuation | null, rot: Rotation, baitCtx: BaitContext): Deal | null {
   const title = p.title.replace(/^\[(PRE)?ASTA\]\s*/, '');
   const kind: DealKind = p.title.startsWith('[ASTA]') ? 'ASTA' : p.title.startsWith('[PREASTA]') ? 'PREASTA' : 'MERCATO';
   if (isBareOwnership(p.title, p.description) || PARTIAL.test(`${p.title}\n${p.description || ''}`)) return null;
@@ -290,7 +295,8 @@ function evaluate(p: Row, v: Valuation | null, rot: Rotation): Deal | null {
     negPts += dropPct <= -10 ? 8 : 5;
     neg.push(`Prezzo già sceso del ${Math.abs(Math.round(dropPct))}% (era ${eur(maxPrice)}): venditore motivato.`);
   }
-  if (kind === 'MERCATO' && p.daysOnMarket >= 120) {
+  // l'età conta come trattativa solo se il prezzo non è già "troppo bello": altrimenti è un segnale di specchietto
+  if (kind === 'MERCATO' && p.daysOnMarket >= 120 && discount > -20) {
     negPts += 4;
     neg.push(`Online da ${p.daysOnMarket} giorni: margine di trattativa.`);
   }
@@ -336,8 +342,13 @@ function evaluate(p: Row, v: Valuation | null, rot: Rotation): Deal | null {
   if (refs.length === 1) watch.push('Un solo riferimento di valore disponibile: verifica con un sopralluogo.');
   if (!p.omiZone && !p.isAddressVerified) watch.push('Indirizzo non verificato: la zona esatta potrebbe essere diversa da quella stimata.');
 
+  // specchietto per le allodole?
+  const bait = assessBait(p, baitCtx, discount);
+
   // score e giudizio
   let score = parts.reduce((s, x) => s + x.points, 0);
+  if (bait?.level === 'ALTO') score -= 25;
+  else if (bait?.level === 'MEDIO') score -= 10;
   if (suspicious) score -= 15;
   if (disagree) score -= 5;
   if (p.occupancy && p.occupancy.startsWith('OCCUPATO')) score -= 8;
@@ -345,7 +356,7 @@ function evaluate(p: Row, v: Valuation | null, rot: Rotation): Deal | null {
 
   const agree = refs.filter((r) => r.pct <= -10).length;
   let verdict: DealVerdict = score >= 55 && discount <= -15 && (agree >= 2 || (omiPct !== null && omiPct <= -15)) ? 'AFFARE' : 'BUON_PREZZO';
-  if (suspicious || disagree || refs.length === 1) verdict = 'DA_VERIFICARE';
+  if (suspicious || disagree || refs.length === 1 || bait?.level === 'ALTO') verdict = 'DA_VERIFICARE';
 
   const rotTxt =
     rotation?.monthsOfSupply != null
@@ -356,7 +367,9 @@ function evaluate(p: Row, v: Valuation | null, rot: Rotation): Deal | null {
           : ''
       : '';
   const summary =
-    verdict === 'AFFARE'
+    bait?.level === 'ALTO'
+      ? `Attenzione, potrebbe essere uno specchietto per le allodole: sembra un affare (${signed(discount)}) ma ${bait.reasons[0].charAt(0).toLowerCase()}${bait.reasons[0].slice(1, -1)}. Chiama e verifica che esista davvero prima di proporlo. Score ${score}/100.`
+      : verdict === 'AFFARE'
       ? `Secondo me è un affare: costa il ${Math.abs(Math.round(discount))}% meno del suo valore${saving ? ` (circa ${eur(saving)})` : ''}${rotTxt}. Score ${score}/100.`
       : verdict === 'BUON_PREZZO'
         ? `Buon prezzo: circa il ${Math.abs(Math.round(discount))}% sotto il valore${saving ? ` (${eur(saving)})` : ''}${rotTxt}. Score ${score}/100.`
@@ -389,6 +402,7 @@ function evaluate(p: Row, v: Valuation | null, rot: Rotation): Deal | null {
     ladder,
     rotation,
     priceDropPct: dropPct,
+    bait,
     verdict,
     score,
     parts,
@@ -417,11 +431,12 @@ export async function allDeals(force = false): Promise<{ deals: Deal[]; computed
         select: SELECT,
       });
       const rot = await buildRotation(rows);
+      const baitCtx = buildBaitContext(rows);
       const out: Deal[] = [];
       for (const p of rows) {
         // i prezzi degli atti non entrano negli Affari: serve solo la quotazione OMI
         const v = await valueProperty(p, { skipDeeds: true }).catch(() => null);
-        const d = evaluate(p, v, rot);
+        const d = evaluate(p, v, rot, baitCtx);
         if (d) out.push(d);
       }
       out.sort((a, b) => b.score - a.score || a.discountPct - b.discountPct);

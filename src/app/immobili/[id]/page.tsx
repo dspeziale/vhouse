@@ -14,6 +14,7 @@ import CustomFieldsPanel, { type CustomField } from '@/components/CustomFieldsPa
 import ZonePicker from '@/components/ZonePicker';
 import OwnerCallPanel, { type OwnerContactInfo } from '@/components/OwnerCallPanel';
 import type { Valuation } from '@/lib/valuation';
+import type { BaitRisk } from '@/lib/bait';
 import { isBareOwnership } from '@/lib/bare-ownership';
 import type { AuctionDetails } from '@/lib/connectors/auction-extract';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
@@ -279,6 +280,7 @@ function PropertyDetailContent() {
   const [property, setProperty] = useState<PropertyDetail | null>(null);
   const [comparables, setComparables] = useState<Comparable[]>([]);
   const [valuation, setValuation] = useState<Valuation | null>(null);
+  const [bait, setBait] = useState<BaitRisk | null>(null);
   const [zoneOpen, setZoneOpen] = useState(false);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
@@ -296,6 +298,7 @@ function PropertyDetailContent() {
           setProperty(data.property);
           setComparables(data.comparables || []);
           setValuation(data.valuation || null);
+          setBait(data.bait || null);
           setNotes(data.property?.privateNotes || '');
         }
         setLoading(false);
@@ -529,6 +532,33 @@ function PropertyDetailContent() {
             </div>
 
             {valuation && <ValuationStrip valuation={valuation} />}
+
+            {/* possibile specchietto per le allodole: motivi e cosa fare */}
+            {bait && bait.level !== 'BASSO' && (
+              <div className={`mt-4 rounded-2xl border p-4 ${bait.level === 'ALTO' ? 'border-rose-400/40 bg-rose-500/15' : 'border-rose-300/20 bg-rose-500/5'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-rose-200">
+                    {bait.level === 'ALTO' ? 'Possibile specchietto per le allodole' : 'Annuncio da verificare'}
+                  </p>
+                  <span className="rounded-lg bg-rose-500/25 px-2 py-0.5 text-[11px] font-bold tabular-nums text-rose-100">rischio {bait.points}/100</span>
+                </div>
+                <p className="mt-1 text-[12px] leading-snug text-rose-100/90">
+                  Un annuncio con un prezzo troppo bello per essere vero, messo per far chiamare: l’immobile “è appena stato venduto”, non è quello delle foto o il prezzo è un altro.
+                  Questi i segnali trovati:
+                </p>
+                <ul className="mt-1.5 space-y-0.5">
+                  {bait.reasons.map((r, i) => (
+                    <li key={i} className="flex gap-1.5 text-[12.5px] leading-snug text-white">
+                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300" />
+                      {r}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-[11px] leading-snug text-rose-100/80">
+                  Prima di proporlo: chiama e chiedi indirizzo esatto, foto recenti e una visita a breve. Se “è appena stato venduto” ma te ne propongono altri, era uno specchietto.
+                </p>
+              </div>
+            )}
 
             {property.advertiserType === 'PRIVATO' && property.advertiserPhone && (
               <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl bg-violet-600/90 p-3 sm:p-4">

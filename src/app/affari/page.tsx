@@ -25,6 +25,9 @@ const VERDICT: Record<Deal['verdict'], { label: string; tone: string; ring: stri
   DA_VERIFICARE: { label: 'Da verificare', tone: 'bg-amber-100 text-amber-800', ring: 'border-slate-200' },
 };
 
+const BAIT_TODO =
+  'Prima di proporlo: chiama e chiedi indirizzo esatto, foto recenti e una visita a breve. Se l’immobile “è appena stato venduto” ma te ne propongono altri, era uno specchietto.';
+
 const PART_ICON: Record<Deal['parts'][number]['key'], typeof Home> = { omi: Landmark, annunci: Search, rotazione: Repeat, trattativa: Handshake };
 
 const eur = (n: number) =>
@@ -35,6 +38,7 @@ interface Resp {
   total: number;
   counts: Record<Kind, number>;
   verdicts: Record<Deal['verdict'], number>;
+  bait: { ALTO: number; MEDIO: number };
   computedAt: number;
 }
 
@@ -46,6 +50,7 @@ export default function AffariPage() {
   const [qLive, setQLive] = useState('');
   const [verdict, setVerdict] = useState('');
   const [sort, setSort] = useState('score');
+  const [hideBait, setHideBait] = useState(false);
   const [data, setData] = useState<Resp | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -64,6 +69,7 @@ export default function AffariPage() {
       if (maxPrice) p.set('maxPrice', maxPrice);
       if (q) p.set('q', q);
       if (verdict) p.set('verdict', verdict);
+      if (hideBait) p.set('hideBait', 'true');
       if (refresh) p.set('refresh', 'true');
       try {
         const r = await fetch(`/api/affari?${p}`);
@@ -75,7 +81,7 @@ export default function AffariPage() {
         setLoading(false);
       }
     },
-    [kind, sort, minDiscount, maxPrice, q, verdict]
+    [kind, sort, minDiscount, maxPrice, q, verdict, hideBait]
   );
 
   useEffect(() => {
@@ -118,6 +124,50 @@ export default function AffariPage() {
           </div>
         </section>
 
+        {/* spiegazione degli specchietti per le allodole */}
+        <details className="group rounded-2xl border border-rose-200 bg-rose-50/50 px-4 py-3 text-[13px] leading-relaxed text-slate-700">
+          <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold text-rose-800">
+            <AlertTriangle className="h-4 w-4" /> Cos’è uno “specchietto per le allodole” e come lo riconosco
+            {data && <span className="ml-auto text-xs font-normal text-rose-700">{data.bait.ALTO} possibili, {data.bait.MEDIO} da verificare</span>}
+          </summary>
+          <div className="mt-2 space-y-2">
+            <p>
+              È un annuncio con un prezzo troppo bello per essere vero, pubblicato per far chiamare: quando chiami l’immobile “è appena stato venduto”, oppure non è quello delle foto, oppure il
+              prezzo vero è un altro. Serve a raccogliere contatti di acquirenti. Non si può sapere con certezza da fuori, quindi sommo dei segnali verificabili e do un rischio da 0 a 100:
+            </p>
+            <ul className="grid gap-1 sm:grid-cols-2">
+              <li>
+                <b>Affare invenduto da mesi</b> (fino a 35 punti): un vero affare si vende in fretta. Se resta online un anno a −25%, è sospetto.
+              </li>
+              <li>
+                <b>Sconto estremo</b> (fino a 15): oltre il 30–40% sotto il mercato libero.
+              </li>
+              <li>
+                <b>Inserzionista con troppi affari</b> (15): almeno 4 annunci e il 40% molto sotto il mercato.
+              </li>
+              <li>
+                <b>Testo copiato</b> (12): la stessa descrizione in 3 o più annunci con zona o prezzo diversi.
+              </li>
+              <li>
+                <b>Non più sul sito d’origine</b> (10): sparito da 2 settimane ma ancora pubblicizzato.
+              </li>
+              <li>
+                <b>Annuncio povero</b> (fino a 12): nessuna o poche foto, nessun indirizzo, descrizione di poche righe, titolo da richiamo.
+              </li>
+              <li>
+                <b>Agenzia</b> (+4) o <b>privato</b> (−5): gli specchietti sono quasi sempre di agenzie.
+              </li>
+              <li>
+                <b>Prezzo mai cambiato</b> (5): fermo da mesi nonostante non si venda.
+              </li>
+            </ul>
+            <p>
+              Con <b>45 punti o più</b> è un <b className="text-rose-700">possibile specchietto</b>: il giudizio diventa “Da verificare” e lo score scende di 25 punti. Tra 25 e 44 è{' '}
+              <b>da verificare</b> (−10 punti). Le aste giudiziarie non si valutano: sono vendite ufficiali. {BAIT_TODO}
+            </p>
+          </div>
+        </details>
+
         {/* filtri */}
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
           <div className="flex flex-wrap gap-1.5">
@@ -134,6 +184,14 @@ export default function AffariPage() {
                 {data && <span className={`tabular-nums ${kind === k.value ? 'text-slate-300' : 'text-slate-500'}`}>{data.counts[k.value]}</span>}
               </button>
             ))}
+            <label
+              className="ml-auto inline-flex cursor-pointer select-none items-center gap-2 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 ring-1 ring-rose-200"
+              title="Annunci che sembrano grandi affari ma hanno i segnali tipici degli specchietti per le allodole (online da mesi, sconto estremo, inserzionista con troppi affari, testo copiato…)"
+            >
+              <input type="checkbox" checked={hideBait} onChange={(e) => setHideBait(e.target.checked)} className="h-3.5 w-3.5 accent-rose-600" />
+              Nascondi possibili specchietti
+              {data && <span className="tabular-nums text-rose-500">{data.bait.ALTO}</span>}
+            </label>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]">
             <label className="relative">
@@ -230,6 +288,12 @@ function DealCard({ d }: { d: Deal }) {
             {d.kind === 'ASTA' && <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800"><Gavel className="h-3 w-3" /> Asta</span>}
             {d.kind === 'PREASTA' && <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-orange-800">Preasta</span>}
             {d.isPrivate && <span className="rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Privato</span>}
+            {d.bait?.level === 'ALTO' && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                <AlertTriangle className="h-3 w-3" /> Possibile specchietto
+              </span>
+            )}
+            {d.bait?.level === 'MEDIO' && <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700">Annuncio da verificare</span>}
           </div>
           <Link href={`/immobili/${d.id}`} className="line-clamp-2 text-sm font-bold text-slate-900 hover:text-teal-700">
             {d.title}
@@ -259,10 +323,33 @@ function DealCard({ d }: { d: Deal }) {
       </div>
 
       {/* giudizio */}
-      <div className="mx-4 flex gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-[13px] font-medium leading-snug text-emerald-900">
-        <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+      <div
+        className={`mx-4 flex gap-2 rounded-xl px-3 py-2 text-[13px] font-medium leading-snug ${
+          d.bait?.level === 'ALTO' ? 'bg-rose-50 text-rose-900' : 'bg-emerald-50 text-emerald-900'
+        }`}
+      >
+        <Lightbulb className={`mt-0.5 h-4 w-4 shrink-0 ${d.bait?.level === 'ALTO' ? 'text-rose-600' : 'text-emerald-600'}`} />
         <span>{d.summary}</span>
       </div>
+
+      {/* segnali di specchietto per le allodole */}
+      {d.bait && d.bait.level !== 'BASSO' && (
+        <div className={`mx-4 mt-2 rounded-xl border px-3 py-2 ${d.bait.level === 'ALTO' ? 'border-rose-200 bg-rose-50/60' : 'border-rose-100 bg-white'}`}>
+          <div className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-rose-700">
+            <span>{d.bait.level === 'ALTO' ? 'Possibile specchietto per le allodole' : 'Segnali da verificare'}</span>
+            <span className="tabular-nums">rischio {d.bait.points}/100</span>
+          </div>
+          <ul className="space-y-0.5">
+            {d.bait.reasons.map((r, i) => (
+              <li key={i} className="flex gap-1.5 text-[12px] leading-snug text-rose-900">
+                <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-500" />
+                {r}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-[11px] leading-snug text-rose-800/80">{BAIT_TODO}</p>
+        </div>
+      )}
 
       {/* score: quattro parti */}
       <div className="mx-4 mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5">
