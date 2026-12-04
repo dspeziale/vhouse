@@ -6,6 +6,7 @@ import { ListingChecker } from '@/lib/connectors/listing-check';
 import { ingestPropertiesForSource } from '@/lib/connectors/importer';
 import { fillMissingDetails } from '@/lib/connectors/fill-details';
 import { getAllowedDomains, hostMatches } from '@/lib/connectors/web-crawler';
+import { syncInheritances } from '@/lib/inheritance/gazzetta';
 
 /**
  * Aggiornamento periodico degli immobili:
@@ -127,6 +128,7 @@ export interface RefreshSummary {
   removed: number;
   unknown: number;
   daysUpdated: number;
+  inheritances?: { issues: number; created: number; remaining: number; stopped?: string };
 }
 
 export function isRefreshRunning() {
@@ -248,6 +250,16 @@ async function executeRefresh(
     } catch (err) {
       summary.sites.push({ url: `${seed} (terreni)`, created: 0, updated: 0, merged: 0, pages: 0, error: String(err).slice(0, 200) });
     }
+  }
+
+  // 1c. Eredità giacenti dalla Gazzetta Ufficiale (numeri nuovi, poi lo storico a blocchi)
+  job.url = 'gazzetta ufficiale';
+  await progress('Gazzetta Ufficiale: eredità giacenti');
+  try {
+    const g = await syncInheritances({ maxIssues: 40, onProgress: (t) => void progress(t) });
+    summary.inheritances = { issues: g.issues, created: g.created, remaining: g.remaining, ...(g.stopped ? { stopped: g.stopped } : {}) };
+  } catch (err) {
+    summary.inheritances = { issues: 0, created: 0, remaining: 0, stopped: String(err).slice(0, 200) };
   }
 
   // 2. Verifica degli annunci non incontrati in questo giro (prima i meno controllati di recente)

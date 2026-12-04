@@ -847,6 +847,48 @@ model SaleDeed {
   @@map("sale_deeds")
 }
 
+// Eredità giacenti dalla Gazzetta Ufficiale, Parte II (tribunali di Roma, Tivoli, Velletri, Civitavecchia).
+// Dati minimi: niente codice fiscale né data/luogo di nascita del defunto.
+model InheritanceNotice {
+  id             String   @id @default(cuid())
+  code           String   @unique // codice redazionale GU (es. TX26ABH10890)
+  publishedAt    DateTime @map("published_at")
+  issueNumber    Int      @map("issue_number")
+  kind           String   // NOMINA, CREDITORI, VENDITA, CHIUSURA, ALTRO
+  tribunale      String
+  rg             String?
+  deceasedName   String   @map("deceased_name")
+  deathPlace     String?  @map("death_place")
+  deathDate      String?  @map("death_date")
+  lastAddress    String?  @map("last_address")
+  comune         String?
+  curatorName    String?  @map("curator_name")
+  curatorAddress String?  @map("curator_address")
+  curatorEmail   String?  @map("curator_email")
+  title          String
+  text           String
+  url            String
+  // lavorazione interna: NUOVA, DA_CONTATTARE, CONTATTATO, SCARTATA
+  status         String   @default("NUOVA")
+  notes          String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([publishedAt])
+  @@index([tribunale])
+  @@index([status])
+  @@map("inheritance_notices")
+}
+
+// Numeri della Gazzetta (Parte II) già letti
+model GazzettaIssue {
+  id          String   @id // "2026-11-26/137"
+  found       Int      @default(0)
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("gazzetta_issues")
+}
+
 // Via → quartiere: dalle strade OpenStreetMap e dalle assegnazioni fatte a mano (che hanno la precedenza)
 model StreetZone {
   id        String   @id @default(cuid())
