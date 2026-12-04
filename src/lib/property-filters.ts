@@ -100,6 +100,9 @@ export function buildPropertyWhere(
   if (flag('priceReduced')) where.status = 'PRICE_REDUCED';
   if (flag('onlyNew')) where.publishedAt = { gte: new Date(Date.now() - 7 * 86400000) };
   if (flag('longOnMarket')) where.daysOnMarket = { gte: 90 };
+  // solo annunci con un telefono dell'inserzionista (principale o altri numeri)
+  if (flag('withPhone'))
+    and.push({ OR: [{ AND: [{ advertiserPhone: { not: null } }, { advertiserPhone: { not: '' } }] }, { AND: [{ otherPhones: { not: null } }, { otherPhones: { not: '' } }] }] });
   if (flag('onlyAuctions')) and.push({ title: { startsWith: '[ASTA]' } });
   if (flag('excludeAuctions')) and.push({ NOT: { title: { startsWith: '[ASTA]' } } });
   // stato del contatto con il proprietario

@@ -60,6 +60,8 @@ export interface FilterState {
   minRooms: string;
   minScore: string;
   longOnMarket: boolean;
+  /** solo annunci con telefono dell'inserzionista */
+  withPhone: boolean;
   sortBy: string;
   /** VENDITA (predefinito) | AFFITTO | ALL */
   contract: string;
@@ -92,6 +94,7 @@ export const EMPTY_FILTERS: FilterState = {
   minRooms: '',
   minScore: '',
   longOnMarket: false,
+  withPhone: false,
   sortBy: 'score_desc',
   contract: 'VENDITA',
   advertiser: '',
@@ -131,6 +134,7 @@ export function filtersToParams(f: FilterState): Record<string, string> {
   set('minScore', f.minScore);
   for (const feat of f.features) p[feat] = 'true';
   if (f.longOnMarket) p.longOnMarket = 'true';
+  if (f.withPhone) p.withPhone = 'true';
   p.contract = f.contract || 'VENDITA';
   if (f.advertiser) p.advertiser = f.advertiser;
   if (f.callStatus === 'DUE') p.callDue = 'true';
@@ -265,6 +269,7 @@ export function activeChips(f: FilterState): ActiveChip[] {
   if (f.view === 'auctions' && f.occupancy) chips.push({ key: 'occ', label: OCC[f.occupancy] || f.occupancy, clear: (s) => ({ ...s, occupancy: '' }) });
   if (f.view === 'auctions' && f.minRounds) chips.push({ key: 'rounds', label: `${f.minRounds}+ ribassi`, clear: (s) => ({ ...s, minRounds: '' }) });
   if (f.view === 'auctions' && f.auctionWithin) chips.push({ key: 'within', label: `Asta entro ${f.auctionWithin} giorni`, clear: (s) => ({ ...s, auctionWithin: '' }) });
+  if (f.withPhone) chips.push({ key: 'phone', label: 'Con telefono', clear: (s) => ({ ...s, withPhone: false }) });
   if (f.advertiser) chips.push({ key: 'adv', label: f.advertiser === 'PRIVATO' ? 'Solo privati' : 'Solo agenzie', clear: (s) => ({ ...s, advertiser: '' }) });
   return chips;
 }
@@ -369,6 +374,15 @@ export function SearchHero({
             ['PRIVATO', 'Privati con telefono'],
           ]}
         />
+        <label className="inline-flex cursor-pointer select-none items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-white/10">
+          <input
+            type="checkbox"
+            checked={Boolean(filters.withPhone)}
+            onChange={(e) => onChange({ ...filters, withPhone: e.target.checked })}
+            className="h-4 w-4 accent-teal-500"
+          />
+          Con telefono
+        </label>
       </div>
 
       <div className="relative -mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
