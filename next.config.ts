@@ -8,6 +8,8 @@ const { version } = JSON.parse(readFileSync(join(process.cwd(), "package.json"),
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: version },
   /* config options here */
+  // lettura degli avvisi email (IMAP): librerie Node caricate senza bundling
+  serverExternalPackages: ["imapflow", "mailparser"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

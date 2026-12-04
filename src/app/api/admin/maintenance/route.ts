@@ -1,6 +1,7 @@
 import { createPrivateOwners } from '@/lib/owner-contacts';
 import { assignZonesFromStreets } from '@/lib/street-zones';
 import { assignDeedOmiZones, assignOmiZones } from '@/lib/omi-zones';
+import { importListingAlerts } from '@/lib/email/listing-alerts';
 import { nextRecall } from '@/lib/contact-rating';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -286,13 +287,20 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, includeNoPhone } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, emailAlerts, days, includeNoPhone } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (privateOwners
+    void (emailAlerts
+      ? importListingAlerts(Math.min(Math.max(Number(days) || 3, 1), 60)).then((r) => {
+          const out: Record<string, number> = { email: r.emails, annunci: r.listings };
+          for (const [k, v] of Object.entries(r.import || {})) if (typeof v === 'number') out[k] = v;
+          for (const [k, v] of Object.entries(r.skipped)) out['saltati_' + k.replace(/\s+/g, '_')] = v;
+          return out;
+        })
+      : privateOwners
       ? createPrivateOwners((done, total) => (job.progress = `venditori privati: ${done}/${total}`), Boolean(includeNoPhone)).then((r) => ({ ...r }))
       : streetZones
       ? assignZonesFromStreets().then((r) => ({ ...r }))
