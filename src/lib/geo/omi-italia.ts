@@ -50,6 +50,20 @@ function provinciaRomaCat(comune: string): string | undefined {
   return rmIndex.get(comune.toLowerCase());
 }
 
+/** Zone OMI dei comuni (fuori Roma) che toccano il riquadro [minLon, minLat, maxLon, maxLat] (poligoni sulla mappa). */
+export function italiaOmiZonesInBBox(bb: [number, number, number, number], limit = 4000): { comune: string; zone: ItaliaOmiZone }[] {
+  const out: { comune: string; zone: ItaliaOmiZone }[] = [];
+  for (const c of Object.values(data().comuni)) {
+    for (const z of c.z) {
+      if (!z.bb || !z.r.length) continue;
+      if (z.bb[2] < bb[0] || z.bb[0] > bb[2] || z.bb[3] < bb[1] || z.bb[1] > bb[3]) continue;
+      out.push({ comune: c.n, zone: z });
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}
+
 export function italiaOmiZones(comune: string | null | undefined): ItaliaOmiZone[] {
   if (!comune) return [];
   const cat = extraComune(comune)?.codiceCatastale ?? provinciaRomaCat(comune);

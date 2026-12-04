@@ -71,6 +71,11 @@ export function getOmiZone(code: string | null | undefined): OmiZone | null {
   return data().zones.find((z) => z.code === code) ?? null;
 }
 
+/** Zone OMI di Roma che toccano il riquadro [minLon, minLat, maxLon, maxLat] (poligoni sulla mappa). */
+export function omiZonesInBBox(bb: [number, number, number, number]): OmiZone[] {
+  return data().zones.filter((z) => z.rings.length && !(z.bbox[2] < bb[0] || z.bbox[0] > bb[2] || z.bbox[3] < bb[1] || z.bbox[1] > bb[3]));
+}
+
 /** Zone OMI il cui quartiere prevalente è quello indicato. */
 export function omiZonesOfQuartiere(quartiere: string): OmiZone[] {
   const q = normText(quartiere);
