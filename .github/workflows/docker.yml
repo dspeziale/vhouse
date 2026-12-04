@@ -1,10 +1,9 @@
-# Costruisce l'immagine Docker su GitHub (non sul server: la build saturava il server di Coolify)
-# e la pubblica su GitHub Container Registry; poi chiede a Coolify di scaricarla e riavviare l'app.
+# Riserva: costruisce l'immagine Docker su GitHub e la pubblica su GitHub Container Registry.
+# Il deploy normale compila l'immagine in locale (Dockerfile.coolify punta al tag della versione),
+# quindi questo workflow parte solo a mano.
 name: Docker image
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
