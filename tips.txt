@@ -1,0 +1,62 @@
+DEPLOY vHouse SU COOLIFY (skill "deploy-coolify-esterno")
+=========================================================
+
+In breve
+--------
+L'immagine Docker si compila sul PC, si carica su ghcr.io e Coolify la scarica soltanto.
+Il server Hetzner non compila più: niente disco pieno, niente macchina bloccata.
+
+Come chiederlo a Claude
+-----------------------
+"vai on line", "fai il deploy", "pubblica": Claude usa la skill da solo.
+Oppure scrivi /deploy-coolify-esterno.
+
+Comandi (dalla cartella del progetto)
+-------------------------------------
+  node .claude/skills/deploy-coolify-esterno/deploy.mjs
+      deploy normale: versione +2, build, push, deploy, verifica
+
+  node .claude/skills/deploy-coolify-esterno/deploy.mjs --no-bump
+      rifà build e deploy con la stessa versione (es. dopo un errore)
+
+  node .claude/skills/deploy-coolify-esterno/deploy.mjs --rollback 0.1.44
+      rimette online una versione già pubblicata in pochi secondi, senza build
+
+Cosa fa lo script
+-----------------
+1. npm run version:bump (+2 sul terzo numero) e commit "chore: <versione>"
+2. docker build locale: ghcr.io/dspeziale/vhouse:<versione> e :latest
+3. docker login ghcr.io (token GitHub da account.txt) e docker push
+4. aggiorna Dockerfile.coolify (FROM ghcr.io/dspeziale/vhouse:<versione>), commit e git push
+5. deploy via API Coolify e attesa dello stato "finished"
+6. controlla che la pagina /login mostri la nuova versione
+
+Prima di lanciarlo
+------------------
+- Docker Desktop deve essere avviato (docker info risponde).
+- Tutto committato sul branch main (i file locali non tracciati non contano).
+- Nessun caricamento in corso in produzione: il deploy lo interrompe.
+  Il refresh notturno parte alle 02:00.
+- Controllo dei tipi: npx tsc --noEmit -p .
+
+Dove sta la configurazione
+--------------------------
+- Skill:           .claude/skills/deploy-coolify-esterno/SKILL.md
+- Script:          .claude/skills/deploy-coolify-esterno/deploy.mjs
+- Immagine usata:  Dockerfile.coolify (una riga FROM con il tag della versione)
+- Coolify:         app "vhouse", build pack dockerfile, dockerfile_location = /Dockerfile.coolify
+                   (l'API di Coolify non permette il build pack "dockerimage", da qui il trucco)
+- Registry:        ghcr.io/dspeziale/vhouse (pacchetto pubblico: il server non ha bisogno di login)
+- Token:           letti da account.txt, mai stampati né committati
+- Riserva:         workflow GitHub "Docker image", solo a mano (Actions > Run workflow)
+
+Attenzione
+----------
+- L'immagine è pubblica: .dockerignore esclude account.txt, .env, raw/ (dati personali),
+  i PDF e scaricare.txt. Non togliere queste righe.
+- Dopo il deploy il caricamento non riparte da solo: va rilanciato da Amministrazione
+  o chiedendolo a Claude.
+- Per fermare il refresh notturno: su Coolify imposta la variabile REFRESH_ENABLED=false
+  e riavvia l'app.
+- Se il disco del server si riempie, pulisci via SSH:
+  docker builder prune -af && docker image prune -af
