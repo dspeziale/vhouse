@@ -1,6 +1,6 @@
 import type { Property, PropertyFeature, Location } from '@prisma/client';
 import { prisma } from './prisma';
-import { getOmiZone, omiSemester } from './omi-zones';
+import { getOmiZone, omiSemester, omiZonesOfQuartiere } from './omi-zones';
 
 /**
  * Valutazione in euro di un immobile in vendita, solo con regole:
@@ -129,11 +129,26 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
   }
   const v: Valuation = { surfaceSqm: p.surfaceSqm, askingPrice: p.price, notes: [] };
 
-  // 1) quotazione della zona OMI dell'immobile (perimetri e valori ufficiali); 2) in mancanza, quella inserita per il quartiere
+  // 1) quotazione ufficiale della zona OMI dell'immobile;
+  // 2) senza zona OMI: quotazioni ufficiali delle zone OMI del quartiere (mediana dei minimi e dei massimi);
+  // 3) in ultima istanza la quotazione inserita a mano per il quartiere
   const zone = getOmiZone(p.omiZone);
   const villa = p.propertyType === 'VILLA' || p.propertyType === 'VILLINO';
   const villaRow = villa ? zone?.rows.find((r) => /^ville/i.test(r.tipo) && r.min && r.max) : undefined;
-  const band: [number, number] | null = villaRow ? [villaRow.min!, villaRow.max!] : zone?.civili ?? null;
+  let band: [number, number] | null = villaRow ? [villaRow.min!, villaRow.max!] : zone?.civili ?? null;
+  let zoneInfo: { code: string; name: string | null; tipo: string } | null =
+    band && zone ? { code: zone.code, name: zone.name, tipo: villaRow ? 'Ville e villini' : zone.residTipo || 'Abitazioni civili' } : null;
+  if (!band && !zone && p.location?.name) {
+    const qz = omiZonesOfQuartiere(p.location.name).filter((z) => z.civili);
+    if (qz.length) {
+      const med = (xs: number[]) => {
+        const s = [...xs].sort((a, b) => a - b);
+        return s[Math.floor((s.length - 1) / 2)];
+      };
+      band = [med(qz.map((z) => z.civili![0])), med(qz.map((z) => z.civili![1]))];
+      zoneInfo = { code: qz.map((z) => z.code).slice(0, 6).join(', ') + (qz.length > 6 ? '…' : ''), name: `zone OMI del quartiere ${p.location.name}`, tipo: 'Abitazioni civili' };
+    }
+  }
   const minSqm = band ? band[0] : p.location?.omiMinSqm;
   const maxSqm = band ? band[1] : p.location?.omiMaxSqm;
   const omiSemesterLabel = band ? omiSemester() : p.location?.omiSemester?.slice(0, 7) ?? null;
@@ -145,7 +160,7 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
     const estimate = round(estimateSqm * p.surfaceSqm);
     v.omi = {
       semester: omiSemesterLabel,
-      zone: band && zone ? { code: zone.code, name: zone.name, tipo: villaRow ? 'Ville e villini' : zone.residTipo || 'Abitazioni civili' } : null,
+      zone: zoneInfo,
       minSqm: Math.round(minSqm),
       maxSqm: Math.round(maxSqm),
       position,
@@ -164,7 +179,8 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
     );
   }
 
-  // prezzi reali: atti della stessa zona OMI (se ce ne sono almeno 3), altrimenti del quartiere
+  // prezzi reali: atti della stessa zona OMI; il quartiere solo per gli immobili senza zona OMI
+  // (un quartiere grande come Gianicolense va da Monteverde a Corviale: la sua mediana ingannerebbe)
   const months = 24;
   const since = new Date(Date.now() - months * 31 * 86400000);
   const median = (vals: number[]) => {
@@ -178,7 +194,7 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
     vals = (await prisma.saleDeed.findMany({ where: { omiZone: p.omiZone, pricePerSqm: { gt: 0 }, deedDate: { gte: since } }, select: { pricePerSqm: true } })).map((d) => d.pricePerSqm!);
     scope = `zona OMI ${p.omiZone}`;
   }
-  if (vals.length < 3 && p.locationId) {
+  if (!p.omiZone && p.locationId) {
     vals = (await prisma.saleDeed.findMany({ where: { locationId: p.locationId, pricePerSqm: { gt: 0 }, deedDate: { gte: since } }, select: { pricePerSqm: true } })).map((d) => d.pricePerSqm!);
     scope = p.location?.name ? `quartiere ${p.location.name}` : 'quartiere';
   }
@@ -190,8 +206,8 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
     } else {
       v.notes.push(
         vals.length
-          ? `Solo ${vals.length} ${vals.length === 1 ? 'atto' : 'atti'} di vendita nella zona: ne servono almeno 3 per i prezzi reali.`
-          : 'Nessun atto di vendita caricato per questa zona: caricali in Atti di vendita per avere i prezzi reali.'
+          ? `Solo ${vals.length} ${vals.length === 1 ? 'atto' : 'atti'} di vendita (${scope || 'zona'}): ne servono almeno 3 per i prezzi reali.`
+          : `Nessun atto di vendita (${scope || 'zona'}): caricali in Atti di vendita per avere i prezzi reali.`
       );
     }
   }

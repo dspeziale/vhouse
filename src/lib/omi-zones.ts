@@ -71,6 +71,12 @@ export function getOmiZone(code: string | null | undefined): OmiZone | null {
   return data().zones.find((z) => z.code === code) ?? null;
 }
 
+/** Zone OMI il cui quartiere prevalente è quello indicato. */
+export function omiZonesOfQuartiere(quartiere: string): OmiZone[] {
+  const q = normText(quartiere);
+  return data().zones.filter((z) => z.quartiere && normText(z.quartiere) === q);
+}
+
 function inRing(r: [number, number][], x: number, y: number) {
   let c = false;
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
