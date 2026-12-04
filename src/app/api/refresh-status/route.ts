@@ -3,8 +3,6 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { isRefreshRunning } from '@/lib/refresh/engine';
 
-export const dynamic = 'force-dynamic';
-
 /** Stato leggero del caricamento annunci in background (indicatore nel piè di pagina). */
 export async function GET() {
   try {
