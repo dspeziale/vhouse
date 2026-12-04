@@ -2,7 +2,13 @@ node_modules
 .next
 .git
 .env
+.env.*
+!.env.example
 account.txt
 *.pdf
 prompt.txt
 monitor.txt
+scaricare.txt
+raw
+tsconfig.tsbuildinfo
+.claude
