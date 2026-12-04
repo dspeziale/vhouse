@@ -44,6 +44,8 @@ export interface BaitContext {
 }
 
 const CHEAP = -25;
+/** fonti senza foto né descrizione completa (elenchi importati, avvisi email, inserimenti a mano) */
+const POOR_SOURCES = new Set(['import-elenchi', 'avvisi-email', 'csv-import', 'manual']);
 const CLICKBAIT = /\b(occasion(e|issima)|affar(e|one)|imperdibil[ei]|prezzo\s+(shock|incredibile|stracciato)|sotto\s*costo|svendo|svendit|urgent[ei]ssim|da\s+non\s+perdere)\b/i;
 
 export function advertiserKey(p: Pick<BaitInput, 'advertiserPhone' | 'advertiserName'>): string | null {
@@ -153,12 +155,15 @@ export function assessBait(p: BaitInput, ctx: BaitContext | null, discountPct?: 
   const lastSeen = Math.max(0, ...recrawled.map((l) => +new Date(l.lastSeenAt)));
   const unseen = lastSeen ? Math.floor((Date.now() - lastSeen) / 86400000) : 0;
   if (unseen >= 14) add(10, `Non più trovato sul sito d'origine da ${unseen} giorni: potrebbe essere già venduto o ritirato.`);
-  // 6. foto, indirizzo, testo
+  // 6. foto, indirizzo, testo (non per gli annunci arrivati solo da elenchi/avvisi/inserimenti: foto e testo lì non ci sono per costruzione)
+  const poorSource = p.listings.length > 0 && p.listings.every((l) => POOR_SOURCES.has(l.source?.code || ''));
   const photos = p.images?.length || 0;
-  if (photos === 0) add(12, 'Nessuna foto.');
-  else if (photos <= 3) add(6, `Solo ${photos} foto.`);
-  if (!p.address && p.omiZoneSource !== 'COORDINATE' && !p.isAddressVerified) add(6, 'Nessun indirizzo, solo la zona.');
-  if ((p.description || '').replace(/annuncio ricevuto con l'avviso email[\s\S]*$/, '').trim().length < 250) add(6, 'Descrizione molto breve.');
+  if (!poorSource && photos === 0) add(12, 'Nessuna foto.');
+  else if (!poorSource && photos <= 3) add(6, `Solo ${photos} foto.`);
+  // la via può essere scritta solo nel titolo ("Appartamento in Via Buonconvento, 53, Trullo")
+  const streetInTitle = /\b(via|viale|v\.le|piazza|p\.za|largo|corso|circonvallazione|lungotevere|vicolo|piazzale|strada|borgo|salita)\s+[a-zà-ù']{3,}/i.test(p.title);
+  if (!p.address && !streetInTitle && p.omiZoneSource !== 'COORDINATE' && !p.isAddressVerified) add(6, 'Nessun indirizzo, solo la zona.');
+  if (!poorSource && (p.description || '').replace(/annuncio ricevuto con l'avviso email[\s\S]*$/, '').trim().length < 250) add(6, 'Descrizione molto breve.');
   if (CLICKBAIT.test(p.title)) add(6, 'Titolo da richiamo ("occasione", "affare", "imperdibile"…).');
   // 7. chi vende
   if (p.advertiserType === 'PRIVATO') pts -= 5;
