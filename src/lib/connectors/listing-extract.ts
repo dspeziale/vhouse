@@ -1,5 +1,5 @@
 import type { PropertyType } from '@prisma/client';
-import { findExtraComune } from '@/lib/geo/regioni';
+import { findExtraComune } from '../geo/regioni';
 
 /**
  * Estrazione euristica dei dati di una singola scheda immobile dal testo HTML

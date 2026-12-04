@@ -1,4 +1,4 @@
-import comuniData from '@/data/italia-comuni.json';
+import comuniData from '../../data/italia-comuni.json';
 
 /**
  * Comuni delle regioni aperte oltre a Roma e provincia: Toscana, Umbria, Abruzzo, Campania (elenco ISTAT).
