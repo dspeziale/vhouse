@@ -46,6 +46,13 @@ export const DEFAULT_REFRESH_SEEDS = [
   'https://www.tecnocasa.it/',
   'https://www.remax.it/vendita-appartamenti/roma',
   'https://www.engelvoelkers.com/it/it/proprieta/res/vendita/immobili/lazio/roma',
+  // provincia di Roma: comuni principali su RE/MAX (pagine verificate) e pagina regionale Engel & Völkers (fuori provincia scartati dal filtro area)
+  ...[
+    'fiumicino', 'guidonia-montecelio', 'tivoli', 'pomezia', 'anzio', 'nettuno', 'velletri', 'civitavecchia', 'ladispoli', 'cerveteri',
+    'ardea', 'marino', 'albano-laziale', 'frascati', 'ciampino', 'monterotondo', 'fonte-nuova', 'genzano-di-roma', 'bracciano', 'anguillara-sabazia',
+    'colleferro', 'mentana', 'santa-marinella', 'grottaferrata', 'palestrina', 'zagarolo', 'valmontone', 'fiano-romano', 'formello', 'campagnano-di-roma',
+  ].map((c) => `https://www.remax.it/vendita-appartamenti/${c}`),
+  'https://www.engelvoelkers.com/it/it/proprieta/res/vendita/immobili/lazio',
   // regioni aperte: Toscana, Umbria, Abruzzo, Campania (capoluoghi RE/MAX e pagine regionali Engel & Völkers)
   ...['firenze', 'pisa', 'siena', 'lucca', 'arezzo', 'livorno', 'perugia', 'terni', 'pescara', 'l-aquila', 'chieti', 'teramo', 'napoli', 'salerno', 'caserta'].map(
     (c) => `https://www.remax.it/vendita-appartamenti/${c}`

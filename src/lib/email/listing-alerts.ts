@@ -236,6 +236,8 @@ export interface AlertsResult {
   import?: ImportSummary;
   /** notifiche "Nuovo annuncio" create */
   notified?: number;
+  /** email di Immobiliare.it cancellate dopo l'import */
+  deleted?: number;
 }
 
 /** Legge gli avvisi degli ultimi giorni e importa gli annunci (gli annunci già presenti vengono aggiornati). */
@@ -245,6 +247,8 @@ export async function importListingAlerts(days = LOOKBACK_DAYS): Promise<AlertsR
   const client = new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: cred, logger: false });
   const out: AlertsResult = { emails: 0, listings: 0, skipped: {} };
   const items = new Map<string, NormalizedPropertyInput>();
+  /** email di Immobiliare.it lette con annunci: dopo l'import vanno nel cestino di Gmail */
+  const readUids: number[] = [];
   await client.connect();
   try {
     const lock = await client.getMailboxLock('INBOX');
@@ -261,6 +265,7 @@ export async function importListingAlerts(days = LOOKBACK_DAYS): Promise<AlertsR
           if (!found.length) continue;
           await resolveListingIds(found, portal);
           out.emails++;
+          if (portal.name === 'immobiliare') readUids.push(msg.uid);
           for (const a of found) {
             const r = alertToProperty(a, mail.subject || '');
             if (r.item) items.set(r.item.externalId, r.item);
@@ -308,7 +313,34 @@ export async function importListingAlerts(days = LOOKBACK_DAYS): Promise<AlertsR
       return 0;
     });
   }
+  // import riuscito: le email di Immobiliare.it già caricate vengono cancellate dall'account Gmail (cestino)
+  if (readUids.length) {
+    out.deleted = await trashEmails(cred, readUids).catch((err) => {
+      console.error('[Avvisi email] email non cancellate:', err instanceof Error ? err.message : err);
+      return 0;
+    });
+  }
   return out;
+}
+
+/** Sposta le email nel cestino di Gmail (cartella con special-use \Trash, es. "[Gmail]/Cestino"). */
+async function trashEmails(cred: { user: string; pass: string }, uids: number[]): Promise<number> {
+  const client = new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: cred, logger: false });
+  await client.connect();
+  try {
+    const boxes = await client.list();
+    const trash = boxes.find((b) => b.specialUse === '\\Trash')?.path;
+    if (!trash) throw new Error('cartella Cestino non trovata');
+    const lock = await client.getMailboxLock('INBOX');
+    try {
+      const res = await client.messageMove(uids, trash, { uid: true });
+      return res ? (res.uidMap?.size ?? uids.length) : 0;
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await client.logout().catch(() => undefined);
+  }
 }
 
 let started = false;
@@ -327,7 +359,7 @@ export function startListingAlertsScheduler() {
     if (running) return;
     running = true;
     importListingAlerts()
-      .then((r) => r.listings && console.log('[Avvisi email]', JSON.stringify({ email: r.emails, annunci: r.listings, creati: r.import?.created, aggiornati: r.import?.updated, uniti: r.import?.merged, notifiche: r.notified, saltati: r.skipped })))
+      .then((r) => r.listings && console.log('[Avvisi email]', JSON.stringify({ email: r.emails, annunci: r.listings, creati: r.import?.created, aggiornati: r.import?.updated, uniti: r.import?.merged, notifiche: r.notified, cancellate: r.deleted, saltati: r.skipped })))
       .catch((err) => console.error('[Avvisi email] errore:', err instanceof Error ? err.message : err))
       .finally(() => (running = false));
   };

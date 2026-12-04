@@ -155,7 +155,7 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
       zoneInfo = { code: qz.map((z) => z.code).slice(0, 6).join(', ') + (qz.length > 6 ? '…' : ''), name: `zone OMI del quartiere ${p.location.name}`, tipo: 'Abitazioni civili' };
     }
   }
-  // comuni di Toscana, Umbria, Abruzzo e Campania: zone OMI del comune (posizione, quartiere o mediana delle zone centrali)
+  // provincia di Roma e regioni aperte: zone OMI del comune (posizione, quartiere o mediana delle zone centrali)
   let semester = band ? omiSemester() : null;
   if (!band && p.comune && p.comune !== 'Roma') {
     const it = italiaOmiBand({ ...p, comune: p.comune });

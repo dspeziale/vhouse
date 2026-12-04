@@ -514,6 +514,11 @@ model Buyer {
   preferredZones  String[]                @default([]) @map("preferred_zones")
   mustHave        String[]                @default([]) @map("must_have")
   isInvestor      Boolean                 @default(false) @map("is_investor")
+  // richiesta del cliente scritta a parole e interpretata (Abbinamenti): tipologie, vendita/affitto, testo originale
+  propertyTypes   String[]                @default([]) @map("property_types")
+  contractType    String?                 @map("contract_type")
+  requestText     String?                 @map("request_text")
+  profileUpdatedAt DateTime?              @map("profile_updated_at")
   proposals       BuyerPropertyProposal[]
 
   @@map("buyers")

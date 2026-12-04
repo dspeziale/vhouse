@@ -3,7 +3,7 @@ import path from 'node:path';
 import { extraComune } from './regioni';
 
 /**
- * Zone OMI dei comuni di Toscana, Umbria, Abruzzo e Campania (Agenzia delle Entrate, consultazione pubblica GEOPOI):
+ * Zone OMI dei comuni della provincia di Roma (esclusa Roma città) e di Toscana, Umbria, Abruzzo e Campania (Agenzia delle Entrate, consultazione pubblica GEOPOI):
  * src/data/italia-omi.json, per codice catastale, con perimetri semplificati e quotazioni residenziali.
  * Letto dal disco alla prima richiesta (solo lato server).
  */
@@ -40,9 +40,20 @@ function data(): ItaliaOmiData {
 
 export const italiaOmiSemester = () => data().semester;
 
+// comuni della provincia di Roma (fuori dall'elenco delle regioni aperte): per nome, dai dati OMI stessi
+let rmIndex: Map<string, string> | null = null;
+function provinciaRomaCat(comune: string): string | undefined {
+  if (!rmIndex) {
+    rmIndex = new Map();
+    for (const [cat, c] of Object.entries(data().comuni)) if (c.p === 'RM') rmIndex.set(c.n.toLowerCase(), cat);
+  }
+  return rmIndex.get(comune.toLowerCase());
+}
+
 export function italiaOmiZones(comune: string | null | undefined): ItaliaOmiZone[] {
-  const c = extraComune(comune);
-  return c ? data().comuni[c.codiceCatastale]?.z ?? [] : [];
+  if (!comune) return [];
+  const cat = extraComune(comune)?.codiceCatastale ?? provinciaRomaCat(comune);
+  return cat ? data().comuni[cat]?.z ?? [] : [];
 }
 
 function inRing(r: [number, number][], x: number, y: number) {
