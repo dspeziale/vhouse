@@ -73,8 +73,10 @@ export interface FilterState {
   advertiser: string;
   /** aste: '' | LIBERO | OCCUPATO_DEBITORE | OCCUPATO_TERZI | OCCUPATO_ANY */
   occupancy: string;
-  /** aste: almeno N ribassi */
+  /** aste: andate deserte almeno N volte ('NONE' = mai, prima asta) */
   minRounds: string;
+  /** aste: ribasso totale dal primo prezzo almeno N% */
+  minReduction: string;
   /** aste entro N giorni */
   auctionWithin: string;
   /** privati: '' | DA_CONTATTARE | NON_RISPONDE | INTERESSATO | DUE (da richiamare oggi) */
@@ -106,6 +108,7 @@ export const EMPTY_FILTERS: FilterState = {
   advertiser: '',
   occupancy: '',
   minRounds: '',
+  minReduction: '',
   auctionWithin: '',
   callStatus: '',
 };
@@ -150,6 +153,7 @@ export function filtersToParams(f: FilterState): Record<string, string> {
   if (f.view === 'auctions') {
     set('occupancy', f.occupancy || '');
     set('minRounds', f.minRounds || '');
+    set('minReduction', f.minReduction || '');
     set('auctionWithin', f.auctionWithin || '');
   }
   const flag = VIEW_FLAG[f.view];
@@ -277,7 +281,13 @@ export function activeChips(f: FilterState): ActiveChip[] {
   if (f.callStatus) chips.push({ key: 'call', label: CALLS[f.callStatus] || f.callStatus, clear: (s) => ({ ...s, callStatus: '' }) });
   const OCC: Record<string, string> = { LIBERO: 'Asta: libero', OCCUPATO_DEBITORE: 'Occupato dal debitore', OCCUPATO_TERZI: 'Occupato da terzi', OCCUPATO_ANY: 'Occupato' };
   if (f.view === 'auctions' && f.occupancy) chips.push({ key: 'occ', label: OCC[f.occupancy] || f.occupancy, clear: (s) => ({ ...s, occupancy: '' }) });
-  if (f.view === 'auctions' && f.minRounds) chips.push({ key: 'rounds', label: `${f.minRounds}+ ribassi`, clear: (s) => ({ ...s, minRounds: '' }) });
+  if (f.view === 'auctions' && f.minRounds)
+    chips.push({
+      key: 'rounds',
+      label: f.minRounds === 'NONE' ? 'Mai andate deserte' : `Deserte ${f.minRounds}+ ${f.minRounds === '1' ? 'volta' : 'volte'}`,
+      clear: (s) => ({ ...s, minRounds: '' }),
+    });
+  if (f.view === 'auctions' && f.minReduction) chips.push({ key: 'reduction', label: `Ribasso ≥ ${f.minReduction}%`, clear: (s) => ({ ...s, minReduction: '' }) });
   if (f.view === 'auctions' && f.auctionWithin) chips.push({ key: 'within', label: `Asta entro ${f.auctionWithin} giorni`, clear: (s) => ({ ...s, auctionWithin: '' }) });
   if (f.withPhone) chips.push({ key: 'phone', label: 'Con telefono', clear: (s) => ({ ...s, withPhone: false }) });
   if (f.advertiser) chips.push({ key: 'adv', label: f.advertiser === 'PRIVATO' ? 'Solo privati' : 'Solo agenzie', clear: (s) => ({ ...s, advertiser: '' }) });
@@ -466,10 +476,20 @@ export function SearchHero({
             value={filters.minRounds || ''}
             onChange={(v) => onChange({ ...filters, minRounds: v })}
             options={[
-              ['', 'Tutti'],
-              ['1', '1+ ribassi'],
-              ['2', '2+ ribassi'],
-              ['3', '3+ ribassi'],
+              ['', 'Andate deserte: tutte'],
+              ['NONE', 'Mai deserte'],
+              ['1', 'Deserte 1+ volte'],
+              ['2', '2+ volte'],
+              ['3', '3+ volte'],
+            ]}
+          />
+          <Segmented
+            value={filters.minReduction || ''}
+            onChange={(v) => onChange({ ...filters, minReduction: v })}
+            options={[
+              ['', 'Qualsiasi ribasso'],
+              ['25', 'Ribasso ≥ 25%'],
+              ['50', 'Ribasso ≥ 50%'],
             ]}
           />
           <Segmented

@@ -122,8 +122,14 @@ export function buildPropertyWhere(
   const occ = get('occupancy')?.toUpperCase();
   if (occ === 'LIBERO' || occ === 'OCCUPATO_DEBITORE' || occ === 'OCCUPATO_TERZI') where.occupancy = occ;
   else if (occ === 'OCCUPATO_ANY') where.occupancy = { in: ['OCCUPATO_DEBITORE', 'OCCUPATO_TERZI', 'OCCUPATO'] };
-  const minRounds = Number(get('minRounds'));
-  if (minRounds > 0) where.auctionRounds = { gte: minRounds };
+  // vendite precedenti andate deserte: almeno N volte, oppure mai (prima asta)
+  const roundsRaw = get('minRounds');
+  const minRounds = Number(roundsRaw);
+  if (roundsRaw?.toUpperCase() === 'NONE') and.push({ OR: [{ auctionRounds: null }, { auctionRounds: 0 }] });
+  else if (minRounds > 0) where.auctionRounds = { gte: minRounds };
+  // ribasso totale dal primo prezzo d'asta (%)
+  const minReduction = Number(get('minReduction'));
+  if (minReduction > 0) where.auctionReductionPct = { gte: minReduction };
   const within = Number(get('auctionWithin'));
   if (within > 0) where.auctionDate = { gte: new Date(), lte: new Date(Date.now() + within * 86400000) };
   if (flag('onlyFavorites') && userId) where.favorites = { some: { userId } };

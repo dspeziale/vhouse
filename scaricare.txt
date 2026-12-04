@@ -1,0 +1,281 @@
+/*
+ * omi_loop.js — raccolta autonoma "OMI Consultazione valori immobiliari dichiarati" (Agenzia delle Entrate, area riservata)
+ * Versione 7 (dicembre 2026), per la raccolta di TUTTE le zone:
+ *  - la posizione della zona (geopoi) si riprova 3 volte; dopo 2 zone di fila senza posizione il ciclo si ferma
+ *    con stato "sessione" invece di segnare come errore tutte le zone rimaste (difetto della v6: C10…D9 tutte ERR);
+ *  - al riavvio le zone segnate ERR vengono riprovate;
+ *  - di default nessuna zona esclusa (anche E ed R). Interroga l'API JSON /PrezziImmobiliari/ricercaAtti dalla pagina /PrezziImmobiliari/ricerca
+ * con la sessione dell'utente. Vedi SKILL.md per procedura, limiti e parametri.
+ *
+ * - window.__omiFactory(ID)  crea un'istanza indipendente (una per anno), con pannello e pulsanti propri
+ * - window.__omiLaunch(list) imposta Provincia/Comune e avvia le istanze in una sola chiamata
+ * Ogni istanza espone: start(cfg), stop()/pause(), resume(), status(), download(), exportLines(), reset()
+ * Stato persistente in localStorage (chiave ID.ls): riprende dopo un ricaricamento della pagina.
+ */
+window.__omiFactory = function (ID) {
+  const LS_KEY = ID.ls;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const state = { running: false, stopRequested: false, status: 'idle', message: '', config: null, zones: [], points: {},
+    done: {}, zoneDone: {}, atti: {}, incomplete: [], errors: [], current: null, searches: 0, startedAt: null, callTimes: [], ptsDone: [] };
+
+  function save() { try { localStorage.setItem(LS_KEY, JSON.stringify({ config: state.config, points: state.points, done: state.done, zoneDone: state.zoneDone, atti: state.atti, incomplete: state.incomplete, errors: state.errors, searches: state.searches, ptsDone: state.ptsDone, savedAt: new Date().toISOString() })); } catch (e) { state.errors.push('localStorage: ' + e.message); } }
+  function load() {
+    try { const raw = localStorage.getItem(LS_KEY); if (!raw) return false; const s = JSON.parse(raw);
+      Object.assign(state, { config: s.config, points: s.points || {}, done: s.done || {}, zoneDone: s.zoneDone || {}, atti: s.atti || {}, incomplete: s.incomplete || [], errors: s.errors || [], searches: s.searches || 0, ptsDone: s.ptsDone || [] }); return true; } catch (e) { return false; }
+  }
+  function seedFromV3() {
+    try { const raw = localStorage.getItem('omi_loop_v3'); if (!raw) return 0; const s = JSON.parse(raw); let n = 0;
+      for (const id in (s.atti || {})) { if (!state.atti[id]) { state.atti[id] = s.atti[id]; n++; } } return n; } catch (e) { return 0; }
+  }
+
+  // ---------- geopoi: centro e bbox della zona ----------
+  function getZone(code) {
+    if (state.points[code]) return Promise.resolve(state.points[code]);
+    return new Promise((ok, ko) => {
+      const t = setTimeout(() => ko(new Error('geopoi timeout ' + code)), 15000);
+      try {
+        geopoi.services.OMI.searchZone({ city: state.config.city, admin_level_2: state.config.prov, code }, (d) => {
+          clearTimeout(t);
+          const z = Array.isArray(d) ? d[0] : d;
+          if (!z || !z.location) return ko(new Error('geopoi: zona non trovata ' + code));
+          const lb = z.bounds && z.bounds._lbounds;
+          const info = { E: z.location.E, N: z.location.N, b: lb ? [lb._southWest.lat, lb._southWest.lng, lb._northEast.lat, lb._northEast.lng] : null };
+          info.pts = gridPoints(info);
+          state.points[code] = info; ok(info);
+        });
+      } catch (e) { clearTimeout(t); ko(e); }
+    });
+  }
+  function gridPoints(info) {
+    const cfg = state.config; const pts = [{ E: info.E, N: info.N, tag: 'c' }];
+    if (!cfg.grid || !info.b) return pts;
+    const [s, w, n, e] = info.b; const latM = 111320, lonM = 111320 * Math.cos(info.N * Math.PI / 180);
+    const h = (n - s) * latM, wd = (e - w) * lonM;
+    let ny = Math.max(1, Math.ceil(h / cfg.spacing)), nx = Math.max(1, Math.ceil(wd / cfg.spacing));
+    while (nx * ny > cfg.maxPoints) { if (nx >= ny) nx--; else ny--; }
+    if (nx * ny <= 1) return pts;
+    for (let i = 0; i < ny; i++) for (let j = 0; j < nx; j++) {
+      const N = s + (n - s) * (i + 0.5) / ny, E = w + (e - w) * (j + 0.5) / nx;
+      const dist = Math.hypot((N - info.N) * latM, (E - info.E) * lonM);
+      if (dist < cfg.spacing * 0.35) continue; // troppo vicino al centro
+      pts.push({ E: +E.toFixed(7), N: +N.toFixed(7), tag: 'g' + i + j });
+    }
+    return pts;
+  }
+
+  // ---------- API ----------
+  async function api(code, p, m1, m2, rg) {
+    const cfg = state.config; const y = cfg.year;
+    const d1 = y + String(m1).padStart(2, '0'), d2 = y + String(m2).padStart(2, '0');
+    const url = `/PrezziImmobiliari/ricercaAtti?currentPage=1&puntoE=${p.E}&puntoN=${p.N}&dateStart=${d1}&dateEnd=${d2}&prezzoMin=0&prezzoMax=0&privacy=P&raggio=${rg || cfg.raggio}&tipoAtti=${encodeURIComponent(cfg.tipo)}&comune=${cfg.comune}&zonaOMI=${code}`;
+    const t0 = Date.now();
+    let r; try { r = await fetch(url, { credentials: 'include' }); } catch (e) { throw new Error('SESSIONE:rete (' + e.message + ')'); }
+    if (r.status === 401 || r.status === 403 || (r.redirected && /login|autentic|accesso/i.test(r.url))) throw new Error('SESSIONE:' + r.status);
+    const txt = await r.text();
+    let j; try { j = JSON.parse(txt); } catch (e) { throw new Error('SESSIONE:risposta non JSON'); }
+    state.searches++; state.callTimes.push(Date.now() - t0); if (state.callTimes.length > 50) state.callTimes.shift();
+    return j;
+  }
+  function parse(j, code) {
+    const list = (j.atti && j.atti.attiList) || []; const poi = (j.atti && j.atti.poiList) || [];
+    return list.map((obj, idx) => {
+      const id = Object.keys(obj)[0]; const items = obj[id] || []; const first = items[0] || {}; const pi = first.prezziImmobiliari || {};
+      return { id, zr: code, mese: parseInt(pi.meseStipula, 10) || null, anno: parseInt(pi.annoStipula, 10) || null, tip: first.tipologiaAtto || '', dec: first.decodificaAtto || '', prezzo: pi.prezzo ?? null, n: pi.totaleImmobili ?? items.length,
+        x: poi[idx] ? poi[idx].puntoX : null, y: poi[idx] ? poi[idx].puntoY : null,
+        imm: items.map((it) => ({ z: it.zonaOmi, s: (it.prezziImmobiliari || {}).settoreMercato, c: (it.prezziImmobiliari || {}).categoriaCat, k: it.consistenza, q: it.quotaFavore, q2: (it.prezziImmobiliari || {}).quotaFavore })) };
+    });
+  }
+  function split(p) { const [a, b] = p; if (a === b) return null; const mid = Math.floor((a + b) / 2); return [[a, mid], [mid + 1, b]]; }
+  function distM(a, b) { const latM = 111320, lonM = 111320 * Math.cos(a.N * Math.PI / 180); return Math.hypot((a.N - b.N) * latM, (a.E - b.E) * lonM); }
+  function nearSearched(p, r) { return state.ptsDone.some((q) => q.r >= r && distM(p, q) < state.config.skipDist); }
+  function subPoints(p, r) { const latM = 111320, lonM = 111320 * Math.cos(p.N * Math.PI / 180); const d = r / 2; const out = [];
+    [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([i, j], k) => out.push({ E: +(p.E + j * d / lonM).toFixed(7), N: +(p.N + i * d / latM).toFixed(7), tag: p.tag + 's' + k }));
+    return out; }
+
+  // ---------- ciclo ----------
+  async function getZoneRetry(code) {
+    let last;
+    for (let i = 0; i < 3; i++) {
+      try { return await getZone(code); } catch (e) { last = e; await sleep(5000 * (i + 1)); }
+    }
+    throw last;
+  }
+
+  async function run() {
+    const cfg = state.config;
+    state.running = true; state.status = 'running'; state.startedAt = state.startedAt || new Date().toISOString();
+    let zoneFails = 0;
+    try {
+      for (const code of state.zones) {
+        if (state.zoneDone[code]) continue;
+        if (state.stopRequested) { state.status = 'stopped'; state.message = 'In pausa.'; state.running = false; save(); panel(); return; }
+        let zi;
+        try { zi = await getZoneRetry(code); zoneFails = 0; }
+        catch (e) {
+          zoneFails++;
+          state.errors.push(code + ': ' + e.message);
+          // due zone di fila senza posizione: quasi sempre sessione scaduta o servizio mappa non raggiungibile → ci si ferma
+          if (zoneFails >= 2) { state.status = 'sessione'; state.message = 'Posizione delle zone non disponibile (sessione scaduta o mappa non caricata). Rifai il login in QUESTA scheda, riapri la pagina di ricerca e riavvia: riprende da ' + code + '.'; state.running = false; save(); panel(); return; }
+          state.zoneDone[code] = 'ERR'; save(); panel(); continue;
+        }
+        for (const pt of zi.pts) {
+          if (nearSearched(pt, cfg.raggio)) { state.done[code + '#' + pt.tag + '|skip'] = { count: 'skip', at: new Date().toISOString() }; continue; }
+          const queue = [{ per: [cfg.months[0], cfg.months[cfg.months.length - 1]], p: pt, r: cfg.raggio }];
+          let ptSearched = false;
+          while (queue.length) {
+            if (state.stopRequested) { state.status = 'stopped'; state.message = 'In pausa.'; state.running = false; save(); panel(); return; }
+            const it = queue.shift(); const per = it.per;
+            const key = code + '#' + it.p.tag + (it.r !== cfg.raggio ? 'r' + it.r : '') + '|' + cfg.year + '-' + String(per[0]).padStart(2, '0') + '-' + String(per[1]).padStart(2, '0');
+            if (state.done[key]) { if (state.done[key].count === '>50') { const ch = split(per); if (ch) queue.unshift(...ch.map((c) => ({ per: c, p: it.p, r: it.r }))); else if (it.r > cfg.minRaggio) queue.unshift(...subPoints(it.p, it.r).map((sp) => ({ per, p: sp, r: it.r / 2 }))); } continue; }
+            state.current = key; panel();
+            try {
+              const j = await api(code, it.p, per[0], per[1], it.r); ptSearched = true;
+              if (j.isCaptchaActive) { state.status = 'captcha'; state.message = 'CAPTCHA attivo: ciclo fermato. Risolvilo sulla pagina, poi "Riprendi".'; state.running = false; save(); panel(); return; }
+              if (j.callLimitExceed) { state.status = 'ratelimit'; state.message = 'Limite chiamate superato: fermato per sicurezza. Attendi qualche minuto, poi "Riprendi".'; state.running = false; save(); panel(); return; }
+              const tot = parseInt(j.totaleAtti, 10) || 0; const list = (j.atti && j.atti.attiList) || [];
+              if (tot > 50) {
+                const ch = split(per);
+                if (ch) queue.unshift(...ch.map((c) => ({ per: c, p: it.p, r: it.r })));
+                else if (it.r > cfg.minRaggio) queue.unshift(...subPoints(it.p, it.r).map((sp) => ({ per, p: sp, r: it.r / 2 })));
+                else state.incomplete.push({ zona: code, pt: it.p.tag, r: it.r, mese: per[0], anno: cfg.year, tot });
+                state.done[key] = { count: '>50', tot, at: new Date().toISOString() };
+              } else if (list.length === 0) {
+                state.done[key] = { count: tot > 0 ? '<5' : 0, tot, at: new Date().toISOString() };
+              } else {
+                let added = 0; for (const a of parse(j, code)) { if (!state.atti[a.id]) { state.atti[a.id] = a; added++; } }
+                state.done[key] = { count: list.length, tot, added, at: new Date().toISOString() };
+              }
+            } catch (e) {
+              if (/^SESSIONE/.test(e.message)) { state.status = 'sessione'; state.message = 'Sessione scaduta o rete non raggiungibile. Rifai il login SPID/CIE in QUESTA scheda, riapri la pagina di ricerca e chiedi a Claude di riavviare (riprende da qui). Non aprire altre schede del servizio.'; state.running = false; save(); panel(); return; }
+              state.errors.push(key + ': ' + e.message); state.done[key] = { error: e.message, at: new Date().toISOString() };
+            }
+            save();
+            await sleep(cfg.delayMs);
+          }
+          if (ptSearched) { state.ptsDone.push({ E: pt.E, N: pt.N, r: cfg.raggio }); save(); }
+        }
+        state.zoneDone[code] = new Date().toISOString(); save(); panel();
+      }
+      state.status = 'completed'; state.message = 'Raccolta completata. Premi "Scarica dati" e allega il file a Claude.';
+    } catch (e) { state.status = 'error'; state.message = e.message; state.errors.push('fatal: ' + e.message); }
+    state.running = false; state.current = null; save(); panel();
+  }
+
+  // ---------- export ----------
+  function lines() {
+    const out = [];
+    for (const z in state.zoneDone) out.push('#zone ' + z + ' ' + state.zoneDone[z] + (state.points[z] ? ' ' + state.points[z].E + ' ' + state.points[z].N : ''));
+    for (const k in state.done) { const d = state.done[k]; if (d.count === 'skip') continue; out.push('#done ' + k + ' ' + (d.count ?? ('ERR:' + String(d.error).replace(/\s+/g, '_'))) + ' ' + (d.tot ?? '') + ' ' + (d.at || '')); }
+    for (const x of state.incomplete) out.push('#incomplete ' + x.zona + ' ' + x.mese + ' ' + x.tot);
+    // le voci 'skip' non hanno periodo: escluse dal file
+
+    for (const id in state.atti) { const a = state.atti[id];
+      out.push([a.id, a.zr, a.mese, a.anno, a.tip, a.dec, a.n, a.prezzo, a.x, a.y, a.imm.map((i) => [i.z, i.s, i.c, i.k, i.q, i.q2].join(' ')).join('|')].join(';')); }
+    return out.join('\n');
+  }
+  function download() {
+    const txt = lines(); const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'OMI_Roma_' + state.config.year + '_export.txt';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    return txt.length;
+  }
+
+  // ---------- pannello ----------
+  function fmt(d) { return d ? new Date(d).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : ''; }
+  function panel() {
+    let el = document.getElementById(ID.panel);
+    if (!el) {
+      el = document.createElement('div'); el.id = ID.panel;
+      el.style.cssText = 'position:fixed;top:' + ID.top + ';right:8px;z-index:99999;background:#fff;border:2px solid ' + ID.color + ';border-radius:8px;padding:10px 12px;font:13px Arial,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.3);min-width:300px;max-width:380px;color:#222';
+      document.body.appendChild(el);
+    }
+    const zd = Object.keys(state.zoneDone).length, zt = state.zones.length, att = Object.keys(state.atti).length;
+    const avg = state.callTimes.length ? state.callTimes.reduce((a, b) => a + b, 0) / state.callTimes.length : 1500;
+    const nq = Object.values(state.done).filter((d) => d.count !== 'skip').length; const perZone = zd ? nq / zd : 6;
+    const remainCalls = Math.max(0, (zt - zd) * perZone);
+    const etaMin = Math.round(remainCalls * (avg + state.config.delayMs) / 60000);
+    const col = { running: '#1a7f37', completed: '#1a7f37', stopped: '#b36b00', captcha: '#c00', ratelimit: '#c00', sessione: '#c00', error: '#c00', idle: '#555' }[state.status] || '#555';
+    el.innerHTML = `<div style="font-weight:bold;color:${ID.color};margin-bottom:4px">OMI valori dichiarati — raccolta ${state.config ? state.config.year : ''} ${ID.title}</div>
+      <div>Stato: <b style="color:${col}">${state.status}</b> ${state.message ? '<div style="color:' + col + ';margin:2px 0">' + state.message + '</div>' : ''}</div>
+      <div>Zone complete: <b>${zd}</b> / ${zt} &nbsp;·&nbsp; Atti unici: <b>${att}</b></div>
+      <div>Interrogazioni: ${nq} (sessione: ${state.searches}) · punti coperti: ${state.ptsDone.length} &nbsp;·&nbsp; in corso: ${state.current || '-'}</div>
+      <div>Stima residua: ~${etaMin} min &nbsp;·&nbsp; errori: ${state.errors.length}</div>
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+        <button id="omi_btn_pause_${ID.glob}" style="padding:4px 8px">${state.running ? 'Pausa' : 'Riprendi'}</button>
+        <button id="omi_btn_dl_${ID.glob}" style="padding:4px 8px;font-weight:bold;background:${ID.color};color:#fff;border:0;border-radius:4px">Scarica dati (.txt)</button>
+      </div>
+      <div style="font-size:11px;color:#666;margin-top:4px">Ultimo salvataggio: ${fmt(new Date())}. Lascia la scheda aperta; non ricaricare la pagina.</div>`;
+    el.querySelector('#omi_btn_pause_' + ID.glob).onclick = () => { if (state.running) api_.stop(); else api_.resume(); panel(); };
+    el.querySelector('#omi_btn_dl_' + ID.glob).onclick = () => download();
+  }
+
+  const api_ = {
+    start(opts = {}) {
+      if (state.running) return 'già in esecuzione';
+      const resumed = load();
+      { const badZones = new Set(); for (const k in state.done) { if (state.done[k].error) { badZones.add(k.split('#')[0]); delete state.done[k]; } }
+        for (const z of badZones) { delete state.zoneDone[z]; if (state.points[z] && state.points[z].pts) state.ptsDone = state.ptsDone.filter((q) => !state.points[z].pts.some((p) => p.E === q.E && p.N === q.N)); }
+        // zone rimaste ERR (posizione non trovata): si riprovano
+        for (const z in state.zoneDone) if (state.zoneDone[z] === 'ERR') { delete state.zoneDone[z]; badZones.add(z); }
+        state.errors = state.errors.filter((e) => !/Failed to fetch|SESSIONE|geopoi/.test(e)); state.purged = badZones.size; }
+      const cfg = Object.assign({ year: 2025, months: [1,2,3,4,5,6,7,8,9,10,11,12], excludePrefix: [], includeOnly: null, tipo: 'RES,RES_PLUS', delayMs: 8000, raggio: 1000, comune: 'H501', prov: 'RM', city: 'ROMA', grid: true, spacing: 1500, maxPoints: 6, skipDist: 700, minRaggio: 500 }, state.config || {}, opts);
+      state.config = cfg; state.stopRequested = false;
+      const seeded = (ID.seed && !Object.keys(state.atti).length) ? seedFromV3() : 0;
+      if (!state.ptsDone.length) { for (const z in state.zoneDone) { const zi = state.points[z]; if (zi && zi.pts && state.zoneDone[z] !== 'ERR') for (const p of zi.pts) state.ptsDone.push({ E: p.E, N: p.N, r: cfg.raggio }); } }
+      const sel = document.getElementById('input-ZOMI');
+      const all = sel ? [...sel.options].map((o) => o.value).filter(Boolean) : [];
+      if (all.length) { state.zones = all.filter((z) => !cfg.excludePrefix.some((p) => z.toUpperCase().startsWith(p.toUpperCase()))); if (cfg.includeOnly) state.zones = state.zones.filter((z) => cfg.includeOnly.includes(z)); state.config.zoneList = state.zones; }
+      else state.zones = cfg.zoneList || [];
+      if (!state.zones.length) { state.status = 'error'; state.message = 'Elenco zone vuoto: seleziona Provincia ROMA e Comune ROMA (o la sessione è scaduta).'; panel(); return state.message; }
+      run(); panel();
+      return (resumed ? 'ripresa: ' : 'avvio: ') + state.zones.length + ' zone (' + Object.keys(state.zoneDone).length + ' complete), interrogazioni fatte: ' + Object.keys(state.done).length + (seeded ? ', atti importati da v3: ' + seeded : '');
+    },
+    stop() { state.stopRequested = true; return 'pausa richiesta'; },
+    pause() { return this.stop(); },
+    resume() { if (state.running) return 'già in esecuzione'; return this.start({}); },
+    status() { return { status: state.status, message: state.message, current: state.current, zoneDone: Object.keys(state.zoneDone).length, zones: state.zones.length, interrogazioni: Object.keys(state.done).length, atti: Object.keys(state.atti).length, incomplete: state.incomplete.length, errors: state.errors.slice(-3) }; },
+    exportLines: lines, download, panel,
+    reset() { state.stopRequested = true; localStorage.removeItem(LS_KEY); return 'reset'; },
+    _state: state,
+  };
+  window[ID.glob] = api_; return api_;
+};
+
+/*
+ * Avvio: imposta Provincia/Comune se l'elenco zone è vuoto, crea le istanze e le avvia.
+ * Uso (nella stessa chiamata javascript_tool, dopo il contenuto di questo file):
+ *   await window.__omiLaunch([
+ *     { glob:'__omi',   ls:'omi_loop_v4',      panel:'omi_panel',   top:'8px',   color:'#1F4E78', title:'', seed:true,
+ *       cfg:{ year:2025, months:[1,2,3,4,5,6,7,8,9,10,11,12] } },
+ *     { glob:'__omi26', ls:'omi_loop_v4_2026', panel:'omi_panel26', top:'300px', color:'#7a1f1f', title:'(gen–ago)', seed:false,
+ *       cfg:{ year:2026, months:[1,2,3,4,5,6,7,8] } } ])
+ * Parametri comuni di default sotto (DEFAULT_CFG); ogni cfg li sovrascrive.
+ */
+window.__omiLaunch = async function (list, common) {
+  const sl = (ms) => new Promise((r) => setTimeout(r, ms));
+  const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+  const DEFAULT_CFG = Object.assign({ excludePrefix: [], includeOnly: null, tipo: 'RES,RES_PLUS', delayMs: 14000, raggio: 1000,
+    comune: 'H501', prov: 'RM', city: 'ROMA', grid: true, spacing: 1500, maxPoints: 6, skipDist: 700, minRaggio: 500 }, common || {});
+  const prov = document.getElementById('province'), com = document.getElementById('input-com'), z = document.getElementById('input-ZOMI');
+  if (!prov || !z) return { logged: false, url: location.href };
+  if (z.options.length < 2) {
+    set('province', DEFAULT_CFG.prov); let t = 0; while (com.options.length < 2 && t < 15000) { await sl(500); t += 500; }
+    set('input-com', DEFAULT_CFG.comune); t = 0; while (z.options.length < 2 && t < 20000) { await sl(500); t += 500; }
+  }
+  if (z.options.length < 2) return { logged: false, note: 'elenco zone non caricato: sessione scaduta?' };
+  const out = { logged: true, nZone: z.options.length };
+  for (const it of list) {
+    const inst = window.__omiFactory(it);
+    out[it.glob] = inst.start(Object.assign({}, DEFAULT_CFG, it.cfg));
+  }
+  await sl(25000);
+  for (const it of list) out[it.glob + '_status'] = window[it.glob].status();
+  return out;
+};
+
+// ---- Avvio: Roma 2026, TUTTE le zone (B, C, D, E, R), gennaio-dicembre ----
+// Stessa chiave della raccolta 2026 già fatta: le zone complete vengono saltate, le zone ERR riprovate.
+await window.__omiLaunch([
+  { glob: '__omi26', ls: 'omi_loop_v4_2026', panel: 'omi_panel26', top: '8px', color: '#7a1f1f', title: '(tutte le zone)', seed: false,
+    cfg: { year: 2026, months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], excludePrefix: [] } },
+], { delayMs: 9000 });
