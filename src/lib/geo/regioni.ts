@@ -10,17 +10,15 @@ export interface ComuneInfo {
   regione: string;
   codiceCatastale: string;
   popolazione: number;
+  /** centro approssimativo [lat, lon] (zona OMI centrale più ampia), se disponibile */
+  center?: [number, number];
 }
 
 export const EXTRA_REGIONI = comuniData.regioni as string[];
 
-const EXTRA: ComuneInfo[] = (comuniData.comuni as [string, string, string, string, number][]).map(([nome, provincia, regione, codiceCatastale, popolazione]) => ({
-  nome,
-  provincia,
-  regione,
-  codiceCatastale,
-  popolazione,
-}));
+const EXTRA: ComuneInfo[] = (comuniData.comuni as unknown as [string, string, string, string, number, [number, number]?][]).map(
+  ([nome, provincia, regione, codiceCatastale, popolazione, center]) => ({ nome, provincia, regione, codiceCatastale, popolazione, ...(center ? { center } : {}) })
+);
 
 const BY_NAME = new Map(EXTRA.map((c) => [c.nome.toLowerCase(), c]));
 

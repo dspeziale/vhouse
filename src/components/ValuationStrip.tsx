@@ -42,7 +42,13 @@ export default function ValuationStrip({ valuation }: { valuation: Valuation }) 
               </p>
               {omi.zone ? (
                 <p className="mt-0.5 text-[11px] text-teal-200/80">
-                  Zona OMI <b>{omi.zone.code}</b>
+                  {omi.zone.code ? (
+                    <>
+                      Zona OMI <b>{omi.zone.code}</b>
+                    </>
+                  ) : (
+                    'Quotazioni OMI'
+                  )}
                   {omi.zone.name
                     ? ` · ${omi.zone.name === omi.zone.name.toUpperCase() ? omi.zone.name.toLowerCase().replace(/(^|[\s(.])\S/g, (c) => c.toUpperCase()) : omi.zone.name}`
                     : ''}{' '}

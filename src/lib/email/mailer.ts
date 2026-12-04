@@ -5,7 +5,8 @@ import nodemailer, { type Transporter } from 'nodemailer';
  *   GMAIL_USER=indirizzo@gmail.com
  *   GMAIL_APP_PASSWORD=abcd efgh ijkl mnop   (16 caratteri, gli spazi vengono ignorati)
  *   EMAIL_FROM_NAME=vHouse                    (facoltativo)
- * In alternativa un server SMTP qualsiasi con SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM.
+ * In alternativa un server SMTP qualsiasi con SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM,
+ * oppure la casella Gmail degli avvisi dei portali (IMAP_USER / IMAP_PASSWORD).
  */
 
 interface MailConfig {
@@ -33,6 +34,12 @@ function readConfig(): MailConfig | null {
     const port = Number(process.env.SMTP_PORT) || 587;
     const from = process.env.SMTP_FROM?.trim() || user;
     return { host, port, secure: port === 465, user, pass, from: from.includes('<') ? from : `"${name}" <${from}>`, provider: 'smtp' };
+  }
+  // la stessa casella Gmail che legge gli avvisi dei portali (password per le app valida anche per l'invio)
+  const iUser = process.env.IMAP_USER?.trim();
+  const iPass = (process.env.IMAP_PASSWORD || process.env.SMTP_PASS)?.replace(/\s+/g, '');
+  if (iUser && iPass) {
+    return { host: 'smtp.gmail.com', port: 465, secure: true, user: iUser, pass: iPass, from: `"${name}" <${iUser}>`, provider: 'gmail' };
   }
   return null;
 }

@@ -93,7 +93,7 @@ let started = false;
 export function startEmailDispatcher() {
   if (started) return;
   started = true;
-  if (!isEmailConfigured()) console.log('[Email] non configurata (GMAIL_USER / GMAIL_APP_PASSWORD): notifiche email disattivate');
+  if (!isEmailConfigured()) console.log('[Email] non configurata (GMAIL_USER / GMAIL_APP_PASSWORD, SMTP_* o IMAP_USER / IMAP_PASSWORD): notifiche email disattivate');
   else console.log('[Email] invio notifiche attivo');
   setInterval(() => {
     dispatchEmailNotifications()

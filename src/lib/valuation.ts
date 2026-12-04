@@ -1,6 +1,7 @@
 import type { Property, PropertyFeature, Location } from '@prisma/client';
 import { prisma } from './prisma';
 import { getOmiZone, omiSemester, omiZonesOfQuartiere } from './omi-zones';
+import { italiaOmiBand, italiaOmiSemester } from './geo/omi-italia';
 
 /**
  * Valutazione in euro di un immobile in vendita, solo con regole:
@@ -52,6 +53,11 @@ export interface Valuation {
 type PropertyForValuation = Pick<Property, 'price' | 'surfaceSqm' | 'condition' | 'floor' | 'energyClass' | 'propertyType' | 'contractType' | 'locationId'> & {
   omiZone?: string | null;
   title?: string;
+  comune?: string | null;
+  quartiere?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  isAddressVerified?: boolean | null;
   features: PropertyFeature | null;
   location: Pick<Location, 'omiMinSqm' | 'omiMaxSqm' | 'omiSemester' | 'name'> | null;
 };
@@ -149,9 +155,21 @@ export async function valueProperty(p: PropertyForValuation): Promise<Valuation 
       zoneInfo = { code: qz.map((z) => z.code).slice(0, 6).join(', ') + (qz.length > 6 ? '…' : ''), name: `zone OMI del quartiere ${p.location.name}`, tipo: 'Abitazioni civili' };
     }
   }
+  // comuni di Toscana, Umbria, Abruzzo e Campania: zone OMI del comune (posizione, quartiere o mediana delle zone centrali)
+  let semester = band ? omiSemester() : null;
+  if (!band && p.comune && p.comune !== 'Roma') {
+    const it = italiaOmiBand({ ...p, comune: p.comune });
+    if (it) {
+      band = it.band;
+      semester = italiaOmiSemester();
+      zoneInfo = it.zone
+        ? { code: it.zone.code, name: it.zone.name, tipo: it.tipo }
+        : { code: '', name: `mediana delle zone centrali e semicentrali di ${p.comune}`, tipo: it.tipo };
+    }
+  }
   const minSqm = band ? band[0] : p.location?.omiMinSqm;
   const maxSqm = band ? band[1] : p.location?.omiMaxSqm;
-  const omiSemesterLabel = band ? omiSemester() : p.location?.omiSemester?.slice(0, 7) ?? null;
+  const omiSemesterLabel = band ? semester : p.location?.omiSemester?.slice(0, 7) ?? null;
   if (minSqm && maxSqm && maxSqm >= minSqm) {
     const factors = omiFactors(p);
     // si parte da metà forchetta (caratteristiche nella media)

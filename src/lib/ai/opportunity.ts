@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { PropertyType } from '@prisma/client';
+import { italiaOmiBand } from '@/lib/geo/omi-italia';
 
 // Tipologie confrontabili tra loro per il prezzo al mq
 const PROPERTY_TYPE_GROUPS: PropertyType[][] = [
@@ -75,6 +76,7 @@ export async function analyzePropertyOpportunity(
   let deviationFactor = 1;
   // il riferimento è la zona (comparabili di zona o OMI), non il comune
   let zoneBased = false;
+  let regionalOmi: ReturnType<typeof italiaOmiBand> = null;
 
   if (zoneComparables.length >= 3) {
     zoneAvgAskingSqm = median(zoneComparables.map((c) => c.pricePerSqm));
@@ -83,6 +85,13 @@ export async function analyzePropertyOpportunity(
   } else if (property.contractType === 'VENDITA' && property.location?.omiMinSqm && property.location?.omiMaxSqm) {
     zoneAvgAskingSqm = (property.location.omiMinSqm + property.location.omiMaxSqm) / 2;
     confidenceLevel = 'MEDIA';
+    zoneBased = true;
+  } else if (property.comune !== 'Roma' && (regionalOmi = italiaOmiBand(property)) && (property.contractType === 'VENDITA' || regionalOmi.rentBand)) {
+    // regioni aperte: quotazione OMI della zona (o mediana delle zone centrali del comune); per gli affitti il canone €/mq al mese
+    const b = property.contractType === 'VENDITA' ? regionalOmi.band : regionalOmi.rentBand!;
+    zoneAvgAskingSqm = (b[0] + b[1]) / 2;
+    confidenceLevel = regionalOmi.scope === 'zona' ? 'MEDIA' : 'BASSA';
+    if (regionalOmi.scope === 'comune') deviationFactor = 0.7;
     zoneBased = true;
   } else if (comuneComparables.length >= 3) {
     // riferimento comunale: troppo eterogeneo (es. tutta Roma) per un segnale pieno

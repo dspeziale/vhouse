@@ -26,7 +26,7 @@ const INTEGRATIONS = [
   { key: 'TELEGRAM_BOT_TOKEN', label: 'Bot Telegram', desc: 'Notifiche su Telegram e comandi /oggi, /opportunita, /stato. Token da @BotFather.' },
   { key: 'GEMINI_API_KEY', label: 'Sintesi AI avanzata', desc: 'Testi più ricchi nelle analisi e nell’assistente AI.' },
   { key: 'FEED_XML_URL', label: 'Feed di un’agenzia', desc: 'Collega un feed JSON/XML autorizzato di agenzia o costruttore.' },
-  { key: 'GMAIL_USER / GMAIL_APP_PASSWORD', label: 'Email (Gmail)', desc: 'Notifiche e credenziali via email con una password per le app di Google. In alternativa SMTP_HOST / SMTP_USER / SMTP_PASS.' },
+  { key: 'GMAIL_USER / GMAIL_APP_PASSWORD', label: 'Email (Gmail)', desc: 'Notifiche e credenziali via email con una password per le app di Google. In alternativa SMTP_HOST / SMTP_USER / SMTP_PASS, oppure la casella degli avvisi IMAP_USER / IMAP_PASSWORD.' },
 ];
 
 export default function ImpostazioniPage() {

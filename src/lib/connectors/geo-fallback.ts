@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { GEO_COMUNI, GEO_ZONE } from './geo-coords';
+import { extraComune } from '../geo/regioni';
 
 /**
  * Coordinate approssimative per gli annunci senza geolocalizzazione: centroide della zona
@@ -12,7 +13,8 @@ export function approximateCoordinates(
   seedKey: string
 ): { latitude: number; longitude: number } | null {
   const zoneHit = quartiere && (!comune || comune === 'Roma') ? findKey(GEO_ZONE, quartiere) : undefined;
-  const base = zoneHit ? GEO_ZONE[zoneHit] : comune ? GEO_COMUNI[findKey(GEO_COMUNI, comune) ?? ''] : undefined;
+  // comuni delle regioni aperte: centro dalla zona OMI centrale
+  const base = zoneHit ? GEO_ZONE[zoneHit] : comune ? GEO_COMUNI[findKey(GEO_COMUNI, comune) ?? ''] ?? extraComune(comune)?.center : undefined;
   if (!base) return null;
 
   // Roma senza zona: il centroide del comune è troppo concentrato, si allarga lo scostamento
