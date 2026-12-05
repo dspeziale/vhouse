@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { CRAWLER_USER_AGENT } from '@/lib/connectors/web-crawler';
+import { normalizePhone } from '@/lib/connectors/contact-extract';
 
 /**
  * Eredità giacenti dalla Gazzetta Ufficiale, Parte II (annunzi giudiziari, sezione "Eredità").
@@ -87,6 +88,7 @@ export interface ParsedNotice {
   curatorName?: string;
   curatorAddress?: string;
   curatorEmail?: string;
+  curatorPhone?: string;
   text: string;
 }
 
@@ -100,6 +102,18 @@ export function redact(text: string): string {
     .replace(/\s+,/g, ',')
     .replace(/\s{2,}/g, ' ')
     .trim();
+}
+
+export const NOTICE_SOURCE = 'Gazzetta Ufficiale (questo atto)';
+
+/** Telefono del curatore scritto nell'atto ("tel. 06/8610471", "Telefono:0689714507", "cell. 333 1234567"). Il fax no. */
+export function extractNoticePhone(text: string): string | undefined {
+  const re = /\b(?:tel(?:efono|\.)?|cell(?:ulare|\.)?|mob(?:ile|\.)?)\s*(?:\/\s*fax)?\s*[:.]?\s*((?:\+|00)?(?:39)?[\s.]?(?:0\d[\d\s./-]{4,12}\d|3\d{2}[\s./-]?\d{3}[\s./-]?\d{3,4}))/gi;
+  for (const m of text.matchAll(re)) {
+    const phone = normalizePhone(m[1]);
+    if (phone) return phone;
+  }
+  return undefined;
 }
 
 export function parseNotice(title: string, rawText: string): ParsedNotice {
@@ -156,6 +170,7 @@ export function parseNotice(title: string, rawText: string): ParsedNotice {
     curatorName: cur?.[1]?.replace(/\s+/g, ' ').trim(),
     curatorAddress: studio?.[1]?.replace(/\s+/g, ' ').trim(),
     curatorEmail: emails.slice(0, 2).join(', ') || undefined,
+    curatorPhone: extractNoticePhone(t),
     text: redact(t),
   };
 }
@@ -239,6 +254,8 @@ export async function syncInheritances(opts: { maxIssues?: number; years?: numbe
             curatorName: p.curatorName,
             curatorAddress: p.curatorAddress,
             curatorEmail: p.curatorEmail,
+            curatorPhone: p.curatorPhone,
+            curatorContactSource: p.curatorPhone || p.curatorEmail ? NOTICE_SOURCE : undefined,
             title: e.title.slice(0, 300),
             text: p.text,
             url: noticeUrl(issue.date, e.code),

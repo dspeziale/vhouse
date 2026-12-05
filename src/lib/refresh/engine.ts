@@ -7,6 +7,7 @@ import { ingestPropertiesForSource } from '@/lib/connectors/importer';
 import { fillMissingDetails } from '@/lib/connectors/fill-details';
 import { getAllowedDomains, hostMatches } from '@/lib/connectors/web-crawler';
 import { syncInheritances } from '@/lib/inheritance/gazzetta';
+import { enrichCuratorContacts } from '@/lib/inheritance/curator-contacts';
 import { syncNplAssets } from '@/lib/npl/nplimmobiliare';
 
 /**
@@ -132,7 +133,7 @@ export interface RefreshSummary {
   removed: number;
   unknown: number;
   daysUpdated: number;
-  inheritances?: { issues: number; created: number; remaining: number; stopped?: string };
+  inheritances?: { issues: number; created: number; remaining: number; stopped?: string; curatorPhones?: number; curatorEmails?: number };
   npl?: { checked: number; created: number; inArea: number; remaining: number; stopped?: string };
 }
 
@@ -263,6 +264,10 @@ async function executeRefresh(
   try {
     const g = await syncInheritances({ maxIssues: 40, onProgress: (t) => void progress(t) });
     summary.inheritances = { issues: g.issues, created: g.created, remaining: g.remaining, ...(g.stopped ? { stopped: g.stopped } : {}) };
+    // telefono ed email dei curatori (atto, altri atti dello stesso curatore, annunci d'asta)
+    const c = await enrichCuratorContacts();
+    summary.inheritances.curatorPhones = c.withPhone;
+    summary.inheritances.curatorEmails = c.withEmail;
   } catch (err) {
     summary.inheritances = { issues: 0, created: 0, remaining: 0, stopped: String(err).slice(0, 200) };
   }

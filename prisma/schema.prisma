@@ -865,6 +865,9 @@ model InheritanceNotice {
   curatorName    String?  @map("curator_name")
   curatorAddress String?  @map("curator_address")
   curatorEmail   String?  @map("curator_email")
+  curatorPhone   String?  @map("curator_phone")
+  // da dove vengono telefono/email del curatore (atto, altro atto dello stesso curatore, annuncio d'asta)
+  curatorContactSource String? @map("curator_contact_source")
   title          String
   text           String
   url            String

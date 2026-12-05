@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { ExternalLink, Gavel, Home, Info, Loader2, Mail, MapPin, Scale, Search, UserRound } from 'lucide-react';
+import { ExternalLink, Gavel, Home, Info, Loader2, Mail, MapPin, Phone, Scale, Search, UserRound } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 
 interface Notice {
@@ -20,6 +20,8 @@ interface Notice {
   curatorName: string | null;
   curatorAddress: string | null;
   curatorEmail: string | null;
+  curatorPhone: string | null;
+  curatorContactSource: string | null;
   title: string;
   text: string;
   url: string;
@@ -283,6 +285,43 @@ export default function EreditaPage() {
                             <Mail className="h-3 w-3" /> {e}
                           </a>
                         ))}
+                      </div>
+                    )}
+                    {n.curatorPhone && (
+                      <a href={`tel:${n.curatorPhone}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-violet-700 hover:underline">
+                        <Phone className="h-3 w-3" /> {n.curatorPhone.replace(/^\+39/, '')}
+                      </a>
+                    )}
+                    {n.curatorContactSource && (n.curatorPhone || n.curatorEmail) && (
+                      <div className="mt-1 break-words text-[10px] leading-snug text-slate-400">
+                        Fonte: {n.curatorContactSource.split(' · ')[0]}
+                        {n.curatorContactSource.includes(' · http') && (
+                          <a href={n.curatorContactSource.split(' · ')[1].split(' + ')[0]} target="_blank" rel="noreferrer" className="ml-1 text-violet-600 hover:underline">
+                            annuncio
+                          </a>
+                        )}
+                        {n.curatorContactSource.includes('Annuncio') && ' · omonimia possibile: verifica'}
+                      </div>
+                    )}
+                    {n.curatorName && !n.curatorPhone && (
+                      <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px]">
+                        <span className="text-slate-500">Cerca il telefono:</span>
+                        {n.tribunale === 'Roma' && (
+                          <a href="https://pubblico.sferabit.com/servizi/alboonline/index.php?id=1118" target="_blank" rel="noreferrer" className="font-semibold text-violet-700 hover:underline">
+                            Albo avvocati di Roma
+                          </a>
+                        )}
+                        <a href="https://www.consiglionazionaleforense.it/ricerca-avvocati" target="_blank" rel="noreferrer" className="font-semibold text-violet-700 hover:underline">
+                          Albo nazionale (CNF)
+                        </a>
+                        <a
+                          href={`https://www.google.com/search?q=${encodeURIComponent(`${n.curatorName} ${n.tribunale} studio telefono`)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-violet-700 hover:underline"
+                        >
+                          Google
+                        </a>
                       </div>
                     )}
                   </div>
