@@ -31,6 +31,8 @@ export function curatorKey(name: string | null | undefined): string | undefined 
 
 const ROLE_RE = /delegat|custode|curatore|professionista|liquidatore|avv|notai/i;
 const TITLE_RE = /^\s*(avv|dott|dr|notaio|rag)\b/i;
+// fissi del Lazio (06 Roma, 07xx Civitavecchia, Tivoli, Latina...) o cellulari
+const LAZIO_OR_MOBILE = /^(\+39)?(06|07|3)/;
 
 interface Found {
   phone?: string;
@@ -55,11 +57,11 @@ export async function enrichCuratorContacts(): Promise<CuratorContactsResult> {
     orderBy: { publishedAt: 'desc' },
   });
 
-  // 1. telefono scritto nell'atto (anche per gli atti salvati prima di questa funzione)
+  // 1. recapiti scritti nell'atto: sempre dal testo, mai dai valori già salvati (che possono venire da altre fonti)
   const own = new Map<string, Found>();
   for (const n of notices) {
-    const phone = n.curatorPhone || extractNoticePhone(n.text);
-    const email = n.curatorEmail || undefined;
+    const phone = extractNoticePhone(n.text);
+    const email = [...new Set((n.text.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || []).map((e) => e.replace(/\.$/, '')))].slice(0, 2).join(', ') || undefined;
     if (phone || email) own.set(n.id, { phone, email, source: NOTICE_SOURCE });
   }
 
@@ -89,6 +91,8 @@ export async function enrichCuratorContacts(): Promise<CuratorContactsResult> {
       if (!k || !wanted.has(k)) continue;
       const phone = c.phone || c.mobile;
       if (!phone && !c.email) continue;
+      // i nostri tribunali sono nel Lazio: un fisso di un'altra regione è quasi certamente un omonimo
+      if (phone && !LAZIO_OR_MOBILE.test(phone)) continue;
       const prev = fromAds.get(k);
       let host = '';
       try {
@@ -114,7 +118,14 @@ export async function enrichCuratorContacts(): Promise<CuratorContactsResult> {
     const email = mine?.email || other?.email || ad?.email;
     if (phone) res.withPhone++;
     if (email) res.withEmail++;
-    if (!phone && !email) continue;
+    if (!phone && !email) {
+      // nessuna fonte (più): via eventuali recapiti rimasti da un abbinamento non più valido
+      if (n.curatorPhone || n.curatorEmail || n.curatorContactSource) {
+        await prisma.inheritanceNotice.update({ where: { id: n.id }, data: { curatorPhone: null, curatorEmail: null, curatorContactSource: null } });
+        res.updated++;
+      }
+      continue;
+    }
     const source = [
       mine?.phone || mine?.email ? NOTICE_SOURCE : null,
       (!mine?.phone && other?.phone) || (!mine?.email && other?.email) ? other?.source : null,
