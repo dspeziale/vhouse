@@ -102,12 +102,82 @@ export async function sendDeedsReminder(): Promise<number> {
   return targets.length;
 }
 
+/**
+ * Appuntamenti imminenti: una notifica a chi ha l'appuntamento, circa un'ora prima (a qualsiasi ora del giorno).
+ * Una sola volta per appuntamento: il link contiene l'id e fa da chiave.
+ */
+export async function sendAppointmentReminders(): Promise<number> {
+  const now = new Date();
+  const soon = await prisma.appointment.findMany({
+    where: { status: 'PROGRAMMATO', startsAt: { gt: now, lte: new Date(now.getTime() + 70 * 60 * 1000) } },
+    include: { contact: { select: { firstName: true, lastName: true, phone: true } } },
+  });
+  let sent = 0;
+  for (const a of soon) {
+    const linkUrl = `/agenda?appuntamento=${a.id}`;
+    const already = await prisma.notification.findFirst({ where: { type: 'APPUNTAMENTO_IMMINENTE', linkUrl }, select: { id: true } });
+    if (already) continue;
+    const time = a.startsAt.toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
+    const who = a.contact ? ` con ${`${a.contact.firstName} ${a.contact.lastName}`.trim()}${a.contact.phone ? ` (${a.contact.phone})` : ''}` : '';
+    await prisma.notification.create({
+      data: {
+        userId: a.userId,
+        type: 'APPUNTAMENTO_IMMINENTE',
+        title: `Alle ${time}: ${a.title}`,
+        message: `${a.title}${who}${a.location ? `, ${a.location}` : ''}.`,
+        linkUrl,
+      },
+    });
+    sent++;
+  }
+  return sent;
+}
+
+// fasi finali delle pipeline: lì una trattativa ferma è normale
+const CLOSED_STAGE_RE = /conclus|non interessat|persa|annullat/i;
+const STALLED_DAYS = 14;
+
+/**
+ * Trattative ferme: ogni mattina, al responsabile, le trattative aperte senza attività da 14 giorni.
+ * Ripetuta al massimo una volta a settimana per trattativa.
+ */
+export async function sendStalledDealsReminders(): Promise<number> {
+  const limit = new Date(Date.now() - STALLED_DAYS * 86400000);
+  const deals = await prisma.deal.findMany({
+    where: { lastActivity: { lt: limit } },
+    include: { stage: { select: { name: true } }, contact: { select: { firstName: true, lastName: true } } },
+  });
+  const weekAgo = new Date(Date.now() - 7 * 86400000);
+  let sent = 0;
+  for (const d of deals) {
+    if (CLOSED_STAGE_RE.test(d.stage.name)) continue;
+    const linkUrl = `/crm/${d.pipelineType === 'VENDITORI' ? 'venditori' : 'acquirenti'}?trattativa=${d.id}`;
+    const recent = await prisma.notification.findFirst({ where: { type: 'TRATTATIVA_FERMA', linkUrl, createdAt: { gte: weekAgo } }, select: { id: true } });
+    if (recent) continue;
+    const days = Math.floor((Date.now() - d.lastActivity.getTime()) / 86400000);
+    await prisma.notification.create({
+      data: {
+        userId: d.userId,
+        type: 'TRATTATIVA_FERMA',
+        title: `Trattativa ferma da ${days} giorni`,
+        message: `${d.title} (${`${d.contact.firstName} ${d.contact.lastName}`.trim()}, fase “${d.stage.name}”): nessuna attività dal ${d.lastActivity.toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' })}.`,
+        linkUrl,
+      },
+    });
+    sent++;
+  }
+  return sent;
+}
+
 export function startRecallScheduler() {
   if (started) return;
   started = true;
   let lastKey = '';
   const tick = async () => {
     try {
+      // appuntamenti: a ogni giro, a qualsiasi ora
+      const ap = await sendAppointmentReminders().catch((e) => (console.error('[Agenda] errore promemoria:', e), 0));
+      if (ap) console.log(`[Agenda] ${ap} promemoria di appuntamento`);
       const { hour, dateKey } = romeNow();
       if (hour < 8 || dateKey === lastKey) return;
       lastKey = dateKey;
@@ -117,6 +187,8 @@ export function startRecallScheduler() {
       if (o) console.log(`[OMI] promemoria semestrale inviato a ${o} utenti`);
       const a = await sendDeedsReminder().catch(() => 0);
       if (a) console.log(`[Atti] promemoria mensile inviato a ${a} utenti`);
+      const st = await sendStalledDealsReminders().catch(() => 0);
+      if (st) console.log(`[CRM] ${st} trattative ferme segnalate`);
     } catch (err) {
       console.error('[Richiami] errore:', err);
     }

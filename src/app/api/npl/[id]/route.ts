@@ -8,7 +8,7 @@ const STATUSES = ['NUOVA', 'DA_CONTATTARE', 'CONTATTATO', 'SCARTATA'];
 /** Stato di lavorazione e note di un immobile NPL. */
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const session = await requireAuth();
+    const session = await requireAuth(['ADMIN', 'AGENT']);
     const { id } = await context.params;
     const body = await req.json();
     const data: { status?: string; notes?: string } = {};
@@ -20,6 +20,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
 }

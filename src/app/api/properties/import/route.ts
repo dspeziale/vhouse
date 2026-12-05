@@ -26,7 +26,7 @@ function parseCsvLine(line: string, delimiter: string): string[] {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireAuth();
+    const session = await requireAuth(['ADMIN', 'AGENT']);
     const { csvText } = await req.json();
 
     if (!csvText || typeof csvText !== 'string') {
@@ -109,6 +109,7 @@ export async function POST(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     console.error('CSV import error:', err);
     return NextResponse.json({ error: 'Errore importazione CSV' }, { status: 500 });
   }

@@ -7,7 +7,14 @@ import type { UserRole } from '@prisma/client';
 export const SESSION_COOKIE_NAME = 'rei_session';
 
 function getJwtSecret(): Uint8Array {
-  const secret = process.env.JWT_SECRET || 'rei-dev-fallback-secret-change-me-in-env';
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    // in produzione mai una chiave nota a tutti: chiunque potrebbe firmarsi una sessione da amministratore
+    if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
+      throw new Error('JWT_SECRET non impostato');
+    }
+    return new TextEncoder().encode('rei-dev-fallback-secret-change-me-in-env');
+  }
   return new TextEncoder().encode(secret);
 }
 

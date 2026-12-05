@@ -10,7 +10,7 @@ export async function POST(req: Request) {
 
     let userId: string | null = null;
     if (!isCron) {
-      const session = await requireAuth();
+      const session = await requireAuth(['ADMIN', 'AGENT']);
       userId = session.userId;
     }
 
@@ -27,6 +27,7 @@ export async function POST(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     console.error('POST /api/monitor/run error:', err);
     return NextResponse.json({ error: 'Errore esecuzione monitoraggio' }, { status: 500 });
   }

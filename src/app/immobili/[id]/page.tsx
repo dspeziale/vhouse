@@ -864,7 +864,9 @@ function PropertyDetailContent() {
               <p className="mt-2 text-[11px] text-slate-500">
                 {property.isAddressVerified && property.address
                   ? property.address
-                  : 'Posizione indicativa della zona: l’indirizzo esatto non è pubblico.'}
+                  : property.address
+                    ? `${property.address} (via indicata dall’annuncio, non verificata; posizione sulla mappa indicativa)`
+                    : 'Posizione indicativa della zona: l’indirizzo esatto non è pubblico.'}
               </p>
             </Card>
 

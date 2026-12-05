@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
+import { notifyTeam } from '@/lib/team-notify';
 import type { Prisma } from '@prisma/client';
 import { parsePaging } from '@/lib/paging';
 import { CATEGORY_GROUPS, nextRecall } from '@/lib/contact-rating';
@@ -118,6 +119,7 @@ export async function GET(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     console.error('GET /api/contacts error:', err);
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
@@ -125,7 +127,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireAuth();
+    const session = await requireAuth(['ADMIN', 'AGENT']);
     const body = await req.json();
     const parsed = contactSchema.safeParse(body);
     if (!parsed.success) {
@@ -173,11 +175,19 @@ export async function POST(req: Request) {
       entityType: 'CONTACT',
       entityId: contact.id,
     });
+    await notifyTeam({
+      type: 'NUOVO_CONTATTO',
+      title: 'Nuovo contatto',
+      message: `${session.name || 'Un collega'} ha inserito ${`${contact.firstName} ${contact.lastName}`.trim()}${isBuyer ? ' (acquirente)' : isSeller ? ' (venditore)' : ''}.`,
+      linkUrl: `/contatti/${contact.id}`,
+      exceptUserId: session.userId,
+    });
 
     return NextResponse.json({ contact }, { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
 }

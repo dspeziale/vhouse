@@ -25,13 +25,14 @@ export async function GET() {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const session = await requireAuth();
+    const session = await requireAuth(['ADMIN', 'AGENT']);
     const body = await req.json();
 
     if (body.kind === 'TASK') {
@@ -65,13 +66,14 @@ export async function POST(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
 }
 
 export async function PATCH(req: Request) {
   try {
-    await requireAuth();
+    await requireAuth(['ADMIN', 'AGENT']);
     const body = await req.json();
     if (body.kind === 'TASK' && body.id) {
       const task = await prisma.task.update({
@@ -91,6 +93,7 @@ export async function PATCH(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
 }

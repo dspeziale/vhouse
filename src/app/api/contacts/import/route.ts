@@ -4,6 +4,7 @@ import type { ContactCategory } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
+import { notifyTeam } from '@/lib/team-notify';
 import { isRating, nextRecall, phoneKey } from '@/lib/contact-rating';
 import { linkPropertiesByPhone } from '@/lib/owner-contacts';
 
@@ -186,6 +187,15 @@ export async function POST(req: Request) {
       entityType: 'CONTACT',
       details: { category, batch, created: result.created, updated: result.updated, skipped: result.skipped, linkedProperties: result.linkedProperties, errors: result.errors.length },
     });
+    if (result.created > 0) {
+      await notifyTeam({
+        type: 'NUOVO_CONTATTO',
+        title: 'Contatti importati',
+        message: `${session.name || 'Un collega'} ha importato ${result.created} ${result.created === 1 ? 'nuovo contatto' : 'nuovi contatti'}.`,
+        linkUrl: '/contatti',
+        exceptUserId: session.userId,
+      });
+    }
     return NextResponse.json({ ...result, errors: result.errors.slice(0, 20), batch });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';

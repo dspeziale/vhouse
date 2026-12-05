@@ -106,13 +106,14 @@ export async function GET(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const session = await requireAuth();
+    const session = await requireAuth(['ADMIN', 'AGENT']);
     const { contactId, outcome, notes, stageCode } = await req.json();
 
     if (!contactId || !outcome) {
@@ -167,6 +168,7 @@ export async function POST(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     return NextResponse.json({ error: 'Errore registrazione chiamata' }, { status: 500 });
   }
 }

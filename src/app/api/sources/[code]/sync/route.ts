@@ -9,7 +9,7 @@ export async function POST(
   context: { params: Promise<{ code: string }> }
 ) {
   try {
-    const session = await requireAuth();
+    const session = await requireAuth(['ADMIN', 'AGENT']);
     const { code } = await context.params;
 
     const source = await prisma.source.findUnique({ where: { code } });
@@ -151,6 +151,7 @@ export async function POST(
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     return NextResponse.json({ error: 'Errore sincronizzazione' }, { status: 500 });
   }
 }

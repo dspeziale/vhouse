@@ -8,7 +8,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireAuth();
+    const session = await requireAuth(['ADMIN', 'AGENT']);
     const { id } = await context.params;
     const { channel, summary, outcome } = await req.json();
 
@@ -26,6 +26,8 @@ export async function POST(
       },
       include: { user: { select: { name: true } } },
     });
+    // un contatto registrato è attività anche per le trattative di quella persona (niente avviso "trattativa ferma")
+    await prisma.deal.updateMany({ where: { contactId: id }, data: { lastActivity: new Date() } });
 
     // ultimo contatto e prossimo richiamo secondo la classe (A 7 gg, B 30, C 60, D 90)
     const contact = await prisma.contact.findUnique({ where: { id }, select: { rating: true } });
@@ -39,6 +41,7 @@ export async function POST(
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
 }

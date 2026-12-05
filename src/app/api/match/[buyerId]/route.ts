@@ -8,6 +8,7 @@ import { matchesForBuyer } from '@/lib/buyer-matching-service';
 function fail(err: unknown, where: string) {
   const msg = err instanceof Error ? err.message : '';
   if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+  if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
   console.error(`${where} error:`, err);
   return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
 }
@@ -59,7 +60,7 @@ const profileSchema = z.object({
 /** Aggiorna la richiesta del cliente (criteri interpretati dal testo e corretti a mano). */
 export async function PUT(req: Request, context: { params: Promise<{ buyerId: string }> }) {
   try {
-    const session = await requireAuth();
+    const session = await requireAuth(['ADMIN', 'AGENT']);
     const { buyerId } = await context.params;
     const parsed = profileSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: 'Dati non validi' }, { status: 400 });
@@ -85,7 +86,7 @@ const proposalSchema = z.object({
 /** Stato delle proposte (proposto, interessato, visitato, scartato); con il canale registra anche l'invio nello storico del cliente. */
 export async function POST(req: Request, context: { params: Promise<{ buyerId: string }> }) {
   try {
-    const session = await requireAuth();
+    const session = await requireAuth(['ADMIN', 'AGENT']);
     const { buyerId } = await context.params;
     const parsed = proposalSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: 'Dati non validi' }, { status: 400 });

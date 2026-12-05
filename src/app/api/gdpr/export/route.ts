@@ -11,8 +11,14 @@ export async function GET() {
         where: { id: session.userId },
         select: { id: true, email: true, name: true, role: true, createdAt: true },
       }),
+      // solo i contatti legati a trattative o appuntamenti di chi chiede l'esportazione, non tutta la rubrica
       prisma.contact.findMany({
-        include: { interactions: true, buyerProfile: true, sellerProfile: true },
+        where: { OR: [{ deals: { some: { userId: session.userId } } }, { appointments: { some: { userId: session.userId } } }, { interactions: { some: { userId: session.userId } } }] },
+        include: {
+          interactions: { where: { userId: session.userId } },
+          buyerProfile: true,
+          sellerProfile: true,
+        },
       }),
       prisma.deal.findMany({ where: { userId: session.userId } }),
       prisma.appointment.findMany({ where: { userId: session.userId } }),

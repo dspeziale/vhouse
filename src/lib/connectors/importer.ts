@@ -23,6 +23,13 @@ export interface ImportSummary {
 }
 
 /** Ultime 9 cifre del numero: confronta lo stesso telefono scritto con o senza prefisso. */
+/** Indirizzo non verificato: si tiene solo se è davvero una via ("Via Appia Nuova 120"), non testo qualsiasi. */
+function streetOnly(address: string | null | undefined): string | null {
+  const a = address?.replace(/\s+/g, ' ').trim();
+  if (!a || a.length > 120) return null;
+  return /^(via|viale|piazza|piazzale|largo|corso|vicolo|lungotevere|circonvallazione|strada|località|loc\.)\s+[a-zà-ù'’.]{2,}/i.test(a) ? a : null;
+}
+
 function phoneKeyOf(phone: string | null | undefined): string | null {
   const d = (phone || '').replace(/\D/g, '');
   return d.length >= 6 ? d.slice(-9) : null;
@@ -107,6 +114,8 @@ export async function ingestPropertiesForSource(
             // provincia e regione per gli immobili creati prima dell'apertura alle regioni
             ...(!existingListing.property.regione ? (areaOf(existingListing.property.comune, ROMA_PROVINCE_COMUNI) ?? {}) : {}),
             ...(item.images?.length ? { images: item.images } : {}),
+            // via mancante (immobili importati prima che si conservassero le vie non verificate)
+            ...(!existingListing.property.address && streetOnly(item.address) ? { address: streetOnly(item.address) } : {}),
             ...(item.advertiserPhone ? { advertiserPhone: item.advertiserPhone, advertiserName: item.advertiserName, otherPhones: item.otherPhones } : {}),
             status:
               priceChanged && item.price < oldPrice
@@ -263,7 +272,9 @@ export async function ingestPropertiesForSource(
           floor: item.floor,
           condition: item.condition ?? 'BUONO',
           energyClass: item.energyClass,
-          address: item.isAddressVerified ? item.address : null,
+          // la via dell'annuncio si conserva anche se non verificata (serve a zona OMI, eredità sulla stessa via, atti):
+          // resta isAddressVerified=false, quindi niente posizione esatta sulla mappa
+          address: item.isAddressVerified ? item.address : streetOnly(item.address),
           isAddressVerified: Boolean(item.isAddressVerified),
           locationId,
           comune: item.comune,

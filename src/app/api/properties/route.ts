@@ -99,6 +99,7 @@ export async function GET(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     console.error('GET /api/properties error:', err);
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
@@ -106,7 +107,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireAuth();
+    const session = await requireAuth(['ADMIN', 'AGENT']);
     const body = await req.json();
     const parsed = createPropertySchema.safeParse(body);
     if (!parsed.success) {
@@ -162,6 +163,7 @@ export async function POST(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
     console.error('POST /api/properties error:', err);
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
