@@ -87,6 +87,7 @@ interface PropertyDetail {
   soldPrice?: number | null;
   soldAt?: string | null;
   auctionDetails?: AuctionDetails | null;
+  auctionMatches?: { id: string; score: number; reasons: string[]; title: string; price: number; url?: string | null }[] | null;
   ownerContact?: OwnerContactInfo | null;
   customFields?: CustomField[] | null;
   quartiereSource?: string | null;
@@ -668,6 +669,39 @@ function PropertyDetailContent() {
                 <p className="mt-3 text-[11px] text-slate-500">
                   Prima di offrire leggi perizia e avviso di vendita: stato di occupazione, abusi e oneri sono descritti lì.
                 </p>
+              </Card>
+            )}
+
+            {property.auctionMatches && property.auctionMatches.length > 0 && (
+              <Card title={auction ? 'Lo stesso immobile in un annuncio normale?' : 'Questo annuncio sembra un’asta già caricata'} icon={Gavel}>
+                <p className="mb-3 text-[12px] text-slate-500">
+                  {auction
+                    ? 'Annunci di agenzie o privati che parlano di un’asta e somigliano a questa: chi li pubblica può avere informazioni o un accordo con il creditore.'
+                    : 'Il testo parla di un’asta e l’immobile somiglia a un’asta che abbiamo già: lì trovi base d’asta, data, perizia e delegato.'}
+                </p>
+                <ul className="space-y-2">
+                  {property.auctionMatches.map((m) => (
+                    <li key={m.id} className="rounded-xl bg-slate-50 p-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${m.score >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}
+                        >
+                          {m.score >= 80 ? 'Quasi certo' : 'Probabile'} · {m.score}
+                        </span>
+                        <Link href={`/immobili/${m.id}`} className="text-sm font-semibold text-[#0B192C] hover:underline">
+                          {m.title.slice(0, 90)}
+                        </Link>
+                        <span className="text-sm tabular-nums text-slate-600">{m.price.toLocaleString('it-IT')} €</span>
+                        {m.url && (
+                          <a href={m.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 hover:underline">
+                            originale <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[12px] text-slate-600">{m.reasons.join(' · ')}</p>
+                    </li>
+                  ))}
+                </ul>
               </Card>
             )}
 

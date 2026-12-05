@@ -8,6 +8,7 @@ import { fillMissingDetails } from '@/lib/connectors/fill-details';
 import { getAllowedDomains, hostMatches } from '@/lib/connectors/web-crawler';
 import { syncInheritances } from '@/lib/inheritance/gazzetta';
 import { enrichCuratorContacts } from '@/lib/inheritance/curator-contacts';
+import { matchHiddenAuctions, type AuctionMatchResult } from '@/lib/auction-match';
 import { syncNplAssets } from '@/lib/npl/nplimmobiliare';
 
 /**
@@ -135,6 +136,7 @@ export interface RefreshSummary {
   daysUpdated: number;
   inheritances?: { issues: number; created: number; remaining: number; stopped?: string; curatorPhones?: number; curatorEmails?: number };
   npl?: { checked: number; created: number; inArea: number; remaining: number; stopped?: string };
+  hiddenAuctions?: AuctionMatchResult;
 }
 
 export function isRefreshRunning() {
@@ -350,6 +352,14 @@ async function executeRefresh(
       const prop = await prisma.property.findUnique({ where: { id: l.propertyId }, select: { title: true } });
       if (prop) removedTitles.push(prop.title);
     }
+  }
+
+  // 2b. Aste nascoste negli annunci normali: collegamento con le aste caricate
+  await progress('aste dentro gli annunci normali');
+  try {
+    summary.hiddenAuctions = await matchHiddenAuctions();
+  } catch (err) {
+    console.error('[refresh] abbinamento aste:', err);
   }
 
   // 3. Giorni online
