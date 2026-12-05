@@ -880,6 +880,35 @@ model InheritanceNotice {
   @@map("inheritance_notices")
 }
 
+// Immobili a garanzia di crediti deteriorati (NPL/UTP) da NPL Immobiliare: solo i dati pubblici
+// (tipologia, comune, provincia, prezzo, categoria del credito). Superficie e indirizzo sono riservati agli abbonati.
+model NplAsset {
+  id                String    @id @default(cuid())
+  extId             Int       @unique @map("ext_id")
+  url               String
+  title             String
+  propertyType      String?   @map("property_type") // come scritto dalla fonte: Appartamento, Villa, Immobile…
+  creditCategory    String?   @map("credit_category") // IPOTECARI, CHIROGRAFARI, UTP…
+  comune            String?
+  provincia         String?
+  regione           String?
+  inArea            Boolean   @default(false) @map("in_area") // Roma e provincia o regioni aperte
+  price             Int?
+  available         Boolean   @default(true)
+  imageUrl          String?   @map("image_url")
+  // annuncio già in vHouse con stesso comune e prezzo (di solito la stessa asta da un'altra fonte)
+  matchedPropertyId String?   @map("matched_property_id")
+  status            String    @default("NUOVA") // NUOVA, DA_CONTATTARE, CONTATTATO, SCARTATA
+  notes             String?
+  firstSeenAt       DateTime  @default(now()) @map("first_seen_at")
+  lastSeenAt        DateTime  @default(now()) @map("last_seen_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  @@index([inArea])
+  @@index([provincia])
+  @@map("npl_assets")
+}
+
 // Numeri della Gazzetta (Parte II) già letti
 model GazzettaIssue {
   id          String   @id // "2026-11-26/137"

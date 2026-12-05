@@ -38,6 +38,7 @@ import {
   MapPinned,
   BadgePercent,
   Scale,
+  Banknote,
 } from 'lucide-react';
 import AiAssistantDrawer from './AiAssistantDrawer';
 import AppFooter from './AppFooter';
@@ -65,6 +66,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/ricerca', label: 'Ricerca immobili', icon: Search },
       { href: '/affari', label: 'Affari', icon: BadgePercent },
       { href: '/eredita', label: 'Eredità giacenti', icon: Scale },
+      { href: '/npl', label: 'Crediti NPL', icon: Banknote },
       { href: '/opportunita', label: 'Opportunità', icon: Radar },
       { href: '/mappa', label: 'Mappa', icon: MapIcon },
       { href: '/prospecting', label: 'Prospecting', icon: Layers },

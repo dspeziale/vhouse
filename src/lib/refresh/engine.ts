@@ -7,6 +7,7 @@ import { ingestPropertiesForSource } from '@/lib/connectors/importer';
 import { fillMissingDetails } from '@/lib/connectors/fill-details';
 import { getAllowedDomains, hostMatches } from '@/lib/connectors/web-crawler';
 import { syncInheritances } from '@/lib/inheritance/gazzetta';
+import { syncNplAssets } from '@/lib/npl/nplimmobiliare';
 
 /**
  * Aggiornamento periodico degli immobili:
@@ -132,6 +133,7 @@ export interface RefreshSummary {
   unknown: number;
   daysUpdated: number;
   inheritances?: { issues: number; created: number; remaining: number; stopped?: string };
+  npl?: { checked: number; created: number; inArea: number; remaining: number; stopped?: string };
 }
 
 export function isRefreshRunning() {
@@ -263,6 +265,16 @@ async function executeRefresh(
     summary.inheritances = { issues: g.issues, created: g.created, remaining: g.remaining, ...(g.stopped ? { stopped: g.stopped } : {}) };
   } catch (err) {
     summary.inheritances = { issues: 0, created: 0, remaining: 0, stopped: String(err).slice(0, 200) };
+  }
+
+  // 1d. Immobili da crediti deteriorati (NPL Immobiliare): schede nuove, poi ricontrollo di quelle della nostra area
+  job.url = 'npl immobiliare';
+  await progress('NPL Immobiliare');
+  try {
+    const n = await syncNplAssets({ maxPages: 300, onProgress: (t) => void progress(t) });
+    summary.npl = { checked: n.checked, created: n.created, inArea: n.inArea, remaining: n.remaining, ...(n.stopped ? { stopped: n.stopped } : {}) };
+  } catch (err) {
+    summary.npl = { checked: 0, created: 0, inArea: 0, remaining: 0, stopped: String(err).slice(0, 200) };
   }
 
   // 2. Verifica degli annunci non incontrati in questo giro (prima i meno controllati di recente)
