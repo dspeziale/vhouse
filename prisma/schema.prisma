@@ -933,3 +933,27 @@ model StreetZone {
 
   @@map("street_zones")
 }
+
+// Idee e ipotesi di Vito per l'applicazione: lette e valutate prima di ogni deploy.
+// Accesso solo agli indirizzi in src/lib/ideas.ts.
+model Idea {
+  id            String   @id @default(cuid())
+  authorEmail   String   @map("author_email")
+  authorName    String   @map("author_name")
+  // NUOVA_FUNZIONE, MIGLIORAMENTO, DATI_FONTI, CORREZIONE, ALTRO
+  category      String   @default("NUOVA_FUNZIONE")
+  // ALTA, MEDIA, BASSA
+  priority      String   @default("MEDIA")
+  title         String
+  body          String   @db.Text
+  // NUOVA, IN_VALUTAZIONE, IN_LAVORAZIONE, IMPLEMENTATA, NON_FATTIBILE, SCARTATA
+  status        String   @default("NUOVA")
+  // risposta: cosa è stato fatto o perché no
+  reply         String?  @db.Text
+  implementedIn String?  @map("implemented_in")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("ideas")
+}

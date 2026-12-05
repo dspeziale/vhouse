@@ -39,11 +39,13 @@ import {
   BadgePercent,
   Scale,
   Banknote,
+  Lightbulb,
 } from 'lucide-react';
+import { canSeeIdeas } from '@/lib/ideas';
 import AiAssistantDrawer from './AiAssistantDrawer';
 import AppFooter from './AppFooter';
 
-type NavItem = { href: string; label: string; icon: typeof Settings; adminOnly?: boolean };
+type NavItem = { href: string; label: string; icon: typeof Settings; adminOnly?: boolean; ideasOnly?: boolean };
 type NavGroup = { key: string; label: string; icon: typeof Settings; tone: keyof typeof TONES; items: NavItem[] };
 
 /** Colori vivaci per gruppo (classi complete, lette da Tailwind). */
@@ -124,6 +126,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/utenti', label: 'Utenti', icon: UserCog, adminOnly: true },
       { href: '/impostazioni', label: 'Impostazioni', icon: Settings },
       { href: '/guida', label: 'Guida', icon: BookOpen },
+      { href: '/idee', label: 'Idee per vHouse', icon: Lightbulb, ideasOnly: true },
     ],
   },
 ];
@@ -267,7 +270,7 @@ export default function AppShell({
 
           {NAV_GROUPS.map((group) => {
             const tone = TONES[group.tone];
-            const items = group.items.filter((item) => !item.adminOnly || user?.role === 'ADMIN');
+            const items = group.items.filter((item) => (!item.adminOnly || user?.role === 'ADMIN') && (!item.ideasOnly || canSeeIdeas(user?.email)));
             if (!items.length) return null;
             const open = isOpen(group.key);
             const hasActive = group.key === currentGroup;

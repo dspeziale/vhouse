@@ -14,6 +14,15 @@ L'API di Coolify non permette di passare il build pack a `dockerimage`, per ques
 
 ## Prima del deploy
 
+0. **Idee di Vito** (pagina `/idee`). Leggi le idee nuove con l'account tecnico: `GET /api/idee?status=NUOVA`, dopo il login come negli altri script.
+   - Per ognuna decidi se è utile e fattibile, rispettando sempre le regole su fonti e dati: niente aggiramento di robots.txt, CAPTCHA o termini d'uso, niente dati personali non necessari.
+   - Se la realizzi:
+     - prima del deploy: `PATCH /api/idee/<id>` con `{ status: 'IN_LAVORAZIONE' }`;
+     - dopo il deploy: `{ status: 'IMPLEMENTATA', implementedIn: '<versione>', reply: '<cosa è cambiato e dove si trova>' }`.
+   - Se non la realizzi: `{ status: 'NON_FATTIBILE' | 'SCARTATA' | 'IN_VALUTAZIONE', reply: '<perché, o cosa servirebbe>' }`.
+   - Le risposte sono per Vito: in italiano, semplici, senza termini tecnici.
+   - Nel riepilogo all'utente elenca le idee realizzate e quelle no.
+   - Le idee con impatto grosso o con costi vanno chieste all'utente prima di realizzarle.
 1. **Nessun caricamento in corso in produzione**: c'è il refresh notturno alle 02:00 e quelli manuali, e il deploy li interrompe. Se un caricamento è attivo, chiedi all'utente, a meno che non abbia detto esplicitamente di fare il deploy lo stesso.
 2. **Docker Desktop avviato**: `docker info` deve rispondere.
 3. **Lavoro committato** su `main`: lo script si ferma se ci sono modifiche tracciate non committate. I file locali non tracciati vengono ignorati (es. `scaricare.txt`).
