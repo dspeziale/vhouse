@@ -257,7 +257,8 @@ const AUCTION_TEXT =
   /(\bvendita\s+(all['’]\s?asta|giudiziaria|telematica)\b|\b(immobile|appartamento|villa|unit[aà] immobiliare)\s+all['’]\s?asta\b|\basta\s+(giudiziaria|immobiliare|telematica|fallimentare)\b|\bbase\s+d['’]\s?asta\b|\besperimento\s+di\s+vendita\b|\bdelegat[oa]\s+alla\s+vendita\b|\bprocedura\s+(esecutiva|fallimentare|concorsuale)\b|\bcustode\s+giudiziario\b|\br\.?\s?g\.?\s?e\.?\s*n\.?\s*\d)/i;
 const NOT_AUCTION = /(\bnon\s+(è|e'|si\s+tratta\s+di)\s+(un['’]\s?)?asta\b|\bno\s+aste\b|\bniente\s+aste\b|\bnessuna\s+asta\b)/i;
 // preasta: acquisto dal debitore (o dalla banca) prima che l'immobile vada all'asta, di solito a saldo e stralcio
-const PRE_AUCTION = /(\bpre[\s-]?ast[ae]\b|\bprima\s+(dell['’]\s?|che\s+(vada|finisca)\s+(all['’]\s?)?)asta\b|\bevitare\s+l['’]\s?asta\b|\bsaldo\s+e\s+stralcio\b)/i;
+const PRE_AUCTION =
+  /(\bpre[\s-]?ast[ae]\b|\bprima\s+(dell['’]\s?|che\s+(vada|finisca)\s+(all['’]\s?)?)asta\b|\bevitare\s+l['’]\s?asta\b|\bsaldo\s*(e|&|\/)?\s*stralcio\b|\bstralcio\s+del\s+debito\b|\b(in|con)\s+accordo\s+con\s+(la\s+banca|il\s+creditore|i\s+creditori|l['’]\s?istituto(\s+di\s+credito)?|la\s+societ[aà]\s+creditrice)\b|\bvendita\s+concordata\s+con\b|\bimmobil[ei]\s+(da|ex|provenient[ei]\s+da)\s+(npl|crediti\s+deteriorati|recupero\s+crediti)\b|\bcessione\s+del\s+credito\b)/i;
 
 /** Titolo con il prefisso [ASTA] o [PREASTA] se il testo dell'annuncio descrive una vendita all'asta o prima dell'asta. */
 export function markAuctionTitle(title: string, description?: string | null): string {
