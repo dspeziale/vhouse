@@ -195,7 +195,8 @@ export async function syncInheritances(opts: { maxIssues?: number; years?: numbe
   try {
     // tribunale salvato con la sezione ("Roma ottava"): solo il nome della sede
     for (const name of ['Roma', 'Tivoli', 'Velletri', 'Civitavecchia']) {
-      await prisma.inheritanceNotice.updateMany({ where: { tribunale: { startsWith: `${name} `, mode: 'insensitive' } }, data: { tribunale: name } });
+      // anche refusi della Gazzetta ("Triunale di roma", "Civle di roma")
+      await prisma.inheritanceNotice.updateMany({ where: { tribunale: { contains: name, mode: 'insensitive' }, NOT: { tribunale: name } }, data: { tribunale: name } });
     }
     const now = new Date();
     const years = opts.years ?? [now.getFullYear(), now.getFullYear() - 1];
