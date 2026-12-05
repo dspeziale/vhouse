@@ -41,6 +41,8 @@ const TOS_RESTRICTED_DOMAINS: Record<string, string> = {
     "I termini d'uso di Engel & Völkers vietano la lettura/estrazione automatizzata dei contenuti.",
   'quimmo.it':
     "I termini d'uso di Quimmo (Abilio) vietano la riproduzione anche parziale del sito senza autorizzazione scritta (verificati il 03/12/2026).",
+  'astegiudiziarie.it':
+    "Le condizioni generali di Astegiudiziarie.it consentono la consultazione solo per uso personale e vietano la connessione con bot o script per il prelievo massivo della documentazione (verificate il 05/12/2026).",
   'abilio.com':
     "I termini d'uso di Abilio (stesso gruppo di Quimmo) vietano la riproduzione anche parziale del sito senza autorizzazione scritta (verificati il 04/12/2026).",
   'immobildream.it':
@@ -126,6 +128,8 @@ export const VERIFIED_DOMAINS = [
   'dove.it', 'casavo.com', 'rexer.it', 'caasa.it',
   // immobili di proprietà di banche (REO)
   'proprieta.intesasanpaolo.com',
+  // immobili da crediti deteriorati (servicer e ReoCo): BlinkS RE di Prelios
+  'blinksre.prelios.com',
   // agenzie romane
   'stimacasa.it', 'qualityimmobiliare.it', 'dominvestonline.it', 'homeplacegroup.it', 'mondore.it',
 ];

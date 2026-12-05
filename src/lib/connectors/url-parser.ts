@@ -373,5 +373,16 @@ export function extractPropertiesFromBody(
     }
   }
 
+  // BlinkS RE (Prelios): immobili da crediti deteriorati venduti da servicer e ReoCo. Solo le schede (/re/<id>), non gli elenchi.
+  if (/(^|\.)blinksre\.prelios\.com$/i.test(parsed.hostname)) {
+    if (!/^\/re\/\d+\/?$/.test(parsed.pathname)) return [];
+    for (const it of items) {
+      if (!/^\[(ASTA|PREASTA)\]/.test(it.title)) it.title = `[PREASTA] ${it.title}`;
+      if (!/IMMOBILE DA CREDITO/.test(it.description)) {
+        it.description = `IMMOBILE DA CREDITO (NPL/UTP): in vendita tramite BlinkS RE di Prelios, per conto di servicer o ReoCo; spesso trattabile a saldo e stralcio. ${it.description}`;
+      }
+    }
+  }
+
   return items;
 }

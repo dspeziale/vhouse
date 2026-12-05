@@ -59,6 +59,9 @@ export const DEFAULT_REFRESH_SEEDS = [
   'https://www.abilio.com/',
   'https://www.astebook.it/',
   'https://www.proprieta.intesasanpaolo.com/immobili',
+  // immobili da crediti deteriorati (NPL/UTP) in provincia di Roma: segnati come preasta
+  'https://blinksre.prelios.com/re/tipologia-living/luogo-provincia-rm/contratto-vendita/',
+  'https://blinksre.prelios.com/re/luogo-provincia-rm/contratto-vendita/',
   'https://www.case24.it/',
   'https://www.tecnorete.it/',
   'https://www.casadaprivato.it/',
