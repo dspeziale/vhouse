@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Loader2, Printer } from 'lucide-react';
@@ -77,6 +77,14 @@ const SCORE_PARTS: [string, string][] = [
 ];
 
 export default function ValutazionePage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm text-slate-500">Preparo la scheda…</div>}>
+      <ValutazioneContent />
+    </Suspense>
+  );
+}
+
+function ValutazioneContent() {
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<Data | null | undefined>(undefined);
 
