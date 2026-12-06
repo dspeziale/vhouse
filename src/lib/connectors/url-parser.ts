@@ -2,6 +2,7 @@ import { extractListingContacts } from './contact-extract';
 import { AUCTION_HOST_RE, extractListingDocuments } from './document-extract';
 import { extractListingImages } from './image-extract';
 import { extractListingDetails } from './details-extract';
+import { extractListingExtras } from './listing-extras';
 import { extractAuctionDetails } from './auction-extract';
 import type { NormalizedPropertyInput } from './types';
 import type { PropertyType } from '@prisma/client';
@@ -242,9 +243,12 @@ export function extractPropertiesFromBody(
           const desc = String(node.description || title);
           const offerPrice = Number(node.offers?.price || node.price || extractPrice(`${title} ${desc}`) || 0);
           const floorSize = Number(node.floorSize?.value || extractSurface(`${title} ${desc}`) || 0);
-          if (title && offerPrice > 0 && floorSize > 0) {
+          // affitto riconosciuto da indirizzo o titolo: il prezzo è il canone mensile
+          const ldRent = isRentalUrlOrTitle(`${String(node.url || parsed.pathname)} ${title}`) || /\/\s*mese|al mese/i.test(String(node.offers?.priceSpecification?.unitText || ''));
+          if (title && offerPrice > 0 && floorSize > 0 && (!ldRent || offerPrice <= 50000)) {
             const geo = detectGeo(`${title} ${String(node.url || parsed.pathname)}`, desc);
             items.push({
+              contractType: ldRent ? 'AFFITTO' : 'VENDITA',
               externalId: String(node.sku || node.url || stableId(parsed.hostname, `${parsed.toString()}#${items.length}`)),
               originalUrl: node.url || parsed.toString(),
               title,
@@ -286,6 +290,7 @@ export function extractPropertiesFromBody(
         description: l.description,
         isDemoData: false,
         areaDetected: l.inRomaProvince,
+        contractType: l.contractType ?? 'VENDITA',
       });
     } else {
       lastExtractionNote = res.reason;
@@ -346,6 +351,13 @@ export function extractPropertiesFromBody(
       if (images.length) items[0].images = images;
     } catch {
       // foto non estraibili
+    }
+    try {
+      // mq accessori, spese condominiali, servizi e scritte dell'annuncio ("in trattativa", "venduto"…)
+      const extras = extractListingExtras(body);
+      if (extras) items[0].extras = extras;
+    } catch {
+      // extra non estraibili
     }
     // Quimmo e Abilio (stesso gruppo) pubblicano sia aste sia vendite dirette: le aste hanno il titolo che comincia con "Asta"
     if (/(^|\.)(quimmo\.it|abilio\.com)$/i.test(parsed.hostname)) {

@@ -91,6 +91,10 @@ interface PropertyDetail {
   ownerContact?: OwnerContactInfo | null;
   customFields?: CustomField[] | null;
   quartiereSource?: string | null;
+  listingExtras?: { areas?: Record<string, number>; condoFees?: { monthly: number; text: string }; amenities?: string[]; labels?: string[] } | null;
+  removedAt?: string | null;
+  relistCount?: number;
+  lastRelistedAt?: string | null;
   omiZone?: string | null;
   omiZoneSource?: string | null;
   images: string[];
@@ -794,6 +798,71 @@ function PropertyDetailContent() {
                 <p className="text-xs text-slate-500">Nessuna analisi disponibile: premi “Ricalcola”.</p>
               )}
             </Card>
+
+            {(property.listingExtras || (property.relistCount ?? 0) > 0) && (
+              <Card title="Dall’annuncio" icon={Layers}>
+                {property.listingExtras?.labels && property.listingExtras.labels.length > 0 && (
+                  <div className="mb-3 flex flex-wrap gap-1.5">
+                    {property.listingExtras.labels.map((l) => (
+                      <span
+                        key={l}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          /VENDUTO|AFFITTATO$|TRATTATIVA|COMPROMESSO|RISERVATO/.test(l) ? 'bg-rose-100 text-rose-800' : 'bg-violet-100 text-violet-800'
+                        }`}
+                      >
+                        {l}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {property.listingExtras?.areas && Object.keys(property.listingExtras.areas).length > 0 && (
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Superfici accessorie</p>
+                      <ul className="mt-1 space-y-0.5 text-sm text-slate-800">
+                        {Object.entries(property.listingExtras.areas).map(([k, v]) => (
+                          <li key={k} className="flex justify-between gap-3">
+                            <span className="capitalize">{k}</span>
+                            <span className="font-semibold tabular-nums">{v.toLocaleString('it-IT')} m²</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Spese condominiali</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-800">
+                      {property.listingExtras?.condoFees
+                        ? property.listingExtras.condoFees.monthly === 0
+                          ? 'Nessuna'
+                          : `${property.listingExtras.condoFees.monthly.toLocaleString('it-IT')} € al mese`
+                        : 'Non indicate nell’annuncio'}
+                    </p>
+                    {property.listingExtras?.condoFees?.text && property.listingExtras.condoFees.monthly > 0 && (
+                      <p className="text-[11px] text-slate-500">“{property.listingExtras.condoFees.text}”</p>
+                    )}
+                  </div>
+                  {property.listingExtras?.amenities && property.listingExtras.amenities.length > 0 && (
+                    <div className="rounded-xl bg-slate-50 p-3 sm:col-span-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Servizi e dotazioni</p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {property.listingExtras.amenities.map((a) => (
+                          <span key={a} className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
+                            {a}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {(property.relistCount ?? 0) > 0 && (
+                    <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">
+                      <strong>Ripubblicato {property.relistCount === 1 ? 'una volta' : `${property.relistCount} volte`}</strong> dopo essere stato ritirato
+                      {property.lastRelistedAt ? ` (ultima il ${new Date(property.lastRelistedAt).toLocaleDateString('it-IT')})` : ''}: spesso serve a tornare in cima alle liste.
+                    </div>
+                  )}
+                </div>
+              </Card>
+            )}
 
             <Card title="Storia del prezzo" icon={TrendingDown}>
               <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-500">

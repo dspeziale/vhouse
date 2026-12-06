@@ -11,6 +11,8 @@ import { matchNewProperties } from '@/lib/matching';
 import { cleanText, markAuctionTitle, ROMA_PROVINCE_COMUNI } from './listing-extract';
 import { applyAuctionDetails, fillMissingDetails } from './fill-details';
 import { areaOf } from '@/lib/geo/regioni';
+import { notifyTeam } from '@/lib/team-notify';
+import { statusFromLabels, type ListingExtras } from './listing-extras';
 
 export interface ImportSummary {
   fetched: number;
@@ -23,6 +25,20 @@ export interface ImportSummary {
 }
 
 /** Ultime 9 cifre del numero: confronta lo stesso telefono scritto con o senza prefisso. */
+/**
+ * Immobile ritirato che torna online (stesso annuncio, nuovo codice o altro sito): avviso al team.
+ * Servono per i "furbetti" che tolgono l'annuncio e lo ripubblicano per tornare in cima alle liste.
+ */
+async function notifyRelisted(propertyId: string, item: { title: string; price: number; comune?: string; quartiere?: string }, removedAt: Date | null) {
+  const days = removedAt ? Math.max(0, Math.round((Date.now() - removedAt.getTime()) / 86400000)) : null;
+  await notifyTeam({
+    type: 'ANNUNCIO_RIPUBBLICATO',
+    title: days !== null ? `Ripubblicato dopo ${days} ${days === 1 ? 'giorno' : 'giorni'}` : 'Annuncio ripubblicato',
+    message: `${item.title} (${item.quartiere || item.comune || ''}) era stato ritirato ed è tornato online a €${item.price.toLocaleString('it-IT')}.`,
+    linkUrl: `/immobili/${propertyId}`,
+  });
+}
+
 /** Indirizzo non verificato: si tiene solo se è davvero una via ("Via Appia Nuova 120"), non testo qualsiasi. */
 function streetOnly(address: string | null | undefined): string | null {
   const a = address?.replace(/\s+/g, ' ').trim();
@@ -91,6 +107,32 @@ export async function ingestPropertiesForSource(
       if (existingListing) {
         const oldPrice = existingListing.property.price;
         const priceChanged = oldPrice !== item.price;
+        const labelStatus = statusFromLabels(item.extras?.labels);
+
+        // scritta "venduto" / "just sold" (o "affittato" per un affitto): l'annuncio esce come per un ritiro
+        if (labelStatus === 'SOLD' || (labelStatus === 'RENTED' && item.contractType === 'AFFITTO')) {
+          await prisma.propertyListing.update({ where: { id: existingListing.id }, data: { isActive: false, lastCheckedAt: new Date() } });
+          const otherActive = await prisma.propertyListing.count({ where: { propertyId: existingListing.propertyId, isActive: true } });
+          await prisma.property.update({
+            where: { id: existingListing.propertyId },
+            data: {
+              ...(item.extras ? { listingExtras: item.extras as unknown as Prisma.InputJsonValue } : {}),
+              ...(otherActive === 0 && existingListing.property.status !== 'REMOVED' ? { status: 'REMOVED', removedAt: new Date() } : {}),
+              ...(labelStatus === 'SOLD' && !existingListing.property.soldAt ? { soldAt: new Date() } : {}),
+            },
+          });
+          updated++;
+          continue;
+        }
+
+        const wasRemoved = existingListing.property.status === 'REMOVED';
+        const prevLabelStatus = statusFromLabels((existingListing.property.listingExtras as ListingExtras | null)?.labels);
+        let status = existingListing.property.status;
+        if (priceChanged && item.price < oldPrice) status = 'PRICE_REDUCED';
+        else if (wasRemoved) status = 'ACTIVE'; // annuncio tornato online
+        // "in trattativa" sull'annuncio; quando la scritta sparisce l'immobile torna disponibile
+        if (labelStatus === 'UNDER_OFFER') status = 'UNDER_OFFER';
+        else if (status === 'UNDER_OFFER' && prevLabelStatus === 'UNDER_OFFER') status = 'ACTIVE';
 
         await prisma.propertyListing.update({
           where: { id: existingListing.id },
@@ -117,14 +159,12 @@ export async function ingestPropertiesForSource(
             // via mancante (immobili importati prima che si conservassero le vie non verificate)
             ...(!existingListing.property.address && streetOnly(item.address) ? { address: streetOnly(item.address) } : {}),
             ...(item.advertiserPhone ? { advertiserPhone: item.advertiserPhone, advertiserName: item.advertiserName, otherPhones: item.otherPhones } : {}),
-            status:
-              priceChanged && item.price < oldPrice
-                ? 'PRICE_REDUCED'
-                : existingListing.property.status === 'REMOVED'
-                  ? 'ACTIVE' // annuncio tornato online
-                  : existingListing.property.status,
+            ...(item.extras ? { listingExtras: item.extras as unknown as Prisma.InputJsonValue } : {}),
+            ...(wasRemoved ? { relistCount: { increment: 1 }, lastRelistedAt: new Date() } : {}),
+            status,
           },
         });
+        if (wasRemoved) await notifyRelisted(existingListing.propertyId, item, existingListing.property.removedAt);
 
         // caratteristiche nuove dalla scheda (locali, bagni, piano, dotazioni…): solo i campi vuoti
         await fillMissingDetails(existingListing.propertyId, item).catch(() => undefined);
@@ -160,6 +200,10 @@ export async function ingestPropertiesForSource(
         updated++;
         continue;
       }
+
+      // annuncio nuovo ma già venduto/affittato: non entra
+      const newLabelStatus = statusFromLabels(item.extras?.labels);
+      if (newLabelStatus === 'SOLD' || (newLabelStatus === 'RENTED' && item.contractType === 'AFFITTO')) continue;
 
       // 2. Check for cross-portal duplicate by fingerprint
       // stesso contratto: un affitto non è mai lo stesso immobile di una vendita
@@ -221,6 +265,20 @@ export async function ingestPropertiesForSource(
             documents: item.documents?.length ? (item.documents as unknown as Prisma.InputJsonValue) : undefined,
           },
         });
+        // stesso immobile ritirato e ripubblicato (con un altro codice o su un altro sito): torna attivo e si avvisa
+        const matched = candidates.find((c) => c.id === matchedPropertyId);
+        if (matched?.status === 'REMOVED') {
+          await prisma.property.update({
+            where: { id: matchedPropertyId },
+            data: {
+              status: statusFromLabels(item.extras?.labels) === 'UNDER_OFFER' ? 'UNDER_OFFER' : 'ACTIVE',
+              relistCount: { increment: 1 },
+              lastRelistedAt: new Date(),
+              ...(item.extras ? { listingExtras: item.extras as unknown as Prisma.InputJsonValue } : {}),
+            },
+          });
+          await notifyRelisted(matchedPropertyId, item, matched.removedAt);
+        }
         merged++;
         continue;
       }
@@ -261,6 +319,8 @@ export async function ingestPropertiesForSource(
           surfaceSqm: item.surfaceSqm,
           pricePerSqm,
           contractType: item.contractType ?? 'VENDITA',
+          ...(item.extras ? { listingExtras: item.extras as unknown as Prisma.InputJsonValue } : {}),
+          ...(statusFromLabels(item.extras?.labels) === 'UNDER_OFFER' ? { status: 'UNDER_OFFER' as const } : {}),
           advertiserType: item.advertiserType ?? 'AGENZIA',
           advertiserName: item.advertiserName,
           advertiserPhone: item.advertiserPhone,

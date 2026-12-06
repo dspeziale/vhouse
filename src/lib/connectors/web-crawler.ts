@@ -361,8 +361,10 @@ export function scoreUrl(u: string, fromListingSitemap: boolean): number | null 
     return null;
   }
   const path = url.pathname + url.search;
-  if (SKIP_URL_REGEX.test(path) || RENTAL_URL_RE.test(path) || FOREIGN_LANG_URL_RE.test(path)) return null;
+  if (SKIP_URL_REGEX.test(path) || FOREIGN_LANG_URL_RE.test(path)) return null;
   let s = 0;
+  // affitti: si leggono anche loro, ma dopo le vendite (le pagine per sito sono limitate)
+  if (RENTAL_URL_RE.test(path)) s -= 3;
   if (fromListingSitemap) s += 4;
   if (LISTING_URL_HINTS.test(path)) s += 2;
   if (NON_LISTING_URL_RE.test(path)) s -= 6;

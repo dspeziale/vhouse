@@ -2,6 +2,7 @@ import type { NormalizedPropertyInput } from './types';
 import { extractPropertiesFromBody, lastExtractionNote } from './url-parser';
 import { extractListingContacts, type ListingContact } from './contact-extract';
 import { htmlToText } from './listing-extract';
+import { statusFromLabels } from './listing-extras';
 import { AUCTION_HOST_RE, extractListingDocuments, type ListingDocument } from './document-extract';
 import { extractListingImages } from './image-extract';
 import {
@@ -116,6 +117,11 @@ export class ListingChecker {
       images = items[0]?.images ?? extractListingImages(body, finalUrl);
     } catch {
       images = undefined;
+    }
+    // scritta "venduto" / "just sold" (o "affittato" per gli affitti) sulla scheda ancora online
+    const labelStatus = statusFromLabels(items[0]?.extras?.labels);
+    if (labelStatus === 'SOLD' || (labelStatus === 'RENTED' && items[0]?.contractType === 'AFFITTO')) {
+      return { status: 'SOLD', reason: `scritta "${labelStatus === 'SOLD' ? 'venduto' : 'affittato'}" sulla scheda` };
     }
     if (items.length > 0) return { status: 'ACTIVE', reason: 'online', items, contacts, documents, images };
 

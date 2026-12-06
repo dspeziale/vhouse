@@ -40,6 +40,7 @@ import {
   Scale,
   Banknote,
   Lightbulb,
+  Undo2,
 } from 'lucide-react';
 import { canSeeIdeas } from '@/lib/ideas';
 import AiAssistantDrawer from './AiAssistantDrawer';
@@ -69,6 +70,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/affari', label: 'Affari', icon: BadgePercent },
       { href: '/eredita', label: 'Eredità giacenti', icon: Scale },
       { href: '/npl', label: 'Crediti NPL', icon: Banknote },
+      { href: '/ritirati', label: 'Ritirati e ripubblicati', icon: Undo2 },
       { href: '/opportunita', label: 'Opportunità', icon: Radar },
       { href: '/mappa', label: 'Mappa', icon: MapIcon },
       { href: '/prospecting', label: 'Prospecting', icon: Layers },

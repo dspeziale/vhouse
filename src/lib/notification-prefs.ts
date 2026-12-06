@@ -37,6 +37,7 @@ export const NOTIFICATION_TYPES: { type: NotificationType; label: string; desc: 
   { type: 'RIBASSO_PREZZO', label: 'Ribassi di prezzo', desc: 'Immobili che hai seguito o assegnati a te' },
   { type: 'NUOVA_OPPORTUNITA', label: 'Nuove opportunità', desc: 'Immobili con Opportunity Score alto' },
   { type: 'ANNUNCIO_RIMOSSO', label: 'Annunci ritirati', desc: 'Immobili tolti dai portali' },
+  { type: 'ANNUNCIO_RIPUBBLICATO', label: 'Annunci ripubblicati', desc: 'Immobili ritirati e rimessi online (spesso per risalire nelle liste)' },
   { type: 'NUOVO_CONTATTO', label: 'Nuovi contatti', desc: 'Contatti e richieste in arrivo' },
   { type: 'APPUNTAMENTO_IMMINENTE', label: 'Appuntamenti', desc: 'Promemoria degli appuntamenti in agenda' },
   { type: 'RICONTATTO', label: 'Richiami', desc: 'Contatti da richiamare' },

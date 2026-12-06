@@ -345,7 +345,7 @@ async function executeRefresh(
     if (otherActive > 0) continue;
     const p = await prisma.property.updateMany({
       where: { id: l.propertyId, status: { in: ['ACTIVE', 'PRICE_REDUCED', 'UNDER_OFFER'] } },
-      data: { status: 'REMOVED', lastVerifiedAt: now },
+      data: { status: 'REMOVED', lastVerifiedAt: now, removedAt: now },
     });
     if (p.count) {
       summary.removed++;

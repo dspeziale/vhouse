@@ -39,6 +39,8 @@ export interface NormalizedPropertyInput {
   documents?: ListingDocument[];
   /** vendita (default) o affitto: per gli affitti price è il canone mensile */
   contractType?: 'VENDITA' | 'AFFITTO';
+  /** metri quadri accessori, spese condominiali, servizi, scritte dell'annuncio */
+  extras?: import('./listing-extras').ListingExtras;
   /** aste giudiziarie: prezzi, date, ribassi, occupazione, stato, composizione, procedura */
   auction?: import('./auction-extract').AuctionDetails;
   /** chi pubblica l'annuncio (default agenzia) */

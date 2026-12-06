@@ -316,6 +316,8 @@ export interface TextListing {
   comune?: string;
   quartiere?: string;
   inRomaProvince: boolean;
+  /** affitto: price è il canone mensile */
+  contractType?: 'VENDITA' | 'AFFITTO';
 }
 
 /** Percorsi di contenuti editoriali o pagine agenzia: mai schede immobile. */
@@ -408,7 +410,8 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
     return { ok: false, reason: 'pagina elenco' };
   }
   if (/\b(copia|copy)\s*$/i.test(title)) return { ok: false, reason: 'bozza duplicata' };
-  if (isRentalUrlOrTitle(pageUrl.pathname) || isRentalUrlOrTitle(title)) return { ok: false, reason: 'affitto' };
+  // affitti: si tengono (richiesta di Vito), con il canone mensile come prezzo
+  let isRent = isRentalUrlOrTitle(pageUrl.pathname) || isRentalUrlOrTitle(title);
 
   // Testo a partire dall'H1 (escludendo <head>, menu e header): limita anche gli annunci correlati in fondo.
   const bodyIdx = Math.max(0, html.search(/<body/i));
@@ -443,7 +446,7 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
 
   // Annunci già venduti
   const head = windowText.slice(0, 1200);
-  if (/\bVENDUT[OA]\b|\bSOLD\b|(stato|status)\s*:?\s*vendut/.test(head) || /\*+\s*vendut/i.test(head)) {
+  if (/\bVENDUT[OA]\b|\bSOLD\b|\bAFFITTAT[OA]\b|(stato|status)\s*:?\s*(vendut|affittat)/.test(head) || /\*+\s*vendut|\bjust sold\b/i.test(head)) {
     return { ok: false, reason: 'venduto' };
   }
 
@@ -451,7 +454,7 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
   let price: number | null = null;
   let afterPrice = '';
   const labeled = windowText.match(
-    /prezzo(?:\s+(?:immobile|di vendita|richiesto|dell['’]avviso|base(?: d['’]asta| di vendita)?))?\s*(?:€\s*:|:)?\s*(€\s*\.?\s*[\d.\s]+(?:,\d{1,2})?|[\d.]+(?:,\d{1,2})?\s*€|\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?)/i
+    /(?:prezzo|canone(?:\s+(?:mensile|di locazione|d['’]affitto))?)(?:\s+(?:immobile|di vendita|richiesto|dell['’]avviso|base(?: d['’]asta| di vendita)?))?\s*(?:€\s*:|:)?\s*(€\s*\.?\s*[\d.\s]+(?:,\d{1,2})?|[\d.]+(?:,\d{1,2})?\s*€|\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?)/i
   );
   if (labeled) {
     price = parseEuro(labeled[1].replace('€', ''));
@@ -492,10 +495,17 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
       afterPrice = beforeTitle.slice(beforePrice.index + beforePrice[0].length, beforePrice.index + beforePrice[0].length + 20);
     }
   }
-  if (RENT_AFTER_PRICE.test(afterPrice)) return { ok: false, reason: 'affitto' };
+  if (RENT_AFTER_PRICE.test(afterPrice)) isRent = true;
   if (!price) return { ok: false, reason: 'prezzo non trovato' };
-  // i terreni agricoli possono costare poche migliaia di euro
-  if (price < (detectPropertyType(title) === 'TERRENO' || /\/terren[oi]\//i.test(pageUrl.pathname) ? 3000 : 20000) || price > 30000000) return { ok: false, reason: `prezzo fuori scala (${price})` };
+  const landPage = detectPropertyType(title) === 'TERRENO' || /\/terren[oi]\//i.test(pageUrl.pathname);
+  if (isRent) {
+    if (landPage) return { ok: false, reason: 'affitto di terreno' };
+    // canone mensile: da 150 € (stanze, box) a 50.000 € (immobili di pregio, negozi)
+    if (price < 150 || price > 50000) return { ok: false, reason: `canone fuori scala (${price})` };
+  } else if (price < (landPage ? 3000 : 20000) || price > 30000000) {
+    // i terreni agricoli possono costare poche migliaia di euro
+    return { ok: false, reason: `prezzo fuori scala (${price})` };
+  }
 
   // Superficie: etichettata, altrimenti il primo "NN mq" non riferito a terrazzi/balconi/giardini.
   let surface: number | null = null;
@@ -529,7 +539,9 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
   if (!surface || surface < 15 || surface > (isLand ? 5_000_000 : 10000)) return { ok: false, reason: 'superficie non trovata' };
   // Coerenza prezzo/superficie (terreni esclusi): evita prezzi o mq presi dal campo sbagliato
   const sqmPrice = price / surface;
-  if (!isLand && (sqmPrice < 200 || sqmPrice > 25000)) {
+  // affitti: canone al mq al mese tra 1 € e 300 €
+  if (isRent && (sqmPrice < 1 || sqmPrice > 300)) return { ok: false, reason: `canone incoerente (€${sqmPrice.toFixed(1)}/mq al mese)` };
+  if (!isRent && !isLand && (sqmPrice < 200 || sqmPrice > 25000)) {
     return { ok: false, reason: `dati incoerenti (€${Math.round(sqmPrice)}/mq)` };
   }
 
@@ -602,6 +614,7 @@ export function extractListingFromHtml(html: string, pageUrl: URL): TextListingR
       comune: geo.comune,
       quartiere: geo.quartiere,
       inRomaProvince: geo.inArea, // area coperta (Roma e provincia o regioni aperte)
+      contractType: isRent ? 'AFFITTO' : 'VENDITA',
     },
   };
 }

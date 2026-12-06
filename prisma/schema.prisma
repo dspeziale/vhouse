@@ -249,6 +249,13 @@ model Property {
   auctionDetails       Json?             @map("auction_details")
   // annunci normali che parlano di un'asta ↔ aste caricate che sembrano lo stesso immobile: [{ id, score, reasons, title, price, url }]
   auctionMatches       Json?             @map("auction_matches")
+  // dall'annuncio: metri quadri accessori (giardino, terrazzo, box…), spese condominiali, servizi (piscina, portiere…)
+  // e scritte riportate ("in trattativa", "venduto", "in esclusiva"…): { areas, condoFees, amenities, labels }
+  listingExtras        Json?             @map("listing_extras")
+  // ritirato dal mercato e ripubblicato (i "furbetti" che tolgono e rimettono l'annuncio)
+  removedAt            DateTime?         @map("removed_at")
+  relistCount          Int               @default(0) @map("relist_count")
+  lastRelistedAt       DateTime?         @map("last_relisted_at")
   isDemoData           Boolean           @default(false) @map("is_demo_data")
   createdAt            DateTime          @default(now()) @map("created_at")
   updatedAt            DateTime          @updatedAt @map("updated_at")
@@ -661,6 +668,7 @@ enum NotificationType {
   RICONTATTO
   TRATTATIVA_FERMA
   PROMEMORIA
+  ANNUNCIO_RIPUBBLICATO
 }
 
 model Notification {
