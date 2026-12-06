@@ -3,6 +3,7 @@ import { sanitizeCustomFields } from '@/lib/custom-fields';
 import { setPropertyZone } from '@/lib/street-zones';
 import { valueProperty } from '@/lib/valuation';
 import { assessBait, baitContextFor } from '@/lib/bait';
+import { zoneLiquidity } from '@/lib/liquidity';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
@@ -66,7 +67,9 @@ export async function GET(
             .then((ctx) => assessBait(property, ctx, valuation?.omi?.dealPct ?? null))
             .catch(() => null)
         : null;
-    return NextResponse.json({ property, comparables, valuation, bait });
+    // indice di liquidità della zona OMI (compravendite dell'anno ÷ immobili in vendita)
+    const liquidity = property.omiZone ? ((await zoneLiquidity().catch(() => null))?.get(property.omiZone) ?? null) : null;
+    return NextResponse.json({ property, comparables, valuation, bait, liquidity });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

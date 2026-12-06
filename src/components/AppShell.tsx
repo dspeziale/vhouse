@@ -41,6 +41,7 @@ import {
   Banknote,
   Lightbulb,
   Undo2,
+  Droplets,
 } from 'lucide-react';
 import { canSeeIdeas } from '@/lib/ideas';
 import AiAssistantDrawer from './AiAssistantDrawer';
@@ -85,6 +86,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/analisi', label: 'Analisi di mercato', icon: BarChart3 },
       { href: '/analisi/omi', label: 'Quotazioni OMI', icon: Landmark },
+      { href: '/analisi/liquidita', label: 'Liquidità delle zone', icon: Droplets },
       { href: '/atti', label: 'Atti di vendita', icon: FileSignature },
     ],
   },

@@ -15,6 +15,7 @@ import ZonePicker from '@/components/ZonePicker';
 import OwnerCallPanel, { type OwnerContactInfo } from '@/components/OwnerCallPanel';
 import type { Valuation } from '@/lib/valuation';
 import type { BaitRisk } from '@/lib/bait';
+import { LIQUIDITY_LABEL, type ZoneLiquidity } from '@/lib/liquidity-labels';
 import { isBareOwnership } from '@/lib/bare-ownership';
 import type { AuctionDetails } from '@/lib/connectors/auction-extract';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
@@ -286,6 +287,7 @@ function PropertyDetailContent() {
   const [comparables, setComparables] = useState<Comparable[]>([]);
   const [valuation, setValuation] = useState<Valuation | null>(null);
   const [bait, setBait] = useState<BaitRisk | null>(null);
+  const [liquidity, setLiquidity] = useState<ZoneLiquidity | null>(null);
   const [zoneOpen, setZoneOpen] = useState(false);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
@@ -304,6 +306,7 @@ function PropertyDetailContent() {
           setComparables(data.comparables || []);
           setValuation(data.valuation || null);
           setBait(data.bait || null);
+          setLiquidity(data.liquidity || null);
           setNotes(data.property?.privateNotes || '');
         }
         setLoading(false);
@@ -537,6 +540,21 @@ function PropertyDetailContent() {
             </div>
 
             {valuation && <ValuationStrip valuation={valuation} />}
+
+            {/* liquidità della zona OMI e scheda di valutazione stampabile */}
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-300">
+              {liquidity && (
+                <Link href="/analisi/liquidita" className="rounded-full border border-sky-300/30 bg-sky-500/10 px-3 py-1 hover:bg-sky-500/20" title={liquidity.note}>
+                  {LIQUIDITY_LABEL[liquidity.level]}
+                  {liquidity.indexPct !== null && liquidity.level !== 'DATI_INSUFFICIENTI' && (
+                    <> · indice {liquidity.indexPct}% ({liquidity.sold12m} venduti in 12 mesi su {liquidity.forSale} in vendita)</>
+                  )}
+                </Link>
+              )}
+              <Link href={`/immobili/${params.id}/valutazione`} className="rounded-full border border-white/20 px-3 py-1 hover:bg-white/10">
+                Scheda di valutazione passo passo
+              </Link>
+            </div>
 
             {/* possibile specchietto per le allodole: motivi e cosa fare */}
             {bait && bait.level !== 'BASSO' && (
