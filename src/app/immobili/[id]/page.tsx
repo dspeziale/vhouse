@@ -16,7 +16,7 @@ import ZonePicker from '@/components/ZonePicker';
 import OwnerCallPanel, { type OwnerContactInfo } from '@/components/OwnerCallPanel';
 import type { Valuation } from '@/lib/valuation';
 import type { BaitRisk } from '@/lib/bait';
-import { LIQUIDITY_LABEL, type ZoneLiquidity } from '@/lib/liquidity-labels';
+import { LIQUIDITY_LABEL, ROTATION_LABEL, type ZoneLiquidity } from '@/lib/liquidity-labels';
 import { isBareOwnership } from '@/lib/bare-ownership';
 import type { AuctionDetails } from '@/lib/connectors/auction-extract';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
@@ -550,6 +550,12 @@ function PropertyDetailContent() {
                   {liquidity.indexPct !== null && liquidity.level !== 'DATI_INSUFFICIENTI' && (
                     <> · indice {liquidity.indexPct}% ({liquidity.sold12m} venduti in 12 mesi su {liquidity.forSale} in vendita)</>
                   )}
+                </Link>
+              )}
+              {liquidity?.rotation && liquidity.rotation.level !== 'DATI_INSUFFICIENTI' && (
+                <Link href="/analisi/liquidita" className="rounded-full border border-emerald-300/30 bg-emerald-500/10 px-3 py-1 hover:bg-emerald-500/20" title="Quanto si vende nella zona rispetto alle altre">
+                  {ROTATION_LABEL[liquidity.rotation.level]} · {liquidity.rotation.score}/100
+                  {liquidity.rotation.salesRank ? ` (${liquidity.rotation.salesRank}ª zona per vendite su ${liquidity.rotation.zonesRanked})` : ''}
                 </Link>
               )}
               <Link href={`/immobili/${params.id}/valutazione`} className="rounded-full border border-white/20 px-3 py-1 hover:bg-white/10">

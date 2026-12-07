@@ -11,9 +11,9 @@ import { prisma } from '@/lib/prisma';
  * se si vende poco e i prezzi sono fuori mercato, la zona non è illiquida: è lavorata male
  * (agenzie che assecondano richieste irrealizzabili dei proprietari).
  */
-import type { LiquidityLevel, ZoneLiquidity } from './liquidity-labels';
+import type { LiquidityLevel, RotationLevel, ZoneLiquidity, ZoneRotation } from './liquidity-labels';
 export type { LiquidityLevel, ZoneLiquidity } from './liquidity-labels';
-export { LIQUIDITY_LABEL } from './liquidity-labels';
+export { LIQUIDITY_LABEL, ROTATION_LABEL } from './liquidity-labels';
 
 const RESIDENTIAL = ['APPARTAMENTO', 'ATTICO', 'VILLA', 'VILLINO', 'LOFT'] as const;
 const MIN_SOLD = 3;
@@ -50,13 +50,41 @@ function noteOf(level: LiquidityLevel, realisticPct: number | null): string {
   }
 }
 
+/**
+ * Rotazione (richiesta del 07/12/2026: "le zone dove si vendono di più gli immobili"):
+ * metà del punteggio dalla posizione della zona per numero di compravendite dell'ultimo anno,
+ * metà dalla velocità con cui gli annunci escono dal mercato (quota annua dello stock). Senza dati sugli annunci conta solo il volume.
+ */
+function rankRotation(zones: Map<string, ZoneLiquidity>) {
+  const list = [...zones.values()];
+  const bySales = list.filter((z) => z.sold12m >= MIN_SOLD).sort((a, b) => b.sold12m - a.sold12m);
+  bySales.forEach((z, i) => {
+    z.rotation.salesRank = i + 1;
+    z.rotation.zonesRanked = bySales.length;
+  });
+  const pctl = (sorted: number[], v: number) => (sorted.length <= 1 ? 50 : (sorted.filter((x) => x < v).length / (sorted.length - 1)) * 100);
+  const sales = bySales.map((z) => z.sold12m).sort((a, b) => a - b);
+  const turn = list.map((z) => z.rotation.turnoverPct).filter((x): x is number => x !== null).sort((a, b) => a - b);
+  for (const z of list) {
+    if (z.sold12m < MIN_SOLD) continue;
+    const s = pctl(sales, z.sold12m);
+    const t = z.rotation.turnoverPct !== null && turn.length >= 5 ? pctl(turn, z.rotation.turnoverPct) : null;
+    const score = Math.round(t === null ? s : (s + t) / 2);
+    const level: RotationLevel = score >= 66 ? 'ALTA' : score >= 33 ? 'MEDIA' : 'BASSA';
+    z.rotation.score = score;
+    z.rotation.level = level;
+  }
+}
+
 let cache: { at: number; data: Map<string, ZoneLiquidity> } | null = null;
 
 /** Liquidità di tutte le zone OMI (immobili residenziali in vendita), ricalcolata al massimo ogni 15 minuti. */
 export async function zoneLiquidity(): Promise<Map<string, ZoneLiquidity>> {
   if (cache && Date.now() - cache.at < 15 * 60 * 1000) return cache.data;
   const since = new Date(Date.now() - 365 * 86400000);
-  const [listings, deeds] = await Promise.all([
+  const exitSince = new Date(Date.now() - 180 * 86400000);
+  const residential = { contractType: 'VENDITA' as const, isDemoData: false, propertyType: { in: [...RESIDENTIAL] }, omiZone: { not: null }, NOT: { title: { startsWith: '[ASTA]' } } };
+  const [listings, deeds, exitedRows, first] = await Promise.all([
     prisma.property.findMany({
       where: {
         contractType: 'VENDITA',
@@ -69,7 +97,17 @@ export async function zoneLiquidity(): Promise<Map<string, ZoneLiquidity>> {
       select: { omiZone: true, pricePerSqm: true },
     }),
     prisma.saleDeed.findMany({ where: { deedDate: { gte: since }, omiZone: { not: null } }, select: { omiZone: true, pricePerSqm: true } }),
+    // annunci usciti dal mercato (venduti o ritirati) negli ultimi 180 giorni
+    prisma.property.findMany({ where: { ...residential, status: 'REMOVED', removedAt: { gte: exitSince } }, select: { omiZone: true, createdAt: true, removedAt: true } }),
+    prisma.property.findFirst({ where: { isDemoData: false }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
   ]);
+  // finestra osservata: 180 giorni, o meno se vHouse raccoglie annunci da meno tempo
+  const windowDays = Math.max(30, Math.min(180, first ? (Date.now() - first.createdAt.getTime()) / 86400000 : 180));
+  const exitedByZone = new Map<string, number[]>();
+  for (const e of exitedRows) {
+    const days = Math.max(0, Math.round((e.removedAt!.getTime() - e.createdAt.getTime()) / 86400000));
+    (exitedByZone.get(e.omiZone!) || exitedByZone.set(e.omiZone!, []).get(e.omiZone!)!).push(days);
+  }
   const ppsByZone = new Map<string, number[]>();
   for (const l of listings) ppsByZone.set(l.omiZone!, [...(ppsByZone.get(l.omiZone!) || []), l.pricePerSqm]);
   const deedPps = new Map<string, number[]>();
@@ -88,8 +126,14 @@ export async function zoneLiquidity(): Promise<Map<string, ZoneLiquidity>> {
     const medianDeedSqm = median(deedPps.get(zone) || []);
     const realisticPct = medianDeedSqm && forSale ? Math.round((pps.filter((v) => v <= medianDeedSqm * REALISTIC_MARGIN).length / forSale) * 100) : null;
     const level = levelOf(indexPct, forSale, sold12m);
-    out.set(zone, { zone, forSale, sold12m, indexPct, medianDeedSqm, realisticPct, level, note: noteOf(level, realisticPct) });
+    const ex = exitedByZone.get(zone) || [];
+    // stock medio nella finestra ≈ in vendita oggi + metà degli usciti
+    const stock = forSale + ex.length / 2;
+    const turnoverPct = stock >= MIN_FOR_SALE && ex.length >= 3 ? Math.round((ex.length / stock) * (365 / windowDays) * 100) : null;
+    const rotation: ZoneRotation = { score: null, level: 'DATI_INSUFFICIENTI', salesRank: null, zonesRanked: 0, exited: ex.length, turnoverPct, medianDaysToExit: median(ex) };
+    out.set(zone, { zone, forSale, sold12m, indexPct, medianDeedSqm, realisticPct, level, note: noteOf(level, realisticPct), rotation });
   }
+  rankRotation(out);
   cache = { at: Date.now(), data: out };
   return out;
 }

@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Loader2, Printer } from 'lucide-react';
 import type { Valuation } from '@/lib/valuation';
-import { LIQUIDITY_LABEL, type ZoneLiquidity } from '@/lib/liquidity-labels';
+import { LIQUIDITY_LABEL, ROTATION_LABEL, type ZoneLiquidity } from '@/lib/liquidity-labels';
 
 /**
  * Scheda di valutazione stampabile (richiesta di Vito: "un esempio completo di valutazione").
@@ -236,6 +236,13 @@ function ValutazioneContent() {
           </p>
           {l.realisticPct !== null && <p>Annunci della zona con prezzo realistico (al massimo 10% sopra gli atti): {l.realisticPct}%.</p>}
           <p>{l.note}</p>
+          {l.rotation && l.rotation.level !== 'DATI_INSUFFICIENTI' && (
+            <p>
+              Rotazione (dove si vende di più): <strong>{ROTATION_LABEL[l.rotation.level]}</strong>, {l.rotation.score} su 100
+              {l.rotation.salesRank ? ` — ${l.rotation.salesRank}ª zona di Roma per numero di vendite su ${l.rotation.zonesRanked}` : ''}
+              {l.rotation.medianDaysToExit != null ? `; gli annunci escono dal mercato in ${l.rotation.medianDaysToExit} giorni (mediana)` : ''}.
+            </p>
+          )}
         </Step>
       )}
 
