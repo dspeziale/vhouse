@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { runCrawl } from '@/lib/connectors/crawl-runner';
 import { getAllowedDomains, hostMatches } from '@/lib/connectors/web-crawler';
 import { ROMA_PROVINCE_COMUNI } from '@/lib/connectors/listing-extract';
+import comuniData from '@/data/italia-comuni.json';
 import { describe, searchByCriteria, type ChatCriteria, type ChatResult } from '@/lib/nl-search';
 
 /**
@@ -42,17 +43,47 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '');
 
 const PROVINCE_COMUNI = new Map(ROMA_PROVINCE_COMUNI.map((c) => [c.toLowerCase(), c]));
+const norm = (x: string) => slug(x).replace(/-/g, ' ');
+
+interface Place {
+  name: string;
+  prov: string;
+  regione: string;
+}
+// comuni ISTAT delle altre regioni coperte (Toscana, Umbria, Abruzzo, Campania, resto del Lazio): [nome, prov, regione, codice, abitanti, [lat, lon]]
+const OTHER_COMUNI = (comuniData as unknown as { comuni: [string, string, string, string, number, number[]][] }).comuni
+  .map(([name, prov, regione, , pop]) => ({ name, prov, regione, pop }))
+  .sort((a, b) => b.pop - a.pop);
+
+/** Comuni che corrispondono a un luogo non noto: stesso nome, oppure il luogo nel nome ("Garfagnana" → Castelnuovo di Garfagnana). */
+function comuniForPlace(place: string): Place[] {
+  const k = norm(place);
+  const rm = PROVINCE_COMUNI.get(place.toLowerCase());
+  if (rm) return [{ name: rm, prov: 'RM', regione: 'Lazio' }];
+  const exact = OTHER_COMUNI.filter((c) => norm(c.name) === k);
+  const partial = OTHER_COMUNI.filter((c) => norm(c.name) !== k && new RegExp(`(^| )${k}( |$)`).test(norm(c.name)));
+  const hits = [...exact, ...partial].slice(0, 2);
+  // aggiunge il capoluogo (il comune più popoloso della provincia), dove le agenzie hanno più annunci
+  for (const h of [...hits]) {
+    const cap = OTHER_COMUNI.find((c) => c.prov === h.prov);
+    if (cap && !hits.includes(cap)) hits.push(cap);
+  }
+  return hits.slice(0, 3).map(({ name, prov, regione }) => ({ name, prov, regione }));
+}
 
 /** Comuni citati nei criteri (Roma se si parla di quartieri, zone o strade di Roma, o di nulla). */
-function comuniOf(c: ChatCriteria): string[] {
-  const out = new Set<string>();
+function placesOf(c: ChatCriteria): Place[] {
+  const out = new Map<string, Place>();
+  for (const pl of c.places || []) for (const p of comuniForPlace(pl)) out.set(p.name, p);
   for (const z of c.zones) {
     const comune = PROVINCE_COMUNI.get(z.toLowerCase());
-    out.add(comune && comune.toLowerCase() !== 'roma' ? comune : 'Roma');
+    const name = comune && comune.toLowerCase() !== 'roma' ? comune : 'Roma';
+    out.set(name, { name, prov: 'RM', regione: 'Lazio' });
   }
-  if (!out.size) out.add('Roma');
-  return [...out].slice(0, 3);
+  if (!out.size && !(c.places || []).length) out.set('Roma', { name: 'Roma', prov: 'RM', regione: 'Lazio' });
+  return [...out.values()].slice(0, 3);
 }
+const comuniOf = (c: ChatCriteria) => placesOf(c).map((p) => p.name);
 
 function remaxType(c: ChatCriteria): string {
   const t = new Set(c.propertyTypes);
@@ -64,17 +95,19 @@ function remaxType(c: ChatCriteria): string {
 /** Pagine di ricerca dei siti autorizzati, mirate sui criteri. */
 export function scoutingSeeds(c: ChatCriteria): string[] {
   const contract = c.contract === 'AFFITTO' ? 'affitto' : 'vendita';
-  const comuni = comuniOf(c);
+  const places = placesOf(c);
   const seeds: string[] = [];
-  for (const comune of comuni) seeds.push(`https://www.remax.it/${contract}-${remaxType(c)}/${slug(comune)}`);
+  for (const p of places) seeds.push(`https://www.remax.it/${contract}-${remaxType(c)}/${slug(p.name)}`);
   if (contract === 'vendita') {
-    if (comuni.includes('Roma')) seeds.push('https://blinksre.prelios.com/re/luogo-roma/');
-    if (comuni.some((x) => x !== 'Roma')) seeds.push('https://blinksre.prelios.com/re/luogo-provincia-rm/contratto-vendita/');
-    seeds.push(
-      comuni.includes('Roma')
-        ? 'https://www.engelvoelkers.com/it/it/proprieta/res/vendita/immobili/lazio/roma'
-        : 'https://www.engelvoelkers.com/it/it/proprieta/res/vendita/immobili/lazio'
-    );
+    const lazioProv = new Set(places.filter((p) => p.regione === 'Lazio').map((p) => p.prov.toLowerCase()));
+    if (places.some((p) => p.name === 'Roma')) seeds.push('https://blinksre.prelios.com/re/luogo-roma/');
+    for (const pv of lazioProv) if (!(pv === 'rm' && places.every((p) => p.name === 'Roma'))) seeds.push(`https://blinksre.prelios.com/re/luogo-provincia-${pv}/contratto-vendita/`);
+    for (const r of new Set(places.map((p) => p.regione.toLowerCase())))
+      seeds.push(
+        r === 'lazio' && places.some((p) => p.name === 'Roma')
+          ? 'https://www.engelvoelkers.com/it/it/proprieta/res/vendita/immobili/lazio/roma'
+          : `https://www.engelvoelkers.com/it/it/proprieta/res/vendita/immobili/${slug(r)}`
+      );
   }
   const allowed = getAllowedDomains();
   return [...new Set(seeds)]
@@ -91,8 +124,10 @@ export function scoutingSeeds(c: ChatCriteria): string[] {
 
 /** Link alla ricerca dei grandi portali, da aprire a mano (non vengono letti da vHouse). */
 export function portalLinks(c: ChatCriteria): { name: string; url: string }[] {
-  const comune = comuniOf(c)[0];
+  const first = placesOf(c)[0];
+  const comune = first?.name || (c.places || [])[0] || 'Roma';
   const s = slug(comune);
+  const cap = !first || first.prov === 'RM' ? 'roma' : slug(OTHER_COMUNI.find((x) => x.prov === first.prov)?.name || comune);
   const aff = c.contract === 'AFFITTO';
   const q = new URLSearchParams();
   if (c.maxBudget) q.set('prezzoMassimo', String(c.maxBudget));
@@ -102,9 +137,9 @@ export function portalLinks(c: ChatCriteria): { name: string; url: string }[] {
   const idealistaFilters = [c.maxBudget ? `prezzo_${c.maxBudget}` : '', c.minSqm ? `dimensione_${c.minSqm}` : ''].filter(Boolean).join(',');
   return [
     { name: 'Immobiliare.it', url: `https://www.immobiliare.it/${aff ? 'affitto' : 'vendita'}-case/${s}/${qs}` },
-    { name: 'Idealista', url: `https://www.idealista.it/${aff ? 'affitto' : 'vendita'}-case/${s}-roma/${idealistaFilters ? `con-${idealistaFilters}/` : ''}` },
+    { name: 'Idealista', url: `https://www.idealista.it/${aff ? 'affitto' : 'vendita'}-case/${s}-${cap}/${idealistaFilters ? `con-${idealistaFilters}/` : ''}` },
     { name: 'Casa.it', url: `https://www.casa.it/${aff ? 'affitto' : 'vendita'}/residenziale/${s}/` },
-    { name: 'Subito', url: `https://www.subito.it/annunci-lazio/${aff ? 'affitto' : 'vendita'}/appartamenti/roma/` },
+    ...(first && first.regione !== 'Lazio' ? [] : [{ name: 'Subito', url: `https://www.subito.it/annunci-lazio/${aff ? 'affitto' : 'vendita'}/appartamenti/roma/` }]),
   ];
 }
 

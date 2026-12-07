@@ -26,6 +26,8 @@ export interface ChatCriteria {
   minSqm: number | null;
   maxSqm: number | null;
   zones: string[];
+  /** luoghi non riconosciuti come zone note (es. "Garfagnana", "Lucca"): si cercano nel testo degli annunci */
+  places: string[];
   areas: string[];
   streets: { name: string; zones: string[] }[];
   mustHave: string[];
@@ -42,6 +44,7 @@ export const EMPTY_CRITERIA: ChatCriteria = {
   minSqm: null,
   maxSqm: null,
   zones: [],
+  places: [],
   areas: [],
   streets: [],
   mustHave: [],
@@ -108,6 +111,40 @@ async function knownZones(): Promise<string[]> {
   return names;
 }
 
+// ---- luoghi non riconosciuti: "una villa in Garfagnana" non deve diventare "una villa ovunque" ----
+const PLACE_STOP = new Set(
+  'con e ed o oppure anche sotto sopra tra fra fino max massimo minimo almeno da per che euro mq metri entro non senza piano locali camere camera budget prezzo sul sulla nel nella in a ad vicino zona'.split(' ')
+);
+const PLACE_JOIN = new Set(['di', 'del', 'della', 'dello', 'dei', 'delle', 'al', 'sul', 'de', 'san', 'santa']);
+const NOT_PLACE = new Set(
+  'vendita affitto asta aste schiera reddito stato buono ottimo buone ottime condizioni centro periferia campagna collina montagna mare citta roma lazio italia contanti mutuo classe costruzione nuova nuovo esclusiva trattativa nord sud est ovest provincia zona quartiere comune famiglia coppia investimento'.split(' ')
+);
+function unknownPlaces(text: string, known: Set<string>): string[] {
+  const out: string[] = [];
+  const re = /\b(?:in|a|ad|nel|nella|nello|nei|nelle|negli|zona|dalle parti di|vicino a|verso|presso|provincia di)\s+/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const words = text.slice(m.index + m[0].length).split(/[\s,.;:!?()]+/);
+    const picked: string[] = [];
+    for (const w of words) {
+      const lw = w.toLowerCase();
+      if (!w || /\d/.test(w) || PLACE_STOP.has(lw) || !/^[a-zà-ÿ']+$/i.test(w)) break;
+      picked.push(w);
+      if (picked.length >= 4) break;
+    }
+    while (picked.length && PLACE_JOIN.has(picked[picked.length - 1].toLowerCase())) picked.pop();
+    if (!picked.length) continue;
+    const cand = picked.join(' ');
+    const sc = strip(cand);
+    if (sc.length < 3 || NOT_PLACE.has(sc) || NOT_PLACE.has(strip(picked[0])) || PLACE_JOIN.has(strip(picked[0]))) continue;
+    if (known.has(sc) || picked.some((w) => w.length > 3 && known.has(strip(w)))) continue;
+    const pr = parseRequest(cand, []);
+    if (pr.propertyTypes.length || pr.mustHave.length || pr.contract) continue;
+    if (!out.some((x) => strip(x) === sc)) out.push(cand.replace(/(^|\s)(\p{L})/gu, (_, a, b) => a + b.toUpperCase()));
+  }
+  return out;
+}
+
 const isReset = (t: string) => /^\s*(ricomincia|nuova ricerca|reset|da capo|azzera|cancella tutto)\b/i.test(t);
 
 /**
@@ -118,9 +155,10 @@ const isReset = (t: string) => /^\s*(ricomincia|nuova ricerca|reset|da capo|azze
 export async function interpret(text: string, previous?: ChatCriteria | null): Promise<{ criteria: ChatCriteria; understood: string[]; leftover: string }> {
   const fresh = isReset(text) || !previous;
   const src = fresh ? EMPTY_CRITERIA : previous!;
-  const base: ChatCriteria = { ...src, mustHave: [...src.mustHave], zones: [...src.zones], areas: [...src.areas], streets: [...src.streets], propertyTypes: [...src.propertyTypes] };
+  const base: ChatCriteria = { ...src, mustHave: [...src.mustHave], zones: [...src.zones], places: [...(src.places || [])], areas: [...src.areas], streets: [...src.streets], propertyTypes: [...src.propertyTypes] };
   const clean = text.replace(/(\d)\s*-\s*(\d)/g, '$1 - $2').replace(/\balemo\b/gi, 'almeno');
-  const p: ParsedRequest = parseRequest(clean, await knownZones());
+  const known = await knownZones();
+  const p: ParsedRequest = parseRequest(clean, known);
   const understood: string[] = [];
   const also = /\b(anche|pure|oppure|o anche)\b/i.test(text);
 
@@ -156,12 +194,17 @@ export async function interpret(text: string, previous?: ChatCriteria | null): P
   const streets = streetsOf(clean);
   const streetWords = new Set(streets.flatMap((s) => s.name.split(' ')));
   const zones = p.zones.filter((z) => strip(z) !== 'roma' && !streetWords.has(strip(z)));
-  if (areas.length || streets.length || zones.length) {
+  const knownSet = new Set([...known.map(strip), ...zones.map(strip), ...streetWords, ...Object.keys(AREAS).map(strip)]);
+  const places = unknownPlaces(clean, knownSet).filter((pl) => !strip(pl).split(' ').some((w) => streetWords.has(w)));
+  if (areas.length || streets.length || zones.length || places.length) {
     if (!also) {
       base.areas = [];
       base.streets = [];
       base.zones = [];
+      base.places = [];
     }
+    base.places = [...new Set([...base.places, ...places])];
+    if (places.length) understood.push(`luogo: ${places.join(', ')}`);
     base.areas = [...new Set([...base.areas, ...areas])];
     for (const s of streets) if (!base.streets.some((x) => x.name === s.name)) base.streets.push(s);
     base.zones = [...new Set([...base.zones, ...zones])];
@@ -171,7 +214,7 @@ export async function interpret(text: string, previous?: ChatCriteria | null): P
 
 /** Riassunto leggibile dei criteri. */
 export function describe(c: ChatCriteria): string {
-  const zones = [...c.areas.map((a) => AREAS[a]?.label || a), ...c.streets.map((s) => `sulla ${s.name.replace(/\b\w/g, (x) => x.toUpperCase())}`), ...c.zones];
+  const zones = [...c.areas.map((a) => AREAS[a]?.label || a), ...c.streets.map((s) => `sulla ${s.name.replace(/\b\w/g, (x) => x.toUpperCase())}`), ...c.zones, ...(c.places || [])];
   const parts = [
     describeRequest({
       contract: c.contract,
@@ -219,6 +262,14 @@ export async function searchByCriteria(c: ChatCriteria, limit = 30): Promise<{ t
   if (municipi.length) loc.push({ comune: 'Roma', municipio: { in: municipi } });
   if (omiZones.length) loc.push({ comune: 'Roma', omiZone: { in: omiZones } });
   for (const z of c.zones) loc.push({ quartiere: { contains: z, mode: 'insensitive' } }, { comune: { equals: z, mode: 'insensitive' } }, { zona: { contains: z, mode: 'insensitive' } });
+  for (const pl of c.places || [])
+    loc.push(
+      { comune: { contains: pl, mode: 'insensitive' } },
+      { quartiere: { contains: pl, mode: 'insensitive' } },
+      { zona: { contains: pl, mode: 'insensitive' } },
+      { title: { contains: pl, mode: 'insensitive' } },
+      { description: { contains: pl, mode: 'insensitive' } }
+    );
   if (loc.length) and.push({ OR: loc });
   if (c.maxSqm) and.push({ surfaceSqm: { lte: c.maxSqm } });
   const featureFilter: Record<string, boolean> = {};

@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     if (!text) return NextResponse.json({ error: 'Scrivi cosa cerchi' }, { status: 400 });
     const { criteria, understood, leftover } = await interpret(text, body.previous ?? null);
     const summary = describe(criteria);
-    const empty = !criteria.maxBudget && !criteria.minBudget && !criteria.propertyTypes.length && !criteria.zones.length && !criteria.areas.length && !criteria.streets.length && !criteria.mustHave.length && !criteria.minRooms && !criteria.minSqm && !criteria.maxSqm;
+    const empty = !criteria.maxBudget && !criteria.minBudget && !criteria.propertyTypes.length && !criteria.zones.length && !criteria.places?.length && !criteria.areas.length && !criteria.streets.length && !criteria.mustHave.length && !criteria.minRooms && !criteria.minSqm && !criteria.maxSqm;
     if (empty)
       return NextResponse.json({
         criteria,
