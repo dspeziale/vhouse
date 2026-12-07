@@ -143,27 +143,67 @@ export function urlSlugText(urls: (string | null | undefined)[]): string {
  */
 const LOCALITY_STOP = new Set(['roma', 'centro', 'zona', 'villa', 'parco', 'monte', 'ponte', 'porta', 'torre', 'santa', 'casal', 'borgo', 'centro storico']);
 let localityCache: Map<string, string> | null = null;
+const kmBetween = (a: [number, number], b: [number, number]) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 83);
 function localities(): Map<string, string> {
   if (localityCache) return localityCache;
   const d = data();
-  const byName = new Map<string, Set<string>>();
-  const add = (name: string, code: string | null) => {
-    const n = normText(name);
-    if (!code || n.length < 5 || LOCALITY_STOP.has(n) || d.streets[n] || d.multi[n]) return;
-    (byName.get(n) || byName.set(n, new Set()).get(n)!).add(code);
+  const usable = (n: string) => n.length >= 5 && !LOCALITY_STOP.has(n) && !d.streets[n] && !d.multi[n];
+  // "La Giustiniana" vale anche come "Giustiniana"
+  const variants = (n: string) => {
+    const bare = n.replace(/^(la|il|lo|le|gli|i|l) /, '');
+    return bare !== n && usable(bare) ? [n, bare] : [n];
   };
+  // 1) denominazioni delle zone OMI: "CASAL BERTONE-PORTONACCIO" → "casal bertone", "portonaccio"
+  const fromZones = new Map<string, Set<string>>();
   for (const z of d.zones) {
     if (!z.name) continue;
-    for (const part of z.name.split('(')[0].split(/ - | E |\//)) add(part, z.code);
+    for (const part of z.name.split('(')[0].split(/\s*-\s*| E |\//)) {
+      const n0 = normText(part);
+      if (usable(n0)) for (const n of variants(n0)) (fromZones.get(n) || fromZones.set(n, new Set()).get(n)!).add(z.code);
+    }
   }
+  // 2) località OpenStreetMap: valgono solo per i nomi che non sono già una zona OMI, e non se c'è un quartiere di Roma
+  //    con lo stesso nome lontano dal punto (il "Portonaccio" di Veio non è il Portonaccio di Roma)
+  const romaZone = new Map(Object.entries(GEO_ZONE).map(([k, v]) => [normText(k), v]));
+  const fromPlaces = new Map<string, Set<string>>();
   try {
     const pl = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src', 'data', 'roma-localita.json'), 'utf8')) as { places: [string, number, number][] };
-    for (const [name, lat, lon] of pl.places) add(name, omiZoneAt(lat, lon));
+    for (const [name, lat, lon] of pl.places) {
+      const n0 = normText(name);
+      if (!usable(n0)) continue;
+      const code = omiZoneAt(lat, lon);
+      if (!code) continue;
+      for (const n of variants(n0)) {
+        if (fromZones.has(n)) continue;
+        const rz = romaZone.get(n);
+        if (rz && kmBetween(rz, [lat, lon]) > 3) continue;
+        (fromPlaces.get(n) || fromPlaces.set(n, new Set()).get(n)!).add(code);
+      }
+    }
   } catch {
     // file assente: solo i nomi delle zone OMI
   }
-  localityCache = new Map([...byName].filter(([, set]) => set.size === 1).map(([n, set]) => [n, [...set][0]]));
+  localityCache = new Map(
+    [...fromZones, ...fromPlaces].filter(([, set]) => set.size === 1).map(([n, set]) => [n, [...set][0]] as [string, string])
+  );
   return localityCache;
+}
+
+/** Centro approssimativo di una zona OMI di Roma (dal riquadro). */
+function zoneCenter(code: string): [number, number] | null {
+  const z = getOmiZone(code);
+  const b = z?.bbox;
+  if (!b || b.length < 4) return null;
+  // riquadro [minLon, minLat, maxLon, maxLat]
+  return [(b[1] + b[3]) / 2, (b[0] + b[2]) / 2];
+}
+
+/** La zona trovata dal nome di località è coerente con il quartiere dell'annuncio? (entro 5 km dal suo centro) */
+function nearQuartiere(code: string, quartiere: string | null | undefined): boolean {
+  if (!quartiere) return true;
+  const q = GEO_ZONE[quartiere] || Object.entries(GEO_ZONE).find(([k]) => normText(k) === normText(quartiere))?.[1];
+  const c = zoneCenter(code);
+  return !q || !c || kmBetween(q, c) <= 5;
 }
 
 /** Zone OMI delle località citate nel testo (in ordine di apparizione, senza ripetizioni). */
@@ -221,11 +261,13 @@ export function guessOmiZone(p: {
     if (code) return { code, source: 'COORDINATE' };
   }
   // 4) località citata: prima nel titolo, poi nel quartiere dell'annuncio, poi in descrizione e link (lì solo se tutte le località indicano la stessa zona)
-  const inTitle = localityZonesIn(p.title);
+  // (scartando le zone lontane dal quartiere dell'annuncio: un nome di località omonimo altrove porterebbe fuori strada)
+  const near = (codes: string[]) => codes.filter((c) => nearQuartiere(c, p.quartiere));
+  const inTitle = near(localityZonesIn(p.title));
   if (inTitle.length) return { code: inTitle[0], source: 'LOCALITA' };
-  const inQuartiere = localityZonesIn(p.quartiere);
+  const inQuartiere = near(localityZonesIn(p.quartiere));
   if (inQuartiere.length === 1) return { code: inQuartiere[0], source: 'LOCALITA' };
-  const inText = localityZonesIn(`${p.description || ''} . ${slug}`);
+  const inText = near(localityZonesIn(`${p.description || ''} . ${slug}`));
   if (inText.length === 1) return { code: inText[0], source: 'LOCALITA' };
   return null;
 }
@@ -256,6 +298,11 @@ export async function assignOmiZones(onlyIds?: string[]): Promise<{ checked: num
     const g = guessOmiZone({ ...p, urls: p.listings.map((l) => l.originalUrl) });
     if (!g) {
       out.none++;
+      // la zona era stata dedotta da un nome di località che ora non regge più (es. località omonima lontana): meglio nessuna zona che una sbagliata
+      if (p.omiZone && p.omiZoneSource === 'LOCALITA') {
+        await prisma.property.update({ where: { id: p.id }, data: { omiZone: null, omiZoneSource: null } });
+        out.changed++;
+      }
       continue;
     }
     out.assigned++;
