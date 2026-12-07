@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   Search,
+  MessageSquareText,
   Radar,
   Map as MapIcon,
   BarChart3,
@@ -68,6 +69,7 @@ const NAV_GROUPS: NavGroup[] = [
     tone: 'teal',
     items: [
       { href: '/ricerca', label: 'Ricerca immobili', icon: Search },
+      { href: '/cerca', label: 'Cerca a parole', icon: MessageSquareText },
       { href: '/affari', label: 'Affari', icon: BadgePercent },
       { href: '/eredita', label: 'Eredità giacenti', icon: Scale },
       { href: '/npl', label: 'Crediti NPL', icon: Banknote },
