@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Phone, Repeat, Search, UserRound, Undo2 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import Pager, { usePaged } from '@/components/Pager';
+import { Badge, KeyFactsInline, ZoneLine, eur as euro } from '@/components/PropertyFacts';
+import { TYPE_LABEL } from '@/components/PropertyFilters';
 
 interface Item {
   id: string;
@@ -13,6 +15,10 @@ interface Item {
   surfaceSqm: number;
   comune: string;
   quartiere: string | null;
+  omiZone?: string | null;
+  rooms?: number | null;
+  pricePerSqm?: number | null;
+  propertyType?: string;
   contractType: 'VENDITA' | 'AFFITTO';
   advertiserType: 'AGENZIA' | 'PRIVATO';
   advertiserName: string | null;
@@ -35,7 +41,6 @@ interface Data {
   days: number;
 }
 
-const eur = (n: number) => `${n.toLocaleString('it-IT')} €`;
 const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString('it-IT', { day: '2-digit', month: 'short' }) : '—');
 
 function Row({ p, relist }: { p: Item; relist?: boolean }) {
@@ -51,11 +56,19 @@ function Row({ p, relist }: { p: Item; relist?: boolean }) {
         <Link href={`/immobili/${p.id}`} className="line-clamp-1 text-sm font-semibold text-[#0B192C] hover:underline">
           {p.title}
         </Link>
-        <div className="mt-0.5 text-xs text-slate-600">
-          {p.quartiere ? `${p.quartiere}, ` : ''}
-          {p.comune} · {p.surfaceSqm} m² · {eur(p.price)}
-          {p.contractType === 'AFFITTO' ? '/mese' : ''}
-          {p.dropPct > 0 && <span className="ml-1 font-semibold text-rose-600">(−{p.dropPct}% da {eur(p.firstPrice)})</span>}
+        <div className="mt-0.5 flex flex-wrap items-center gap-1">
+          {p.propertyType && <Badge>{TYPE_LABEL[p.propertyType] || p.propertyType}</Badge>}
+          {p.contractType === 'AFFITTO' && <Badge tone="indigo">Affitto</Badge>}
+          {p.advertiserType === 'PRIVATO' && <Badge tone="violet">Privato</Badge>}
+          {p.dropPct > 0 && <Badge tone="rose">−{p.dropPct}% da {euro(p.firstPrice)}</Badge>}
+        </div>
+        <ZoneLine quartiere={p.quartiere} comune={p.comune} omiZone={p.omiZone} className="mt-0.5" />
+        <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+          <span className="text-sm font-extrabold tabular-nums text-[#0B192C]">
+            {euro(p.price)}
+            {p.contractType === 'AFFITTO' ? '/mese' : ''}
+          </span>
+          <KeyFactsInline surfaceSqm={p.surfaceSqm} price={p.price} pricePerSqm={p.pricePerSqm} rooms={p.rooms} contractType={p.contractType} />
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
           {relist ? (

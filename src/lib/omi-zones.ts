@@ -66,6 +66,13 @@ function data(): OmiData {
 
 export const omiSemester = () => data().semester;
 
+/** Codice zona OMI → denominazione leggibile (per le schede immobile). */
+export function omiZoneLabels(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const z of data().zones) out[z.code] = (z.name || z.quartiere || '').replace(/\s+/g, ' ').trim();
+  return out;
+}
+
 export function getOmiZone(code: string | null | undefined): OmiZone | null {
   if (!code) return null;
   return data().zones.find((z) => z.code === code) ?? null;

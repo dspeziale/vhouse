@@ -8,6 +8,7 @@ import PropertyPhoto from '@/components/PropertyPhoto';
 import Pager, { usePaged } from '@/components/Pager';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import type { Deal } from '@/lib/deals';
+import { Badge, KeyFactsInline, PriceTag, ZoneLine } from '@/components/PropertyFacts';
 
 type Kind = 'tutti' | 'mercato' | 'aste' | 'privati' | 'ribassati' | 'nuovi';
 
@@ -278,7 +279,6 @@ export default function AffariPage() {
 function DealCard({ d }: { d: Deal }) {
   const v = VERDICT[d.verdict];
   const TypeIcon = TYPE_ICON[d.propertyType] || Home;
-  const place = d.quartiere ? `${d.quartiere}, ${d.comune}` : d.comune;
   const off = Math.abs(Math.round(d.discountPct));
   return (
     <article className={`flex flex-col overflow-hidden rounded-2xl border bg-white ${v.ring}`}>
@@ -290,9 +290,16 @@ function DealCard({ d }: { d: Deal }) {
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-1">
             <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${v.tone}`}>{v.label}</span>
-            {d.kind === 'ASTA' && <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800"><Gavel className="h-3 w-3" /> Asta</span>}
-            {d.kind === 'PREASTA' && <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-orange-800">Preasta</span>}
-            {d.isPrivate && <span className="rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Privato</span>}
+            <Badge>
+              <TypeIcon className="h-3 w-3" /> {TYPE_LABEL[d.propertyType] || d.propertyType}
+            </Badge>
+            {d.kind === 'ASTA' && (
+              <Badge tone="amber">
+                <Gavel className="h-3 w-3" /> Asta
+              </Badge>
+            )}
+            {d.kind === 'PREASTA' && <Badge tone="orange">Preasta</Badge>}
+            {d.isPrivate && <Badge tone="violet">Privato</Badge>}
             {d.bait?.level === 'ALTO' && (
               <span className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
                 <AlertTriangle className="h-3 w-3" /> Possibile specchietto
@@ -303,14 +310,12 @@ function DealCard({ d }: { d: Deal }) {
           <Link href={`/immobili/${d.id}`} className="line-clamp-2 text-sm font-bold text-slate-900 hover:text-teal-700">
             {d.title}
           </Link>
-          <div className="mt-0.5 truncate text-xs text-slate-500">
-            {place} · {TYPE_LABEL[d.propertyType] || d.propertyType} · {d.surfaceSqm} mq{d.rooms ? ` · ${d.rooms} locali` : ''}
+          <ZoneLine quartiere={d.quartiere} comune={d.comune} omiZone={d.omiZone} className="mt-0.5" />
+          <div className="mt-0.5">
+            <KeyFactsInline surfaceSqm={d.surfaceSqm} price={d.price} pricePerSqm={d.pricePerSqm} rooms={d.rooms} />
           </div>
           <div className="mt-2 flex flex-wrap items-end gap-x-4 gap-y-1">
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{d.kind === 'ASTA' ? 'Prezzo base' : 'Prezzo'}</div>
-              <div className="text-lg font-extrabold tabular-nums text-slate-900">{eur(d.price)}</div>
-            </div>
+            <PriceTag price={d.price} auction={d.kind === 'ASTA'} />
             {d.value && (
               <div>
                 <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Valore stimato</div>

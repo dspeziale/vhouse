@@ -38,6 +38,7 @@ export const MATCH_PROPERTY_SELECT = {
   advertiserType: true,
   advertiserPhone: true,
   zoneDeviationPct: true,
+  omiZone: true,
   latestScore: true,
   createdAt: true,
   images: true,

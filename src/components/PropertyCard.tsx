@@ -1,10 +1,12 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { Bookmark, Building2, Clock, FileText, Gavel, MapPin, Phone, Sparkles, TrendingDown } from 'lucide-react';
+import { Bookmark, Building2, Clock, FileText, Gavel, Phone, Sparkles, TrendingDown } from 'lucide-react';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import PropertyPhoto from '@/components/PropertyPhoto';
 import { isBareOwnership } from '@/lib/bare-ownership';
+import { DeviationBadge, KeyFacts, PriceTag, ZoneLine } from '@/components/PropertyFacts';
 
 const CALL_LABEL: Record<string, string> = {
   DA_CONTATTARE: 'Da contattare',
@@ -34,26 +36,27 @@ export interface PropertyItem {
   propertyType: string;
   price: number;
   surfaceSqm: number;
-  pricePerSqm: number;
+  pricePerSqm?: number | null;
   rooms: number | null;
   bathrooms?: number | null;
   bedrooms?: number | null;
   floor?: string | null;
-  condition: string;
+  condition?: string;
   comune: string;
-  municipio: string | null;
+  municipio?: string | null;
+  omiZone?: string | null;
   quartiere: string | null;
-  status: string;
-  daysOnMarket: number;
+  status?: string;
+  daysOnMarket?: number;
   images?: string[];
   contractType?: 'VENDITA' | 'AFFITTO';
   advertiserType?: 'AGENZIA' | 'PRIVATO';
   advertiserName?: string | null;
   advertiserPhone?: string | null;
   portal?: string | null;
-  createdAt: string;
-  isDemoData: boolean;
-  latestScore: number | null;
+  createdAt?: string;
+  isDemoData?: boolean;
+  latestScore?: number | null;
   zoneDeviationPct?: number | null;
   soldAt?: string | null;
   auctionDate?: string | null;
@@ -62,29 +65,29 @@ export interface PropertyItem {
   occupancy?: string | null;
   ownerContact?: { rating: string | null; callStatus: string | null; lastContactedAt: string | null; nextActivityAt: string | null } | null;
   zoneAvgSqm?: number | null;
-  aiAnalyses: Array<{ opportunityScore: number; deviationPct: number }>;
-  favorites: Array<{ id: string }>;
-  listings: Array<{ originalUrl?: string | null; source: { name: string }; contacts?: unknown[] | null; documents?: unknown[] | null }>;
+  aiAnalyses?: Array<{ opportunityScore: number; deviationPct: number }>;
+  favorites?: Array<{ id: string }>;
+  listings?: Array<{ originalUrl?: string | null; source?: { name: string }; contacts?: unknown[] | null; documents?: unknown[] | null }>;
 }
 
 /** Nome leggibile della fonte: il sito dell'annuncio, se c'è. */
-function sourceName(l?: { originalUrl?: string | null; source: { name: string } }): string {
+function sourceName(l?: { originalUrl?: string | null; source?: { name: string } }): string {
   if (!l) return 'Inserimento manuale';
   try {
     if (l.originalUrl) return new URL(l.originalUrl).hostname.replace(/^www\./, '');
   } catch {
     // URL non valido: si usa il nome della fonte
   }
-  return l.source.name;
+  return l.source?.name || 'Annuncio';
 }
 
 /** Anello con l'Opportunity Score. */
-export function ScoreRing({ score }: { score: number }) {
+export function ScoreRing({ score, title }: { score: number; title?: string }) {
   const r = 17;
   const c = 2 * Math.PI * r;
   const color = score >= 75 ? '#0d9488' : score >= 60 ? '#2dd4bf' : score >= 45 ? '#94a3b8' : '#cbd5e1';
   return (
-    <div className="relative h-12 w-12 shrink-0" title={`Opportunity Score ${score}/100`}>
+    <div className="relative h-12 w-12 shrink-0" title={title || `Opportunity Score ${score}/100`}>
       <svg viewBox="0 0 40 40" className="h-12 w-12 -rotate-90">
         <circle cx="20" cy="20" r={r} fill="none" stroke="#e2e8f0" strokeWidth="3.5" />
         <circle
@@ -108,26 +111,34 @@ export default function PropertyCard({
   now,
   onToggleFavorite,
   hideFavorite = false,
+  extra,
+  scoreOverride,
 }: {
   p: PropertyItem;
   now: number;
-  onToggleFavorite: (id: string) => void;
+  onToggleFavorite?: (id: string) => void;
   hideFavorite?: boolean;
+  /** indicatori in più della pagina (es. motivi di compatibilità nella ricerca a parole) */
+  extra?: ReactNode;
+  /** punteggio da mostrare nell'anello al posto dell'Opportunity Score (es. compatibilità) */
+  scoreOverride?: { value: number; title: string };
 }) {
-  const score = p.latestScore ?? p.aiAnalyses[0]?.opportunityScore ?? 0;
+  const aiAnalyses = p.aiAnalyses ?? [];
+  const listings = p.listings ?? [];
+  const score = scoreOverride?.value ?? p.latestScore ?? aiAnalyses[0]?.opportunityScore ?? 0;
   // media della zona quando c'è un riferimento di zona affidabile, altrimenti gli immobili simili del comune
   const zoneRef = p.zoneDeviationPct != null;
-  const dev = Math.round(zoneRef ? p.zoneDeviationPct! : (p.aiAnalyses[0]?.deviationPct ?? 0));
-  const isFav = p.favorites.length > 0;
+  const dev = Math.round(zoneRef ? p.zoneDeviationPct! : (aiAnalyses[0]?.deviationPct ?? 0));
+  const isFav = (p.favorites?.length ?? 0) > 0;
   const isAuction = p.title.startsWith('[ASTA]');
   const isPreAuction = p.title.startsWith('[PREASTA]');
   const isBare = isBareOwnership(p.title, p.description);
   const title = p.title.replace(/^\[(PRE)?ASTA\]\s*/, '');
-  const isNew = now > 0 && now - new Date(p.createdAt).getTime() < 7 * 86400000;
-  const docs = p.listings.reduce((n, l) => n + (l.documents?.length || 0), 0);
-  const hasContacts = p.listings.some((l) => (l.contacts?.length || 0) > 0);
+  const isNew = now > 0 && !!p.createdAt && now - new Date(p.createdAt).getTime() < 7 * 86400000;
+  const docs = listings.reduce((n, l) => n + (l.documents?.length || 0), 0);
+  const hasContacts = listings.some((l) => (l.contacts?.length || 0) > 0);
   const TypeIcon = TYPE_ICON[p.propertyType] || Building2;
-  const sourceLabel = p.portal ? `${p.portal} · privato` : sourceName(p.listings[0]);
+  const sourceLabel = p.portal ? `${p.portal} · privato` : sourceName(listings[0]);
   const isRent = p.contractType === 'AFFITTO';
   const isPrivate = p.advertiserType === 'PRIVATO';
 
@@ -216,52 +227,26 @@ export default function PropertyCard({
             >
               {title}
             </Link>
-            <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600" />
-              <span className="truncate">
-                {p.quartiere ? `${p.quartiere}, ${p.comune}` : p.comune}
-                {p.municipio ? ` · ${p.municipio}` : ''}
-              </span>
-            </p>
+            <ZoneLine quartiere={p.quartiere} comune={p.comune} municipio={p.municipio} omiZone={p.omiZone} className="mt-1" />
           </div>
-          <ScoreRing score={score} />
+          <ScoreRing score={score} title={scoreOverride?.title} />
         </div>
 
         <div className="mt-4 flex items-end justify-between gap-2">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{isAuction ? 'Prezzo base' : isRent ? 'Canone mensile' : 'Prezzo'}</p>
-            <p className="text-xl font-extrabold tabular-nums tracking-tight text-[#0B192C]">€{p.price.toLocaleString('it-IT')}</p>
-          </div>
-          {dev !== 0 && (
-            <span
-              className={`rounded-lg px-2 py-1 text-[11px] font-bold tabular-nums ${
-                dev < 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
-              }`}
-              title={
-                zoneRef
-                  ? `Prezzo al mq rispetto alla media della zona${p.zoneAvgSqm ? ` (€${p.zoneAvgSqm.toLocaleString('it-IT')}/mq)` : ''}`
-                  : 'Prezzo al mq rispetto agli immobili simili del comune (la zona non ha abbastanza dati)'
-              }
-            >
-              {dev > 0 ? '+' : ''}
-              {dev}% {zoneRef ? 'media zona' : 'vs simili'}
-            </span>
-          )}
+          <PriceTag price={p.price} contractType={p.contractType} auction={isAuction} />
+          <DeviationBadge
+            pct={dev}
+            reference={zoneRef ? 'media zona' : 'vs simili'}
+            title={
+              zoneRef
+                ? `Prezzo al mq rispetto alla media della zona${p.zoneAvgSqm ? ` (€${p.zoneAvgSqm.toLocaleString('it-IT')}/mq)` : ''}`
+                : 'Prezzo al mq rispetto agli immobili simili del comune (la zona non ha abbastanza dati)'
+            }
+          />
         </div>
 
-        <div className="mt-3 grid grid-cols-3 divide-x divide-slate-100 rounded-xl bg-slate-50 py-2 text-center">
-          <div>
-            <p className="text-sm font-bold tabular-nums text-slate-800">{p.surfaceSqm} mq</p>
-            <p className="text-[10px] text-slate-500">superficie</p>
-          </div>
-          <div>
-            <p className="text-sm font-bold tabular-nums text-slate-800">€{p.pricePerSqm.toLocaleString('it-IT')}</p>
-            <p className="text-[10px] text-slate-500">{isRent ? 'al mq/mese' : 'al mq'}</p>
-          </div>
-          <div>
-            <p className="text-sm font-bold tabular-nums text-slate-800">{p.rooms ?? '—'}</p>
-            <p className="text-[10px] text-slate-500">locali</p>
-          </div>
+        <div className="mt-3">
+          <KeyFacts surfaceSqm={p.surfaceSqm} price={p.price} pricePerSqm={p.pricePerSqm} rooms={p.rooms} contractType={p.contractType} />
         </div>
 
         {(p.bedrooms || p.bathrooms || p.floor) && (
@@ -271,6 +256,8 @@ export default function PropertyCard({
             {p.floor ? <span>piano {p.floor.toLowerCase()}</span> : null}
           </p>
         )}
+
+        {extra && <div className="relative z-10 mt-2">{extra}</div>}
 
         {(isPrivate || p.ownerContact) && (
           <div className="relative z-10 mt-3 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
@@ -303,7 +290,7 @@ export default function PropertyCard({
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="truncate font-semibold text-slate-600">{sourceLabel}</span>
-            {p.daysOnMarket > 0 && (
+            {(p.daysOnMarket ?? 0) > 0 && (
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3 w-3" /> {p.daysOnMarket} gg
               </span>
@@ -319,7 +306,7 @@ export default function PropertyCard({
               </span>
             )}
           </div>
-          {!hideFavorite && (
+          {!hideFavorite && onToggleFavorite && (
           <button
             onClick={() => onToggleFavorite(p.id)}
             className={`relative z-10 rounded-lg p-1.5 transition ${

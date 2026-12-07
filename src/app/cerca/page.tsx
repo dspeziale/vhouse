@@ -1,30 +1,33 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { Loader2, MessageSquareText, RotateCcw, Send } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ExternalLink, Globe, Loader2, MessageSquareText, RotateCcw, Send } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import Pager, { usePaged } from '@/components/Pager';
+import PropertyCard, { type PropertyItem } from '@/components/PropertyCard';
 
 interface Reason {
   tone: 'ok' | 'near' | 'no' | 'info';
   label: string;
 }
 interface Item {
-  property: {
-    id: string;
-    title: string;
-    price: number;
-    surfaceSqm: number;
-    rooms: number | null;
-    quartiere: string | null;
-    comune: string;
-    images: string[];
-    contractType: string;
-    advertiserType: string;
-  };
+  property: PropertyItem;
   score: number;
   reasons: Reason[];
+}
+interface Portal {
+  name: string;
+  url: string;
+}
+interface ScoutState {
+  id: string;
+  status: 'RUNNING' | 'DONE' | 'FAILED';
+  sites: { url: string; status: string; pages?: number; created?: number }[];
+  created: number;
+  total?: number;
+  relaxed?: boolean;
+  items?: Item[];
+  message?: string;
 }
 interface Answer {
   summary: string;
@@ -34,11 +37,14 @@ interface Answer {
   hint?: string;
   leftover?: string;
   criteria?: unknown;
+  scouting?: { id: string; sites: string[] } | null;
+  portals?: Portal[];
 }
 interface Msg {
   role: 'user' | 'bot';
   text: string;
   answer?: Answer;
+  scoutId?: string;
 }
 
 const EXAMPLES = [
@@ -48,7 +54,6 @@ const EXAMPLES = [
   'trilocale in affitto a Monteverde max 1300 euro',
 ];
 
-const eur = (n: number) => `€${Math.round(n).toLocaleString('it-IT')}`;
 const TONE: Record<Reason['tone'], string> = {
   ok: 'bg-emerald-50 text-emerald-700',
   near: 'bg-amber-50 text-amber-700',
@@ -56,48 +61,119 @@ const TONE: Record<Reason['tone'], string> = {
   info: 'bg-slate-100 text-slate-600',
 };
 
-function Results({ answer }: { answer: Answer }) {
-  const pg = usePaged(answer.items, 12);
-  if (!answer.items.length) return null;
+const host = (u: string) => {
+  try {
+    return new URL(u).hostname.replace(/^www\./, '');
+  } catch {
+    return u;
+  }
+};
+
+function Results({ items }: { items: Item[] }) {
+  const pg = usePaged(items, 12);
+  const [now] = useState(() => Date.now());
+  if (!items.length) return null;
   return (
     <div className="mt-3">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {pg.items.map(({ property: p, score, reasons }) => (
-          <Link key={p.id} href={`/immobili/${p.id}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:border-teal-300">
-            <div className="h-32 bg-slate-100">
-              {p.images?.[0] ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.images[0]} alt="" className="h-full w-full object-cover" loading="lazy" />
-              ) : null}
-            </div>
-            <div className="p-3">
-              <div className="flex items-start justify-between gap-2">
-                <p className="line-clamp-2 text-sm font-semibold text-slate-900 group-hover:text-teal-700">{p.title}</p>
-                <span className="shrink-0 rounded-lg bg-slate-900 px-1.5 py-0.5 text-[11px] font-bold text-white">{score}</span>
-              </div>
-              <p className="mt-1 text-sm font-bold text-slate-900">
-                {eur(p.price)}
-                {p.contractType === 'AFFITTO' ? '/mese' : ''}
-                <span className="ml-1 font-normal text-slate-500">
-                  · {p.surfaceSqm} m²{p.rooms ? ` · ${p.rooms} locali` : ''}
-                </span>
-              </p>
-              <p className="text-[11px] text-slate-500">
-                {[p.quartiere, p.comune].filter(Boolean).join(', ')}
-                {p.advertiserType === 'PRIVATO' ? ' · privato' : ''}
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {reasons.slice(0, 5).map((r) => (
+          <PropertyCard
+            key={p.id}
+            p={p}
+            now={now}
+            hideFavorite
+            scoreOverride={{ value: score, title: `Compatibilità con la ricerca: ${score}/100` }}
+            extra={
+              <div className="flex flex-wrap gap-1">
+                {reasons.slice(0, 6).map((r) => (
                   <span key={r.label} className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${TONE[r.tone]}`}>
                     {r.label}
                   </span>
                 ))}
               </div>
-            </div>
-          </Link>
+            }
+          />
         ))}
       </div>
       <Pager {...pg} />
+    </div>
+  );
+}
+
+/** Stato dello scouting su internet: siti visitati, annunci nuovi, poi i risultati. */
+function Scouting({ id, portals, onDone }: { id: string; portals?: Portal[]; onDone: (s: ScoutState) => void }) {
+  const [st, setSt] = useState<ScoutState | null>(null);
+  const [err, setErr] = useState('');
+  const doneRef = useRef(false);
+  useEffect(() => {
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      try {
+        const r = await fetch(`/api/cerca/scouting?id=${encodeURIComponent(id)}`);
+        const j = await r.json();
+        if (!alive) return;
+        if (!r.ok) {
+          setErr(j.error || 'Scouting non disponibile');
+          return;
+        }
+        setSt(j);
+        if (j.status !== 'RUNNING') {
+          if (!doneRef.current) {
+            doneRef.current = true;
+            onDone(j);
+          }
+          return;
+        }
+      } catch {
+        // rete: si riprova
+      }
+      timer = setTimeout(tick, 4000);
+    };
+    tick();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [id, onDone]);
+
+  return (
+    <div className="max-w-3xl rounded-2xl border border-teal-200 bg-teal-50/60 p-4 text-sm text-slate-800">
+      <p className="flex items-center gap-2 font-bold text-teal-900">
+        {st?.status === 'RUNNING' || !st ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
+        {st?.status === 'RUNNING' || !st ? 'Scouting su internet in corso…' : 'Scouting su internet'}
+      </p>
+      {err && <p className="mt-1 text-rose-700">{err}</p>}
+      {st && (
+        <ul className="mt-2 space-y-0.5 text-xs">
+          {st.sites.map((s) => (
+            <li key={s.url} className="flex items-center gap-2">
+              <span className={`h-2 w-2 rounded-full ${s.status === 'DONE' ? 'bg-emerald-500' : s.status === 'RUNNING' ? 'animate-pulse bg-teal-500' : s.status === 'FAILED' ? 'bg-rose-500' : 'bg-slate-300'}`} />
+              <span className="font-semibold">{host(s.url)}</span>
+              <span className="truncate text-slate-500">{s.url.replace(/^https?:\/\/[^/]+/, '')}</span>
+              {s.status === 'DONE' && (
+                <span className="ml-auto shrink-0 text-slate-600">
+                  {s.pages ?? 0} pagine · {s.created ?? 0} nuovi
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {st?.message && <p className="mt-2 font-semibold text-teal-900">{st.message}</p>}
+      <p className="mt-2 text-[11px] text-slate-500">
+        Visito solo i siti autorizzati (RE/MAX, Prelios, Engel &amp; Völkers…) rispettando robots.txt e i tempi tra una pagina e l’altra; gli annunci nuovi entrano in archivio.
+        Immobiliare.it, Idealista, Casa.it e Subito non si possono leggere in automatico: apri la loro ricerca qui sotto.
+      </p>
+      {portals?.length ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {portals.map((p) => (
+            <a key={p.name} href={p.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold hover:border-teal-400">
+              {p.name} <ExternalLink className="h-3 w-3" />
+            </a>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -133,8 +209,10 @@ export default function CercaPage() {
       setCriteria(j.criteria);
       const head = j.total
         ? `${j.relaxed ? 'Nessun immobile esatto: allargando un po’ prezzo e superficie ne ho trovati' : 'Ho trovato'} ${j.total} ${j.total === 1 ? 'immobile' : 'immobili'}${j.total > j.items.length ? ` (ti mostro i ${j.items.length} più compatibili)` : ''}.`
-        : 'Non ho trovato immobili con questi criteri. Prova ad allargare: un po’ più di budget, un’altra zona o meno caratteristiche obbligatorie.';
-      setMsgs((m) => [...m, { role: 'bot', text: `Cerco: ${j.summary}.\n${head}`, answer: j }]);
+        : j.scouting
+          ? 'In archivio non c’è nulla con questi criteri: ho lanciato subito uno scouting su internet sui siti autorizzati. Ti mostro i risultati appena finisce (di solito qualche minuto).'
+          : 'Non ho trovato immobili con questi criteri. Prova ad allargare: un po’ più di budget, un’altra zona o meno caratteristiche obbligatorie.';
+      setMsgs((m) => [...m, { role: 'bot', text: `Cerco: ${j.summary}.\n${head}`, answer: j, scoutId: j.scouting?.id }]);
     } catch {
       setMsgs((m) => [...m, { role: 'bot', text: 'Connessione non riuscita, riprova.' }]);
     } finally {
@@ -142,12 +220,25 @@ export default function CercaPage() {
     }
   }
 
+  const onScoutDone = useCallback((st: ScoutState) => {
+    setMsgs((m) => {
+      const i = m.findIndex((x) => x.scoutId === st.id);
+      if (i < 0) return m;
+      const prev = m[i].answer!;
+      const answer: Answer = { ...prev, total: st.total ?? 0, items: st.items ?? [], relaxed: !!st.relaxed };
+      const copy = [...m];
+      copy[i] = { ...m[i], answer };
+      return copy;
+    });
+  }, []);
+
   function reset() {
     setMsgs([]);
     setCriteria(null);
   }
 
-  const lastBot = [...msgs].reverse().find((m) => m.answer)?.answer;
+  const lastMsg = [...msgs].reverse().find((m) => m.answer);
+  const lastBot = lastMsg?.answer;
 
   return (
     <AppShell title="Cerca a parole" subtitle="Scrivi cosa cerchi come lo diresti a un collega">
@@ -182,7 +273,8 @@ export default function CercaPage() {
               <Loader2 className="h-4 w-4 animate-spin" /> Cerco…
             </div>
           )}
-          {lastBot && <Results key={msgs.length} answer={lastBot} />}
+          {lastMsg?.scoutId && <Scouting key={lastMsg.scoutId} id={lastMsg.scoutId} portals={lastBot?.portals} onDone={onScoutDone} />}
+          {lastBot && <Results key={`${msgs.length}-${lastBot.items.length}`} items={lastBot.items} />}
           <div ref={endRef} />
         </section>
 

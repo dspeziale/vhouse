@@ -6,7 +6,8 @@ import Pager, { usePaged } from '@/components/Pager';
 import PropertySearchLayout, { usePropertySearch } from '@/components/PropertySearchLayout';
 import { ScoreRing } from '@/components/PropertyCard';
 import { TYPE_LABEL } from '@/components/PropertyFilters';
-import { ArrowUpRight, CheckCircle2, Clock, FileText, Gavel, MapPin, Phone, ShieldAlert, TrendingDown } from 'lucide-react';
+import { DeviationBadge, KeyFactsInline, PriceTag, ZoneLine } from '@/components/PropertyFacts';
+import { ArrowUpRight, CheckCircle2, Clock, FileText, Gavel, Phone, ShieldAlert, TrendingDown } from 'lucide-react';
 
 interface RadarProperty {
   id: string;
@@ -16,6 +17,10 @@ interface RadarProperty {
   surfaceSqm: number;
   pricePerSqm: number;
   quartiere: string | null;
+  municipio?: string | null;
+  omiZone?: string | null;
+  rooms?: number | null;
+  contractType?: string;
   comune: string;
   status: string;
   daysOnMarket: number;
@@ -104,12 +109,9 @@ export default function OpportunityRadarPage() {
                       >
                         {p.title.replace(/^\[(PRE)?ASTA\]\s*/, '')}
                       </Link>
+                      <ZoneLine quartiere={p.quartiere} comune={p.comune} municipio={p.municipio} omiZone={p.omiZone} className="mt-1" />
                       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 text-teal-600" />
-                          {p.quartiere ? `${p.quartiere}, ${p.comune}` : p.comune}
-                        </span>
-                        <span>{p.surfaceSqm} mq</span>
+                        <KeyFactsInline surfaceSqm={p.surfaceSqm} price={p.price} pricePerSqm={p.pricePerSqm} rooms={p.rooms} contractType={p.contractType} />
                         {p.daysOnMarket > 0 && (
                           <span className="inline-flex items-center gap-1">
                             <Clock className="h-3 w-3" /> {p.daysOnMarket} gg online
@@ -141,22 +143,16 @@ export default function OpportunityRadarPage() {
 
                   <div className="flex shrink-0 items-end justify-between gap-4 border-t border-slate-100 pt-3 lg:w-56 lg:flex-col lg:items-end lg:border-t-0 lg:pt-0">
                     <div className="lg:text-right">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{isAuction ? 'Prezzo base' : 'Prezzo'}</p>
-                      <p className="text-xl font-extrabold tabular-nums tracking-tight text-[#0B192C]">€{p.price.toLocaleString('it-IT')}</p>
+                      <PriceTag price={p.price} contractType={p.contractType} auction={isAuction} />
                       {ai && (
                         <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
                           €{p.pricePerSqm.toLocaleString('it-IT')}/mq contro €{ai.zoneAvgAskingSqm.toLocaleString('it-IT')}/mq
                         </p>
                       )}
-                      {ai && ai.deviationPct !== 0 && (
-                        <span
-                          className={`mt-1.5 inline-block rounded-lg px-2 py-1 text-[11px] font-bold tabular-nums ${
-                            ai.deviationPct < 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {ai.deviationPct > 0 ? '+' : ''}
-                          {ai.deviationPct}% vs zona
-                        </span>
+                      {ai && (
+                        <div className="mt-1.5">
+                          <DeviationBadge pct={ai.deviationPct} title="Prezzo al mq rispetto alla media della zona" />
+                        </div>
                       )}
                     </div>
                     <span className="inline-flex items-center gap-1 rounded-xl bg-[#0B192C] px-3 py-2 text-xs font-bold text-white group-hover:bg-teal-700">

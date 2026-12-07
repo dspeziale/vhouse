@@ -43,6 +43,7 @@ export interface Deal {
   rooms: number | null;
   comune: string;
   quartiere: string | null;
+  omiZone: string | null;
   image: string | null;
   url: string | null;
   phone: string | null;
@@ -388,6 +389,7 @@ function evaluate(p: Row, v: Valuation | null, rot: Rotation, baitCtx: BaitConte
     rooms: p.rooms,
     comune: p.comune,
     quartiere: p.quartiere,
+    omiZone: p.omiZone,
     image: p.images?.[0] || null,
     url: p.listings[0]?.originalUrl || null,
     phone: p.advertiserPhone || p.otherPhones?.split(/[,;|]/)[0]?.trim() || null,
