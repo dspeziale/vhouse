@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { parseRequest, describeRequest, MUST_HAVE, type ParsedRequest } from '@/lib/client-request';
 import { scoreMatch, type BuyerCriteria, type MatchProperty, type MatchReason } from '@/lib/buyer-match';
 import { MATCH_PROPERTY_SELECT, zoneMunicipi, type MatchPropertyRow } from '@/lib/buyer-matching-service';
-import { omiZonesForStreet } from '@/lib/omi-zones';
+import { getOmiZone, omiZonesForStreet } from '@/lib/omi-zones';
 import { ROMA_PROVINCE_COMUNI, ROMA_ZONE } from '@/lib/connectors/listing-extract';
 import { ROMA_ZONES } from '@/lib/roma-zones';
 
@@ -227,6 +227,21 @@ export async function searchByCriteria(c: ChatCriteria, limit = 30): Promise<{ t
     if (f?.feature) featureFilter[f.feature] = true;
   }
 
+  // ricerca per strada: l'annuncio trovato solo per zona OMI deve avere un quartiere coerente con la zona
+  // (alcuni annunci hanno una zona OMI sbagliata, es. Portonaccio segnato in una zona della Cassia)
+  const zoneWords = new Set(
+    omiZones.flatMap((code) => {
+      const z = getOmiZone(code);
+      return strip(`${z?.quartiere || ''} ${z?.name || ''}`).split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+    })
+  );
+  const onTheStreet = (p: { omiZone: string | null; quartiere: string | null; municipio: string | null; comune: string; zona: string | null }) => {
+    if (!omiZones.length || !p.omiZone || !omiZones.includes(p.omiZone)) return true;
+    if (municipi.includes(p.municipio || '') || c.zones.some((z) => strip(`${p.quartiere} ${p.comune} ${p.zona}`).includes(strip(z)))) return true;
+    if (!p.quartiere) return true;
+    return strip(p.quartiere).split(/[^a-z0-9]+/).some((w) => w.length >= 4 && zoneWords.has(w));
+  };
+
   const run = async (strict: boolean) => {
     const w: Prisma.PropertyWhereInput = { ...where, AND: [...and] };
     // stretta: prezzo, superficie e dotazioni come richiesti; larga: tolleranze degli abbinamenti (prezzo +10%, ecc.)
@@ -235,7 +250,8 @@ export async function searchByCriteria(c: ChatCriteria, limit = 30): Promise<{ t
     if (c.minSqm) (w.AND as Prisma.PropertyWhereInput[]).push({ surfaceSqm: { gte: Math.floor(c.minSqm * (strict ? 1 : 0.9)) } });
     if (c.minRooms && strict) (w.AND as Prisma.PropertyWhereInput[]).push({ OR: [{ rooms: { gte: c.minRooms } }, { rooms: null }] });
     if (strict && Object.keys(featureFilter).length) (w.AND as Prisma.PropertyWhereInput[]).push({ features: featureFilter });
-    return prisma.property.findMany({ where: w, select: MATCH_PROPERTY_SELECT, orderBy: { createdAt: 'desc' }, take: 600 });
+    const found = await prisma.property.findMany({ where: w, select: { ...MATCH_PROPERTY_SELECT, omiZone: true }, orderBy: { createdAt: 'desc' }, take: 600 });
+    return found.filter(onTheStreet);
   };
 
   let rows = await run(true);
