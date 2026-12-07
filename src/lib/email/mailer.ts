@@ -1,7 +1,7 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 
 /**
- * Invio email con Gmail tramite "password per le app" (account Google con verifica in due passaggi):
+ * Invio email con Gmail (smtp.gmail.com, porta 587 con STARTTLS) tramite "password per le app" (account Google con verifica in due passaggi):
  *   GMAIL_USER=indirizzo@gmail.com
  *   GMAIL_APP_PASSWORD=abcd efgh ijkl mnop   (16 caratteri, gli spazi vengono ignorati)
  *   EMAIL_FROM_NAME=vHouse                    (facoltativo)
@@ -25,7 +25,7 @@ function readConfig(): MailConfig | null {
   const gPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
   if (gUser && gPass) {
     // Gmail riscrive comunque il mittente con l'account autenticato
-    return { host: 'smtp.gmail.com', port: 465, secure: true, user: gUser, pass: gPass, from: `"${name}" <${gUser}>`, provider: 'gmail' };
+    return { host: 'smtp.gmail.com', port: 587, secure: false, user: gUser, pass: gPass, from: `"${name}" <${gUser}>`, provider: 'gmail' };
   }
   const host = process.env.SMTP_HOST?.trim();
   const user = process.env.SMTP_USER?.trim();
@@ -39,7 +39,7 @@ function readConfig(): MailConfig | null {
   const iUser = process.env.IMAP_USER?.trim();
   const iPass = (process.env.IMAP_PASSWORD || process.env.SMTP_PASS)?.replace(/\s+/g, '');
   if (iUser && iPass) {
-    return { host: 'smtp.gmail.com', port: 465, secure: true, user: iUser, pass: iPass, from: `"${name}" <${iUser}>`, provider: 'gmail' };
+    return { host: 'smtp.gmail.com', port: 587, secure: false, user: iUser, pass: iPass, from: `"${name}" <${iUser}>`, provider: 'gmail' };
   }
   return null;
 }
@@ -65,6 +65,8 @@ function transport(c: MailConfig): Transporter {
         host: c.host,
         port: c.port,
         secure: c.secure,
+        // porta 587: connessione in chiaro che passa subito a TLS (STARTTLS), obbligatorio
+        requireTLS: !c.secure,
         auth: { user: c.user, pass: c.pass },
         pool: true,
         maxConnections: 2,
@@ -109,7 +111,7 @@ export function explainEmailError(err: unknown): string {
   const e = err as { code?: string; responseCode?: number; message?: string };
   if (e?.code === 'EAUTH' || e?.responseCode === 535)
     return 'Gmail ha rifiutato l’accesso: controlla GMAIL_USER e che GMAIL_APP_PASSWORD sia una password per le app (serve la verifica in due passaggi attiva).';
-  if (e?.code === 'ETIMEDOUT' || e?.code === 'ECONNECTION' || e?.code === 'ESOCKET') return 'Server di posta non raggiungibile (porta 465 bloccata o rete assente).';
+  if (e?.code === 'ETIMEDOUT' || e?.code === 'ECONNECTION' || e?.code === 'ESOCKET') return 'Server di posta non raggiungibile (porta 587 bloccata o rete assente).';
   if (e?.responseCode === 550 || e?.responseCode === 553) return 'Indirizzo del destinatario rifiutato.';
   if (e?.responseCode === 421 || e?.responseCode === 454) return 'Gmail ha limitato temporaneamente gli invii: riprova più tardi.';
   return e?.message || 'Invio non riuscito';
