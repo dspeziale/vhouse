@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Info, Landmark, Receipt } from 'lucide-react';
+import { Info, Landmark, Megaphone, Receipt } from 'lucide-react';
 import type { Valuation } from '@/lib/valuation';
 
 const eur = (n: number) => `€${Math.round(n).toLocaleString('it-IT')}`;
@@ -25,8 +25,10 @@ function DealBadge({ pct }: { pct: number }) {
 
 /** Valutazione OMI in euro (min–max e stima per caratteristiche) e prezzi reali dagli atti, con lo scostamento % del prezzo. */
 export default function ValuationStrip({ valuation }: { valuation: Valuation }) {
-  const { omi, sold, notes } = valuation;
-  if (!omi && !sold && !notes.length) return null;
+  const { omi, sold, asking, notes } = valuation;
+  if (!omi && !sold && !asking && !notes.length) return null;
+  const fromAds = omi?.source === 'ANNUNCI';
+  const bandLabel = fromAds ? 'da annunci' : 'OMI';
   return (
     <div className="mt-5 grid gap-3 lg:grid-cols-2">
       {omi ? (
@@ -34,7 +36,7 @@ export default function ValuationStrip({ valuation }: { valuation: Valuation }) 
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-teal-300">
-                <Landmark className="h-3 w-3" /> Valore OMI{omi.semester ? ` · ${omi.semester.replace('-S', ' sem. ')}` : ''}
+                <Landmark className="h-3 w-3" /> {fromAds ? 'Valore da annunci (manca l’OMI)' : 'Valore OMI'}{omi.semester ? ` · ${omi.semester.replace('-S', ' sem. ')}` : ''}
               </p>
               <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-white">{eur(omi.estimate)}</p>
               <p className="text-[11px] text-slate-400">
@@ -67,10 +69,10 @@ export default function ValuationStrip({ valuation }: { valuation: Valuation }) 
             </div>
             <div className="mt-1 flex justify-between text-[10px] tabular-nums text-slate-400">
               <span>
-                Minimo OMI <b className="text-slate-200">{eur(omi.min)}</b> ({eur(omi.minSqm)}/mq)
+                Minimo {bandLabel} <b className="text-slate-200">{eur(omi.min)}</b> ({eur(omi.minSqm)}/mq)
               </span>
               <span className="text-right">
-                Massimo OMI <b className="text-slate-200">{eur(omi.max)}</b> ({eur(omi.maxSqm)}/mq)
+                Massimo {bandLabel} <b className="text-slate-200">{eur(omi.max)}</b> ({eur(omi.maxSqm)}/mq)
               </span>
             </div>
           </div>
@@ -110,6 +112,24 @@ export default function ValuationStrip({ valuation }: { valuation: Valuation }) 
             </Link>
             .
           </p>
+        </div>
+      ) : null}
+
+      {asking ? (
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 lg:col-span-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-sky-300">
+                <Megaphone className="h-3 w-3" /> Quotazione da annunci{asking.reliable ? '' : ' · pochi annunci'}
+              </p>
+              <p className="mt-0.5 text-xl font-extrabold tabular-nums text-white">{eur(asking.estimate)}</p>
+              <p className="text-[11px] text-slate-400">
+                Richiesta mediana {eur(asking.medianSqm)}/mq su {asking.count} annunci ({asking.scope}; metà tra {eur(asking.p25Sqm)} e {eur(asking.p75Sqm)}/mq), meno il{' '}
+                {Math.round((1 - asking.ratio) * 100)}% di sconto medio tra richiesta e atti = {eur(asking.realSqm)}/mq
+              </p>
+            </div>
+            <DealBadge pct={asking.dealPct} />
+          </div>
         </div>
       ) : null}
 

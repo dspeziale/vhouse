@@ -65,6 +65,13 @@ export const DEFAULT_REFRESH_SEEDS = [
   // immobili da crediti deteriorati (NPL/UTP) in provincia di Roma: segnati come preasta
   'https://blinksre.prelios.com/re/tipologia-living/luogo-provincia-rm/contratto-vendita/',
   'https://blinksre.prelios.com/re/luogo-provincia-rm/contratto-vendita/',
+  // Roma città (richiesta del 07/12/2026) e resto del Lazio
+  'https://blinksre.prelios.com/re/luogo-roma/',
+  ...['fr', 'lt', 'ri', 'vt'].map((p) => `https://blinksre.prelios.com/re/luogo-provincia-${p}/contratto-vendita/`),
+  // resto del Lazio: capoluoghi e comuni principali su RE/MAX
+  ...['latina', 'frosinone', 'viterbo', 'rieti', 'aprilia', 'cisterna-di-latina', 'terracina', 'fondi', 'formia', 'sabaudia', 'gaeta', 'cassino', 'sora', 'alatri', 'anagni', 'ceccano', 'civita-castellana', 'tarquinia', 'montefiascone'].map(
+    (c) => `https://www.remax.it/vendita-appartamenti/${c}`
+  ),
   'https://www.case24.it/',
   'https://www.tecnorete.it/',
   'https://www.casadaprivato.it/',

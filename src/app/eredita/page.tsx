@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Gavel, Home, Info, Loader2, Mail, MapPin, Phone, Scale, Search, UserRound } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import Pager, { usePaged } from '@/components/Pager';
 
 interface Notice {
   id: string;
@@ -68,6 +69,8 @@ export default function EreditaPage() {
   const [qLive, setQLive] = useState('');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  // cambiare stato o note non fa tornare alla prima pagina
+  const pg = usePaged(data?.items, 25, `${kind}|${status}|${tribunale}|${q}`);
 
   useEffect(() => {
     const t = setTimeout(() => setQ(qLive), 350);
@@ -196,7 +199,7 @@ export default function EreditaPage() {
         )}
 
         <div className="grid gap-3">
-          {data?.items.map((n) => {
+          {pg.items.map((n) => {
             const k = KIND[n.kind];
             const expanded = open === n.id;
             return (
@@ -348,6 +351,7 @@ export default function EreditaPage() {
             );
           })}
         </div>
+        <Pager {...pg} />
         {data && data.total > data.items.length && <p className="text-center text-xs text-slate-500">Mostro le {data.items.length} più recenti su {data.total}: usa i filtri per restringere.</p>}
       </div>
     </AppShell>

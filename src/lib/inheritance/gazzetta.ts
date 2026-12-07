@@ -13,7 +13,7 @@ import { normalizePhone } from '@/lib/connectors/contact-extract';
 
 const BASE = 'https://www.gazzettaufficiale.it';
 const DELAY_MS = 2000;
-export const INHERITANCE_TRIBUNALI = /\b(ROMA|TIVOLI|VELLETRI|CIVITAVECCHIA)\b/i;
+export const INHERITANCE_TRIBUNALI = /\b(ROMA|TIVOLI|VELLETRI|CIVITAVECCHIA|LATINA|FROSINONE|CASSINO|VITERBO|RIETI)\b/i;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

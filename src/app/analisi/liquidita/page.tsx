@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Droplets, Loader2, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import Pager, { usePaged } from '@/components/Pager';
 
 interface Zone {
   zone: string;
@@ -45,6 +46,7 @@ export default function LiquiditaPage() {
       ),
     [zones, q, onlyReliable]
   );
+  const pg = usePaged(list);
 
   return (
     <AppShell title="Liquidità delle zone" subtitle="Quanto si vende rispetto a quanto è in vendita, zona per zona">
@@ -94,7 +96,7 @@ export default function LiquiditaPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {list.map((z) => (
+                {pg.items.map((z) => (
                   <tr key={z.zone} className="align-top">
                     <td className="px-3 py-2">
                       <div className="font-semibold text-slate-900">
@@ -115,6 +117,7 @@ export default function LiquiditaPage() {
                 ))}
               </tbody>
             </table>
+            <Pager {...pg} className="border-t border-slate-100 px-3" />
           </div>
         )}
       </div>

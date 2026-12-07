@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
+import Pager, { usePaged } from '@/components/Pager';
 import { PageHero, Panel, heroGhostBtn } from '@/components/crm/ui';
 import {
   ArrowUpRight,
@@ -149,7 +150,12 @@ export default function AlertPage() {
     return m;
   }, [notifications]);
   // le ultime 50 notifiche (limite dell'API)
-  const shown = notifications.filter((n) => (filter === 'unread' ? !n.isRead : filter === 'all' ? true : n.type === filter));
+  const shown = useMemo(
+    () => notifications.filter((n) => (filter === 'unread' ? !n.isRead : filter === 'all' ? true : n.type === filter)),
+    [notifications, filter]
+  );
+  // segnare come letta non fa tornare alla prima pagina
+  const pg = usePaged(shown, 25, filter);
 
   const views = [
     { value: 'unread', label: 'Da leggere', count: unread, icon: BellRing },
@@ -207,7 +213,7 @@ export default function AlertPage() {
                 )}
               </div>
             ) : (
-              shown.map((n) => {
+              pg.items.map((n) => {
                 const m = metaOf(n.type);
                 const body = (
                   <>
@@ -241,6 +247,7 @@ export default function AlertPage() {
                 );
               })
             )}
+            <Pager {...pg} />
           </div>
 
           <aside className="space-y-6 lg:sticky lg:top-20">

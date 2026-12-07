@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Phone, Repeat, Search, UserRound, Undo2 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import Pager, { usePaged } from '@/components/Pager';
 
 interface Item {
   id: string;
@@ -115,6 +116,10 @@ export default function RitiratiPage() {
   }, [qLive]);
 
   const list = tab === 'ritirati' ? data?.removed : data?.relisted;
+  // una paginazione per ciascuna lista: cambiando scheda si ritrova la pagina lasciata
+  const pgRemoved = usePaged(data?.removed);
+  const pgRelisted = usePaged(data?.relisted);
+  const pg = tab === 'ritirati' ? pgRemoved : pgRelisted;
 
   return (
     <AppShell title="Ritirati e ripubblicati" subtitle="Proprietari che non hanno venduto e annunci rimessi online per risalire nelle liste">
@@ -183,11 +188,14 @@ export default function RitiratiPage() {
         ) : !list?.length ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Nessun immobile in questo periodo.</div>
         ) : (
-          <ul className="grid gap-3 xl:grid-cols-2">
-            {list.map((p) => (
-              <Row key={p.id} p={p} relist={tab === 'ripubblicati'} />
-            ))}
-          </ul>
+          <>
+            <ul className="grid gap-3 xl:grid-cols-2">
+              {pg.items.map((p) => (
+                <Row key={p.id} p={p} relist={tab === 'ripubblicati'} />
+              ))}
+            </ul>
+            <Pager {...pg} />
+          </>
         )}
       </div>
     </AppShell>

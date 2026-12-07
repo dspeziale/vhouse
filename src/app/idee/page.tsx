@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Lightbulb, Loader2, Lock, MessageSquareReply, Pencil, Send, Trash2 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import Pager, { usePaged } from '@/components/Pager';
 import { IDEA_CATEGORIES, IDEA_PRIORITIES, IDEA_STATUSES } from '@/lib/ideas';
 
 interface Idea {
@@ -92,7 +93,12 @@ export default function IdeePage() {
     if (r.ok) void load();
   };
 
-  const items = (data?.items || []).filter((i) => filter === 'tutte' || !['IMPLEMENTATA', 'NON_FATTIBILE', 'SCARTATA'].includes(i.status));
+  const items = useMemo(
+    () => (data?.items || []).filter((i) => filter === 'tutte' || !['IMPLEMENTATA', 'NON_FATTIBILE', 'SCARTATA'].includes(i.status)),
+    [data, filter]
+  );
+  // rispondere o cambiare stato ricarica la lista ma non fa tornare alla prima pagina
+  const pg = usePaged(items, 20, filter);
   const count = (s: string) => (data?.items || []).filter((i) => i.status === s).length;
 
   return (
@@ -212,7 +218,7 @@ export default function IdeePage() {
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Nessuna idea {filter === 'aperte' ? 'da fare' : ''}.</div>
           ) : (
             <div className="space-y-3">
-              {items.map((i) => {
+              {pg.items.map((i) => {
                 const mine = i.authorEmail === data?.me.email.toLowerCase();
                 return (
                   <article key={i.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -279,6 +285,7 @@ export default function IdeePage() {
                   </article>
                 );
               })}
+              <Pager {...pg} />
             </div>
           )}
         </div>

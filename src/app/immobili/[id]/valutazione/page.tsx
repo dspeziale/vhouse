@@ -140,10 +140,12 @@ function ValutazioneContent() {
       )}
 
       {omi && (
-        <Step n={++n} title="Quotazione ufficiale OMI della zona">
+        <Step n={++n} title={omi.source === 'ANNUNCI' ? 'Forchetta di prezzo (dagli annunci: manca l’OMI)' : 'Quotazione ufficiale OMI della zona'}>
           <p>
-            L’Agenzia delle Entrate pubblica ogni semestre una forchetta di prezzo al m² per ogni zona.
-            {omi.zone ? ` Qui vale la zona ${omi.zone.code}${omi.zone.name ? ` (${omi.zone.name})` : ''}, tipologia ${omi.zone.tipo}` : ''}
+            {omi.source === 'ANNUNCI'
+              ? 'Per questa zona l’Agenzia delle Entrate non pubblica una quotazione: la forchetta è calcolata dai prezzi richiesti negli annunci (metà centrale), scontati come in media si sconta tra richiesta e atto.'
+              : 'L’Agenzia delle Entrate pubblica ogni semestre una forchetta di prezzo al m² per ogni zona.'}
+            {omi.zone && omi.source !== 'ANNUNCI' ? ` Qui vale la zona ${omi.zone.code}${omi.zone.name ? ` (${omi.zone.name})` : ''}, tipologia ${omi.zone.tipo}` : ''}
             {omi.semester ? `, semestre ${omi.semester}` : ''}.
           </p>
           <p>
@@ -192,6 +194,21 @@ function ValutazioneContent() {
           <p>
             {sqm(sold.medianSqm)} × {p.surfaceSqm} m² = <strong>{eur(sold.estimate)}</strong>. Il prezzo richiesto è <strong>{signed(sold.dealPct)}</strong>:{' '}
             <strong>{verdict(sold.dealPct)}</strong>.
+          </p>
+        </Step>
+      )}
+
+      {v?.asking && (
+        <Step n={++n} title="Quotazione da annunci">
+          <p>
+            Prezzo richiesto mediano negli annunci ({v.asking.scope}): <strong>{sqm(v.asking.medianSqm)}</strong> su {v.asking.count} annunci
+            {v.asking.reliable ? '' : ' (pochi: dato indicativo)'}. Di solito si paga meno di quanto si chiede: in media il {Math.round((1 - v.asking.ratio) * 100)}% in meno,
+            quindi <strong>{sqm(v.asking.realSqm)}</strong>.
+          </p>
+          <p>
+            {sqm(v.asking.realSqm)} × {p.surfaceSqm} m² = <strong>{eur(v.asking.estimate)}</strong>. Il prezzo richiesto è <strong>{signed(v.asking.dealPct)}</strong>:{' '}
+            <strong>{verdict(v.asking.dealPct)}</strong>.
+            {omi?.source === 'ANNUNCI' ? ' In questa zona manca la quotazione OMI, quindi la forchetta dei passi precedenti viene da qui.' : ''}
           </p>
         </Step>
       )}

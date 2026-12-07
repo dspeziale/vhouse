@@ -31,7 +31,7 @@ async function get(url: string): Promise<string> {
 }
 
 /** province coperte: Roma e le province delle regioni aperte */
-const AREA_PROVINCES = new Set(['RM', ...Object.entries(PROVINCE_BY_REGIONE).filter(([r]) => r !== 'Lazio').flatMap(([, p]) => p)]);
+const AREA_PROVINCES = new Set(['RM', ...Object.values(PROVINCE_BY_REGIONE).flat()]);
 const REGION_OF = new Map<string, string>([['RM', 'Lazio'], ...Object.entries(PROVINCE_BY_REGIONE).flatMap(([r, ps]) => ps.map((p) => [p, r] as [string, string]))]);
 
 export interface ParsedNpl {

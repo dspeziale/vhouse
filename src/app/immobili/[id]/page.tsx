@@ -10,6 +10,7 @@ import ListingDocumentsCard, { type ListingDocument } from '@/components/Listing
 import AuctionDetailsCard from '@/components/AuctionDetailsCard';
 import PropertyNav from '@/components/PropertyNav';
 import ValuationStrip from '@/components/ValuationStrip';
+import SendPropertyEmail from '@/components/SendPropertyEmail';
 import CustomFieldsPanel, { type CustomField } from '@/components/CustomFieldsPanel';
 import ZonePicker from '@/components/ZonePicker';
 import OwnerCallPanel, { type OwnerContactInfo } from '@/components/OwnerCallPanel';
@@ -646,6 +647,7 @@ function PropertyDetailContent() {
               >
                 <ThumbsDown className="h-4 w-4" /> Non interessante
               </button>
+              <SendPropertyEmail propertyId={property.id} title={property.title} url={property.listings.find((l) => l.originalUrl)?.originalUrl} />
             </div>
           </div>
         </section>

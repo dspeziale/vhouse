@@ -636,7 +636,7 @@ export async function crawlAuthorizedSite(rawUrl: string, options: CrawlOptions 
     }
   }
 
-  if (outOfArea > 0) warnings.push(`${outOfArea} immobili scartati perché fuori dalla provincia di Roma.`);
+  if (outOfArea > 0) warnings.push(`${outOfArea} immobili scartati perché fuori dalle aree coperte (Lazio e regioni aperte).`);
 
   return {
     blocked: Boolean(stopReason) && items.length === 0,

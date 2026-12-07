@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ArrowUpRight, BadgePercent, ExternalLink, Gavel, Handshake, Home, Landmark, Lightbulb, Loader2, Phone, RefreshCw, Repeat, Search, Sparkles, TrendingDown, User } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import PropertyPhoto from '@/components/PropertyPhoto';
+import Pager, { usePaged } from '@/components/Pager';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import type { Deal } from '@/lib/deals';
 
@@ -54,6 +55,7 @@ export default function AffariPage() {
   const [data, setData] = useState<Resp | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const pg = usePaged(data?.items);
 
   useEffect(() => {
     const t = setTimeout(() => setQ(qLive), 350);
@@ -257,11 +259,14 @@ export default function AffariPage() {
                 Nessun affare con questi filtri. Prova ad abbassare lo sconto minimo o ad allargare la zona.
               </div>
             ) : (
-              <div className={`grid gap-4 xl:grid-cols-2 ${loading ? 'opacity-60' : ''}`}>
-                {data.items.map((d) => (
-                  <DealCard key={d.id} d={d} />
-                ))}
-              </div>
+              <>
+                <div className={`grid gap-4 xl:grid-cols-2 ${loading ? 'opacity-60' : ''}`}>
+                  {pg.items.map((d) => (
+                    <DealCard key={d.id} d={d} />
+                  ))}
+                </div>
+                <Pager {...pg} />
+              </>
             )}
           </>
         )}

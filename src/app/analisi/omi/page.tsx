@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import DataTable, { type Column } from '@/components/DataTable';
+import AskingQuotesPanel from '@/components/AskingQuotesPanel';
 import { Modal, PageHero, Panel, heroGhostBtn, heroPrimaryBtn, inputCls, primaryBtn, secondaryBtn } from '@/components/crm/ui';
 import { omiSemesterLabel, omiSemesterOptions, parseEuro } from '@/lib/omi';
 import { ArrowLeft, ClipboardPaste, Info, Landmark, Save, Search } from 'lucide-react';
@@ -263,6 +264,8 @@ export default function OmiPage() {
             compravendita delle abitazioni civili in stato normale. Una zona con entrambi i campi vuoti perde la quotazione.
           </p>
         </Panel>
+
+        <AskingQuotesPanel />
       </div>
 
       {pasteOpen && (

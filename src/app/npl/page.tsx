@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ExternalLink, Landmark, Link2, Loader2, Lock, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import Pager, { usePaged } from '@/components/Pager';
 
 interface Asset {
   id: string;
@@ -58,6 +59,8 @@ export default function NplPage() {
   const [maxPrice, setMaxPrice] = useState('');
   const [qLive, setQLive] = useState('');
   const [q, setQ] = useState('');
+  // cambiare stato o note non fa tornare alla prima pagina
+  const pg = usePaged(data?.items, 24, `${provincia}|${tipo}|${status}|${maxPrice}|${q}`);
 
   useEffect(() => {
     const t = setTimeout(() => setQ(qLive), 350);
@@ -184,7 +187,7 @@ export default function NplPage() {
         )}
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {data?.items.map((a) => (
+          {pg.items.map((a) => (
             <article key={a.id} className={`flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ${a.status === 'SCARTATA' ? 'opacity-60' : ''}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -238,6 +241,7 @@ export default function NplPage() {
             </article>
           ))}
         </div>
+        <Pager {...pg} />
         {data && data.total > data.items.length && <p className="text-center text-xs text-slate-500">Mostro {data.items.length} su {data.total}: usa i filtri per restringere.</p>}
       </div>
     </AppShell>

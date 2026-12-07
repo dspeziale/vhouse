@@ -5,10 +5,13 @@ import AppShell from '@/components/AppShell';
 import PropertyCard, { type PropertyItem } from '@/components/PropertyCard';
 import PropertySearchLayout, { usePropertySearch } from '@/components/PropertySearchLayout';
 import { filtersToParams } from '@/components/PropertyFilters';
+import Pager, { usePaged } from '@/components/Pager';
 import { BellPlus, Plus, Upload, X } from 'lucide-react';
 
 export default function RicercaPage() {
   const search = usePropertySearch<PropertyItem>({});
+  // la pagina resta quella anche quando si aggiunge/toglie un preferito (ricarica la lista)
+  const pg = usePaged(search.items, 25, JSON.stringify(search.filters));
   const [showManualModal, setShowManualModal] = useState(false);
   const [showCsvModal, setShowCsvModal] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -70,11 +73,13 @@ export default function RicercaPage() {
           </>
         }
       >
+        <Pager {...pg} />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          {search.items.map((p) => (
+          {pg.items.map((p) => (
             <PropertyCard key={p.id} p={p} now={search.loadedAt} onToggleFavorite={toggleFavorite} />
           ))}
         </div>
+        <Pager {...pg} />
       </PropertySearchLayout>
 
       {showManualModal && (

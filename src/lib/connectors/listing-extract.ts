@@ -128,7 +128,7 @@ const OUTSIDE_CITIES = [
   'Torino', 'Milano', 'Genova', 'Bologna', 'Venezia', 'Verona', 'Padova', 'Brescia', 'Bergamo', 'Como', 'Varese', 'Novara', 'Monza',
   'Parma', 'Modena', 'Reggio Emilia', 'Rimini', 'Ferrara', 'Ravenna', 'Bari', 'Lecce', 'Taranto', 'Brindisi', 'Foggia', 'Palermo',
   'Catania', 'Messina', 'Siracusa', 'Cagliari', 'Sassari', 'Olbia', 'Ancona', 'Pesaro', 'Trento', 'Bolzano', 'Udine', 'Vicenza',
-  'Treviso', 'Frosinone', 'Viterbo', 'Rieti', 'Cosenza', 'Reggio Calabria', 'Potenza', 'Matera', 'Campobasso', 'Aosta',
+  'Treviso', 'Cosenza', 'Reggio Calabria', 'Potenza', 'Matera', 'Campobasso', 'Aosta',
   'La Spezia', 'Savona', 'Sanremo', 'Imperia', 'Alessandria', 'Cuneo', 'Asti', 'Lugano',
 ].sort((a, b) => b.length - a.length);
 

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
+import Pager, { usePaged } from '@/components/Pager';
 import PropertySearchLayout, { usePropertySearch } from '@/components/PropertySearchLayout';
 import { ScoreRing } from '@/components/PropertyCard';
 import { TYPE_LABEL } from '@/components/PropertyFilters';
@@ -42,6 +43,7 @@ const CONFIDENCE: Record<string, { label: string; tone: string }> = {
 export default function OpportunityRadarPage() {
   // parte dagli immobili con score 60+, ordinati dal migliore
   const search = usePropertySearch<RadarProperty>({ initial: { minScore: '60', sortBy: 'score_desc' }, extraQuery: 'limit=500' });
+  const pg = usePaged(search.items, 25, JSON.stringify(search.filters));
 
   return (
     <AppShell title="Opportunity Radar" subtitle="Gli immobili con il miglior rapporto tra prezzo richiesto e mercato di zona">
@@ -59,7 +61,7 @@ export default function OpportunityRadarPage() {
             </span>
           </div>
 
-          {search.items.map((p) => {
+          {pg.items.map((p) => {
             const ai = p.aiAnalyses[0];
             const score = p.latestScore ?? ai?.opportunityScore ?? 0;
             const isAuction = p.title.startsWith('[ASTA]');
@@ -165,6 +167,7 @@ export default function OpportunityRadarPage() {
               </article>
             );
           })}
+          <Pager {...pg} />
         </div>
       </PropertySearchLayout>
     </AppShell>

@@ -2,6 +2,7 @@ import type { Prisma, Property, PropertyFeature, Location } from '@prisma/client
 import { prisma } from './prisma';
 import { getOmiZone, omiSemester, omiZonesOfQuartiere } from './omi-zones';
 import { italiaOmiBand, italiaOmiSemester } from './geo/omi-italia';
+import { askingQuoteFor } from './asking-omi';
 
 /**
  * Valutazione in euro di un immobile in vendita, solo con regole:
@@ -35,6 +36,21 @@ export interface Valuation {
     estimate: number;
     dealPct: number;
     factors: ValuationFactor[];
+    /** OMI = quotazione ufficiale; ANNUNCI = zona senza quotazione OMI: forchetta calcolata dai prezzi richiesti */
+    source?: 'OMI' | 'ANNUNCI';
+  };
+  /** quotazione da annunci: prezzi richiesti nella zona (o nel comune), corretti per lo sconto medio richiesta → atti */
+  asking?: {
+    medianSqm: number;
+    realSqm: number;
+    p25Sqm: number;
+    p75Sqm: number;
+    count: number;
+    scope: string;
+    ratio: number;
+    reliable: boolean;
+    estimate: number;
+    dealPct: number;
   };
   sold?: {
     medianSqm: number;
@@ -180,9 +196,36 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
         : { code: '', name: `mediana delle zone centrali e semicentrali di ${p.comune}`, tipo: it.tipo };
     }
   }
-  const minSqm = band ? band[0] : romaLocation ? p.location?.omiMinSqm : null;
-  const maxSqm = band ? band[1] : romaLocation ? p.location?.omiMaxSqm : null;
-  const omiSemesterLabel = band ? semester : p.location?.omiSemester?.slice(0, 7) ?? null;
+  let minSqm = band ? band[0] : romaLocation ? p.location?.omiMinSqm : null;
+  let maxSqm = band ? band[1] : romaLocation ? p.location?.omiMaxSqm : null;
+  let omiSemesterLabel = band ? semester : p.location?.omiSemester?.slice(0, 7) ?? null;
+  let source: 'OMI' | 'ANNUNCI' = 'OMI';
+
+  // quotazione da annunci: terzo riferimento sempre, e forchetta di riserva dove l'OMI manca
+  const ask = await askingQuoteFor(p).catch(() => null);
+  if (ask) {
+    const estimate = round(ask.quote.realSqm * p.surfaceSqm);
+    v.asking = {
+      medianSqm: ask.quote.medianSqm,
+      realSqm: ask.quote.realSqm,
+      p25Sqm: ask.quote.p25Sqm,
+      p75Sqm: ask.quote.p75Sqm,
+      count: ask.quote.count,
+      scope: ask.scope,
+      ratio: ask.ratio,
+      reliable: ask.quote.reliable,
+      estimate,
+      dealPct: pct(p.price, estimate),
+    };
+  }
+  if (!(minSqm && maxSqm && maxSqm >= minSqm) && ask && ask.quote.maxSqm > ask.quote.minSqm) {
+    minSqm = ask.quote.minSqm;
+    maxSqm = ask.quote.maxSqm;
+    omiSemesterLabel = null;
+    source = 'ANNUNCI';
+    zoneInfo = { code: '', name: `calcolata da ${ask.quote.count} annunci (${ask.scope})`, tipo: 'Quotazione da annunci' };
+    v.notes.push(`Nessuna quotazione OMI per questa zona: la forchetta è calcolata dai prezzi richiesti negli annunci, scontati del ${Math.round((1 - ask.ratio) * 100)}% come in media tra richiesta e atti.`);
+  }
   if (minSqm && maxSqm && maxSqm >= minSqm) {
     const factors = omiFactors(p);
     // scaletta: dal minimo OMI, ogni caratteristica aggiunge un gradino verso il massimo
@@ -201,6 +244,7 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
       estimate,
       dealPct: pct(p.price, estimate),
       factors,
+      source,
     };
   } else {
     v.notes.push(

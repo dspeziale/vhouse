@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
+import Pager, { usePaged } from '@/components/Pager';
 import { Field, Modal, PageHero, Panel, heroPrimaryBtn, inputCls, primaryBtn, secondaryBtn } from '@/components/crm/ui';
 import {
   Ban,
@@ -248,6 +249,9 @@ export default function AgendaPage() {
   const openTasks = tasks.filter((t) => !t.isCompleted);
   const overdue = openTasks.filter((t) => t.dueDate && now && new Date(t.dueDate).getTime() < new Date(now).setHours(0, 0, 0, 0));
   const shownTasks = tasks.filter((t) => (taskFilter === 'open' ? !t.isCompleted : t.isCompleted));
+  // spuntare un'attività o cambiare stato a un appuntamento non fa tornare alla prima pagina
+  const pgTasks = usePaged(shownTasks, 20, taskFilter);
+  const pgPast = usePaged(past, 20, String(showPast));
 
   return (
     <AppShell title="Agenda" subtitle="Appuntamenti, visite e cose da fare">
@@ -306,9 +310,10 @@ export default function AgendaPage() {
                 </button>
                 {showPast && (
                   <div className="mt-3 space-y-2">
-                    {past.map((a) => (
+                    {pgPast.items.map((a) => (
                       <AppointmentRow key={a.id} a={a} muted onStatus={setStatus} />
                     ))}
+                    <Pager {...pgPast} />
                   </div>
                 )}
               </div>
@@ -369,7 +374,7 @@ export default function AgendaPage() {
               {shownTasks.length === 0 ? (
                 <p className="py-6 text-center text-xs text-slate-500">{taskFilter === 'open' ? 'Niente da fare: ottimo!' : 'Nessuna attività completata.'}</p>
               ) : (
-                shownTasks.map((t) => {
+                pgTasks.items.map((t) => {
                   const late = !t.isCompleted && overdue.includes(t);
                   return (
                     <button
@@ -394,6 +399,7 @@ export default function AgendaPage() {
                   );
                 })
               )}
+              <Pager {...pgTasks} />
             </div>
           </Panel>
         </div>

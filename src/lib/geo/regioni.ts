@@ -1,7 +1,7 @@
 import comuniData from '../../data/italia-comuni.json';
 
 /**
- * Comuni delle regioni aperte oltre a Roma e provincia: Toscana, Umbria, Abruzzo, Campania (elenco ISTAT).
+ * Comuni delle aree aperte oltre a Roma e provincia: resto del Lazio (FR, LT, RI, VT), Toscana, Umbria, Abruzzo, Campania (elenco ISTAT).
  * Ogni comune: nome, sigla provincia, regione, codice catastale, popolazione.
  */
 export interface ComuneInfo {
@@ -28,7 +28,8 @@ for (const c of EXTRA) {
   const list = (PROVINCE_BY_REGIONE[c.regione] ||= []);
   if (!list.includes(c.provincia)) list.push(c.provincia);
 }
-PROVINCE_BY_REGIONE.Lazio = ['RM'];
+// Lazio: Roma e provincia (elenco a parte) più Frosinone, Latina, Rieti e Viterbo dall'elenco dei comuni
+PROVINCE_BY_REGIONE.Lazio = ['RM', ...(PROVINCE_BY_REGIONE.Lazio || []).filter((p) => p !== 'RM')];
 
 export function extraComune(nome?: string | null): ComuneInfo | undefined {
   return nome ? BY_NAME.get(nome.toLowerCase()) : undefined;
@@ -44,13 +45,18 @@ export function areaOf(comune: string | null | undefined, romaProvince: readonly
 
 // nomi che sono anche parole comuni ("prato", "massa", "lettere", "vasto"…) o molto corti: valgono solo scritti con la maiuscola
 const CASE_SENSITIVE = new Set(
-  ['Prato', 'Massa', 'Vasto', 'Meta', 'Calci', 'Lettere', 'Rio', 'Ponte', 'Liberi', 'Tufo', 'Ocre', 'Lauro', 'Atri', 'Ari', 'Opi', 'Cesa', 'Buti', 'Zeri', 'Gioi', 'Stio'].concat(
+  ['Prato', 'Massa', 'Vasto', 'Meta', 'Calci', 'Lettere', 'Rio', 'Ponte', 'Liberi', 'Tufo', 'Ocre', 'Lauro', 'Atri', 'Ari', 'Opi', 'Cesa', 'Buti', 'Zeri', 'Gioi', 'Stio', 'Latina', 'Norma', 'Posta', 'Fondi', 'Marta', 'Acuto', 'Sora', 'Orte', 'Farnese', 'Canino', 'Supino', 'Piglio', 'Serrone', 'Esperia', 'Fumone'].concat(
     EXTRA.filter((c) => !/[\s'-]/.test(c.nome) && c.nome.length <= 4).map((c) => c.nome)
   )
 );
 
 // comuni che sono anche parole d'uso negli annunci ("quarto piano", "scala B", "parete", "marmo di Carrara", "ponte")
-const WORD_COMUNI = new Set(['Quarto', 'Scala', 'Parete', 'Ponte', 'Carrara', 'Lettere']);
+const WORD_COMUNI = new Set([
+  'Quarto', 'Scala', 'Parete', 'Ponte', 'Carrara', 'Lettere',
+  // Lazio fuori provincia di Roma: "a norma", "posta elettronica", "fondi", "acuto", "Palazzo Farnese", "Capodimonte" (Napoli)…
+  'Norma', 'Posta', 'Fondi', 'Marta', 'Acuto', 'Sora', 'Orte', 'Supino', 'Piglio', 'Serrone', 'Esperia', 'Fumone', 'Ripi', 'Canino', 'Farnese',
+  'Latera', 'Pofi', 'Pico', 'Arce', 'Cori', 'Itri', 'Nepi', 'Blera', 'Labro', 'Capodimonte', 'Patrica', 'Aquino', 'Cervaro', 'Ausonia', 'Atina',
+]);
 
 const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
