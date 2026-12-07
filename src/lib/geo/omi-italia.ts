@@ -3,7 +3,7 @@ import path from 'node:path';
 import { extraComune } from './regioni';
 
 /**
- * Zone OMI dei comuni della provincia di Roma (esclusa Roma città) e di Toscana, Umbria, Abruzzo e Campania (Agenzia delle Entrate, consultazione pubblica GEOPOI):
+ * Zone OMI dei comuni del Lazio (esclusa Roma città) e di Toscana, Umbria, Abruzzo e Campania (Agenzia delle Entrate, consultazione pubblica GEOPOI):
  * src/data/italia-omi.json, per codice catastale, con perimetri semplificati e quotazioni residenziali.
  * Letto dal disco alla prima richiesta (solo lato server).
  */
