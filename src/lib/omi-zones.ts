@@ -197,7 +197,7 @@ function localities(): Map<string, string> {
 }
 
 /** Centro approssimativo di una zona OMI di Roma (dal riquadro). */
-function zoneCenter(code: string): [number, number] | null {
+export function zoneCenter(code: string): [number, number] | null {
   const z = getOmiZone(code);
   const b = z?.bbox;
   if (!b || b.length < 4) return null;

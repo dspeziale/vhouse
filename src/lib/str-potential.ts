@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { getOmiZone } from '@/lib/omi-zones';
+import { getOmiZone, zoneCenter } from '@/lib/omi-zones';
 import { italiaOmiBand } from '@/lib/geo/omi-italia';
 import { GEO_ZONE } from '@/lib/connectors/geo-coords';
 import type { StrPotential, StrTier } from '@/lib/str-labels';
@@ -74,12 +74,16 @@ export interface StrInput {
   features?: { hasTerrace?: boolean; hasBalcony?: boolean; hasGarden?: boolean; hasElevator?: boolean; hasParking?: boolean; hasGarage?: boolean } | null;
 }
 
-/** Posizione dell'immobile: coordinate verificate, altrimenti centro del quartiere. */
+/**
+ * Posizione dell'immobile: coordinate verificate, altrimenti centro della zona OMI o del quartiere.
+ * Le coordinate non verificate no: spesso sono il centro di Roma messo d'ufficio.
+ */
 function positionOf(p: StrInput): [number, number] | null {
   if (p.latitude != null && p.longitude != null && p.isAddressVerified) return [p.latitude, p.longitude];
+  const z = p.omiZone ? zoneCenter(p.omiZone) : null;
+  if (z) return z;
   const q = p.quartiere ? GEO_ZONE[p.quartiere] || GEO_ZONE[Object.keys(GEO_ZONE).find((k) => norm(k) === norm(p.quartiere!)) || ''] : null;
   if (q) return [q[0], q[1]];
-  if (p.latitude != null && p.longitude != null) return [p.latitude, p.longitude];
   return null;
 }
 
