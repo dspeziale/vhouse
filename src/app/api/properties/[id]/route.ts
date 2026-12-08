@@ -4,6 +4,7 @@ import { setPropertyZone } from '@/lib/street-zones';
 import { valueProperty } from '@/lib/valuation';
 import { assessBait, baitContextFor } from '@/lib/bait';
 import { zoneLiquidity } from '@/lib/liquidity';
+import { strPotential } from '@/lib/str-potential';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
@@ -69,7 +70,9 @@ export async function GET(
         : null;
     // indice di liquidità della zona OMI (compravendite dell'anno ÷ immobili in vendita)
     const liquidity = property.omiZone ? ((await zoneLiquidity().catch(() => null))?.get(property.omiZone) ?? null) : null;
-    return NextResponse.json({ property, comparables, valuation, bait, liquidity });
+    // adatto a B&B / affitto breve? (stima a regole)
+    const str = await strPotential(property).catch(() => null);
+    return NextResponse.json({ property, comparables, valuation, bait, liquidity, str });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

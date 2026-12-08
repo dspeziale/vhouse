@@ -32,6 +32,7 @@ interface Data {
   types: Record<string, number>;
   scanned: number;
   lastSeen: string | null;
+  matchedCount?: number;
 }
 
 const STATUS: { value: Asset['status']; label: string; tone: string }[] = [
@@ -59,8 +60,9 @@ export default function NplPage() {
   const [maxPrice, setMaxPrice] = useState('');
   const [qLive, setQLive] = useState('');
   const [q, setQ] = useState('');
+  const [onlyMatched, setOnlyMatched] = useState(false);
   // cambiare stato o note non fa tornare alla prima pagina
-  const pg = usePaged(data?.items, 24, `${provincia}|${tipo}|${status}|${maxPrice}|${q}`);
+  const pg = usePaged(data?.items, 24, `${provincia}|${tipo}|${status}|${maxPrice}|${q}|${onlyMatched}`);
 
   useEffect(() => {
     const t = setTimeout(() => setQ(qLive), 350);
@@ -76,6 +78,7 @@ export default function NplPage() {
     if (status) p.set('status', status);
     if (maxPrice) p.set('maxPrice', maxPrice);
     if (q) p.set('q', q);
+    if (onlyMatched) p.set('matched', '1');
     try {
       const r = await fetch(`/api/npl?${p}`);
       if (!r.ok) throw new Error();
@@ -85,7 +88,7 @@ export default function NplPage() {
     } finally {
       setLoading(false);
     }
-  }, [provincia, tipo, status, maxPrice, q]);
+  }, [provincia, tipo, status, maxPrice, q, onlyMatched]);
 
   useEffect(() => {
     load();
@@ -163,6 +166,13 @@ export default function NplPage() {
             placeholder="Prezzo max €"
             className="w-28 rounded-full border border-slate-200 px-3 py-1.5 text-xs outline-none"
           />
+          <label
+            className={`inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${onlyMatched ? 'border-teal-400 bg-teal-50 text-teal-800' : 'border-slate-200 text-slate-700'}`}
+            title="Solo i crediti di cui ho riconosciuto l'immobile tra gli annunci di vHouse (stesso comune, tipologia e prezzo compatibile)"
+          >
+            <input type="checkbox" checked={onlyMatched} onChange={(e) => setOnlyMatched(e.target.checked)} className="h-3.5 w-3.5 accent-teal-600" />
+            Immobile trovato in vHouse{data?.matchedCount != null ? ` (${data.matchedCount})` : ''}
+          </label>
           <label className="ml-auto flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5">
             <Search className="h-3.5 w-3.5 text-slate-400" />
             <input value={qLive} onChange={(e) => setQLive(e.target.value)} placeholder="Comune" className="w-40 text-xs outline-none" />

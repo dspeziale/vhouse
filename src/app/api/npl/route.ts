@@ -14,21 +14,25 @@ export async function GET(req: Request) {
     const q = (url.searchParams.get('q') || '').trim();
     const maxPrice = Number(url.searchParams.get('maxPrice')) || 0;
     const all = url.searchParams.get('all') === 'true';
+    const onlyMatched = url.searchParams.get('matched') === '1';
 
     const where: Prisma.NplAssetWhereInput = { inArea: true, ...(all ? {} : { available: true }) };
     if (provincia) where.provincia = provincia;
     if (tipo) where.propertyType = tipo;
     if (status) where.status = status;
     if (maxPrice) where.price = { lte: maxPrice };
+    // solo i crediti di cui abbiamo riconosciuto l'immobile tra gli annunci di vHouse
+    if (onlyMatched) where.matchedPropertyId = { not: null };
     if (q) where.OR = [{ comune: { contains: q, mode: 'insensitive' } }, { title: { contains: q, mode: 'insensitive' } }];
 
-    const [rows, total, byProv, byType, totalAll, lastSeen] = await Promise.all([
+    const [rows, total, byProv, byType, totalAll, lastSeen, matchedCount] = await Promise.all([
       prisma.nplAsset.findMany({ where, orderBy: [{ provincia: 'asc' }, { price: 'asc' }], take: 300 }),
       prisma.nplAsset.count({ where }),
       prisma.nplAsset.groupBy({ by: ['provincia'], where: { inArea: true, available: true }, _count: true }),
       prisma.nplAsset.groupBy({ by: ['propertyType'], where: { inArea: true, available: true }, _count: true }),
       prisma.nplAsset.count(),
       prisma.nplAsset.aggregate({ _max: { lastSeenAt: true } }),
+      prisma.nplAsset.count({ where: { inArea: true, available: true, matchedPropertyId: { not: null } } }),
     ]);
     // provincia di Roma prima
     rows.sort((a, b) => Number(b.provincia === 'RM') - Number(a.provincia === 'RM'));
@@ -44,6 +48,7 @@ export async function GET(req: Request) {
       provinces: Object.fromEntries(byProv.map((p) => [p.provincia || '?', p._count])),
       types: Object.fromEntries(byType.map((t) => [t.propertyType || 'Altro', t._count])),
       scanned: totalAll,
+      matchedCount,
       lastSeen: lastSeen._max.lastSeenAt,
     });
   } catch (err) {

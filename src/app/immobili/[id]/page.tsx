@@ -10,6 +10,8 @@ import ListingDocumentsCard, { type ListingDocument } from '@/components/Listing
 import AuctionDetailsCard from '@/components/AuctionDetailsCard';
 import PropertyNav from '@/components/PropertyNav';
 import ValuationStrip from '@/components/ValuationStrip';
+import StrCard from '@/components/StrCard';
+import { STR_VERDICT, type StrPotential } from '@/lib/str-labels';
 import SendPropertyEmail from '@/components/SendPropertyEmail';
 import CustomFieldsPanel, { type CustomField } from '@/components/CustomFieldsPanel';
 import ZonePicker from '@/components/ZonePicker';
@@ -289,6 +291,7 @@ function PropertyDetailContent() {
   const [valuation, setValuation] = useState<Valuation | null>(null);
   const [bait, setBait] = useState<BaitRisk | null>(null);
   const [liquidity, setLiquidity] = useState<ZoneLiquidity | null>(null);
+  const [str, setStr] = useState<StrPotential | null>(null);
   const [zoneOpen, setZoneOpen] = useState(false);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
@@ -308,6 +311,7 @@ function PropertyDetailContent() {
           setValuation(data.valuation || null);
           setBait(data.bait || null);
           setLiquidity(data.liquidity || null);
+          setStr(data.str || null);
           setNotes(data.property?.privateNotes || '');
         }
         setLoading(false);
@@ -544,6 +548,12 @@ function PropertyDetailContent() {
 
             {/* liquidità della zona OMI e scheda di valutazione stampabile */}
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-300">
+              {str && (
+                <a href="#b-and-b" className="rounded-full border border-white/15 bg-white/5 px-3 py-1 hover:bg-white/10" title="Analisi B&B / affitto breve più sotto">
+                  {STR_VERDICT[str.verdict].label}
+                  {str.premiumPct !== null ? ` · ${str.premiumPct >= 0 ? '+' : ''}${str.premiumPct}% sull’affitto lungo` : ''}
+                </a>
+              )}
               {liquidity && (
                 <Link href="/analisi/liquidita" className="rounded-full border border-sky-300/30 bg-sky-500/10 px-3 py-1 hover:bg-sky-500/20" title={liquidity.note}>
                   {LIQUIDITY_LABEL[liquidity.level]}
@@ -683,6 +693,7 @@ function PropertyDetailContent() {
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Colonna principale */}
           <div className="min-w-0 space-y-6">
+            {str && <StrCard str={str} contractType={property.contractType} />}
             {auction && (
               <Card title="Dati dell’asta" icon={Gavel}>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
