@@ -4,6 +4,7 @@ import { logAudit } from '@/lib/audit';
 import { jobs, runCrawl, type CrawlJob } from '@/lib/connectors/crawl-runner';
 import { ListingChecker } from '@/lib/connectors/listing-check';
 import { ingestPropertiesForSource } from '@/lib/connectors/importer';
+import { closeDropDigest, openDropDigest } from '@/lib/price-drop-digest';
 import { fillMissingDetails } from '@/lib/connectors/fill-details';
 import { getAllowedDomains, hostMatches } from '@/lib/connectors/web-crawler';
 import { syncInheritances } from '@/lib/inheritance/gazzetta';
@@ -227,6 +228,24 @@ async function executeRefresh(
   // destinatario delle notifiche di ribasso: chi l'ha avviato, altrimenti il primo amministratore
   const notifyUserId =
     userId ?? (await prisma.user.findFirst({ where: { role: 'ADMIN', isActive: true }, select: { id: true } }))?.id;
+  // i ribassi di tutto l'aggiornamento partono in un'unica notifica alla fine
+  if (notifyUserId) openDropDigest(notifyUserId);
+  try {
+    return await executeRefreshSteps(runId, job, config, summary, progress, startedAt, notifyUserId);
+  } finally {
+    if (notifyUserId) await closeDropDigest(notifyUserId).catch((e) => console.error('[refresh] riepilogo ribassi', e));
+  }
+}
+
+async function executeRefreshSteps(
+  runId: string,
+  job: CrawlJob,
+  config: ReturnType<typeof getRefreshConfig>,
+  summary: RefreshSummary,
+  progress: (text: string) => Promise<unknown>,
+  startedAt: Date,
+  notifyUserId: string | undefined
+): Promise<RefreshSummary> {
 
   // 1. Ri-scansione delle fonti
   for (const [i, seed] of config.seeds.entries()) {

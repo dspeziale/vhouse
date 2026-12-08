@@ -12,6 +12,7 @@ import { cleanText, markAuctionTitle, ROMA_PROVINCE_COMUNI } from './listing-ext
 import { applyAuctionDetails, fillMissingDetails } from './fill-details';
 import { areaOf } from '@/lib/geo/regioni';
 import { notifyTeam } from '@/lib/team-notify';
+import { flushDropDigest, recordPriceDrop } from '@/lib/price-drop-digest';
 import { statusFromLabels, type ListingExtras } from './listing-extras';
 
 export interface ImportSummary {
@@ -181,17 +182,15 @@ export async function ingestPropertiesForSource(
             },
           });
 
-          if (changePct < 0 && notifyUserId) {
-            await prisma.notification.create({
-              data: {
-                userId: notifyUserId,
-                type: 'RIBASSO_PREZZO',
-                title: `Ribasso di prezzo (${changePct}%)`,
-                message: `${item.title} (${item.quartiere || item.comune}) è sceso a €${item.price.toLocaleString('it-IT')}`,
-                linkUrl: `/immobili/${existingListing.propertyId}`,
-              },
+          // ribassi raccolti in un unico riepilogo (non una notifica per ciascuno)
+          if (changePct < 0 && notifyUserId)
+            recordPriceDrop(notifyUserId, {
+              propertyId: existingListing.propertyId,
+              title: item.title,
+              where: item.quartiere || item.comune || '',
+              price: item.price,
+              changePct,
             });
-          }
           // prezzo cambiato: lo score va ricalcolato (es. un ribasso aumenta l'opportunità)
           await analyzePropertyOpportunity(existingListing.propertyId).catch((e) =>
             console.error('Ricalcolo score fallito:', e)
@@ -427,6 +426,8 @@ export async function ingestPropertiesForSource(
       errorCount: { increment: errors },
     },
   });
+  // import singolo: riepilogo dei ribassi subito (durante un aggiornamento completo parte alla fine)
+  if (notifyUserId) await flushDropDigest(notifyUserId).catch((e) => console.error('Riepilogo ribassi fallito:', e));
 
   return {
     fetched: items.length,
