@@ -53,7 +53,10 @@ export async function POST(req: Request) {
     if (!parsed.success) return NextResponse.json({ error: 'Dati non validi', details: parsed.error.flatten() }, { status: 400 });
 
     if ('finalize' in parsed.data) {
-      const m = await matchNewProperties(parsed.data.createdIds).catch(() => null);
+      // abbinamenti in background: con migliaia di immobili nuovi durano più del timeout della richiesta
+      const ids = parsed.data.createdIds;
+      void matchNewProperties(ids).catch((e) => console.error('[import] abbinamenti', e));
+      const m = { queued: ids.length };
       await logAudit({
         userId: session.userId,
         action: 'IMPORT_LISTINGS',

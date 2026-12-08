@@ -137,7 +137,9 @@ for (const f of files) {
     createdIds.push(...(d.createdIds || []));
     process.stdout.write(`\r  ${Math.min(i + CHUNK, rows.length)}/${rows.length} · nuovi ${tot.created} · aggiornati ${tot.updated} · uniti ${tot.merged} · scartati ${tot.skipped + tot.errors}`);
   }
-  await post({ finalize: true, createdIds, fileName: f, totals: tot });
+  // chiusura (abbinamenti con acquirenti e ricerche salvate): un suo errore non ferma l'import
+  await post({ finalize: true, createdIds, fileName: f, totals: tot }).catch((e) => console.error(`
+  chiusura non confermata (${e.message}): gli immobili sono comunque caricati`));
   fs.mkdirSync(DONE, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
   fs.renameSync(file, path.join(DONE, `${stamp}_${PREFIX ? PREFIX + '_' : ''}${f}`));
