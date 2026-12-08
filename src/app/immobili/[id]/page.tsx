@@ -27,6 +27,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowUpFromLine,
+  FileDown,
   Bath,
   BedDouble,
   Bookmark,
@@ -663,6 +664,20 @@ function PropertyDetailContent() {
               >
                 <ThumbsDown className="h-4 w-4" /> Non interessante
               </button>
+              <a
+                href={`/api/properties/${property.id}/pdf`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-white/10"
+                title="Scarica la scheda completa in PDF (documento interno, con contatti e note)"
+              >
+                <FileDown className="h-4 w-4" /> PDF completo
+              </a>
+              <a
+                href={`/api/properties/${property.id}/pdf?cliente=1`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-white/10"
+                title="Scheda da dare al cliente: senza contatti, score, note interne e link ai portali"
+              >
+                <FileDown className="h-4 w-4" /> PDF per il cliente
+              </a>
               <SendPropertyEmail propertyId={property.id} title={property.title} url={property.listings.find((l) => l.originalUrl)?.originalUrl} />
             </div>
           </div>
