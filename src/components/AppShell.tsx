@@ -19,7 +19,6 @@ import {
   LogOut,
   Menu,
   X,
-  Bot,
   Building2,
   Contact,
   Layers,
@@ -225,40 +224,90 @@ export default function AppShell({
     router.refresh();
   }
 
-  return (
-    <div className="min-h-screen flex text-slate-900">
-      {/* Mobile overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+  const badgeText = (n: number) => (n > 999 ? '999+' : String(n));
+  const initials = (user?.name || '?')
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  const ROLE: Record<string, string> = { ADMIN: 'Amministratore', AGENT: 'Agente', VIEWER: 'Consultazione' };
+  const iconBtn =
+    'relative grid h-9 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-300 transition hover:-translate-y-px hover:border-white/20 hover:bg-white/10 hover:text-white active:translate-y-0';
 
-      {/* Barra laterale: gruppi con sottomenu che si aprono e chiudono; su desktop riducibile a icone */}
+  return (
+    <div className="min-h-screen text-slate-900">
+      {/* Mobile overlay */}
+      {sidebarOpen && <div className="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs lg:hidden" onClick={() => setSidebarOpen(false)} />}
+
+      {/* Barra laterale staccata dalla pagina: fissa, a tutta altezza, scorre solo il menu */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 dark-island bg-gradient-to-b from-[#081428] via-[#071022] to-[#050b17] text-white transition-all duration-200 lg:static lg:translate-x-0 ${
-          compact ? 'lg:w-[76px]' : 'lg:w-64'
+        className={`dark-island fixed inset-y-0 left-0 z-40 flex w-72 flex-col overflow-hidden border-r border-white/10 bg-gradient-to-b from-[#0a1830]/95 via-[#081326]/95 to-[#060e1d]/95 text-white shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl transition-all duration-200 lg:inset-y-3 lg:left-3 lg:translate-x-0 lg:rounded-3xl lg:border ${
+          compact ? 'lg:w-[84px]' : 'lg:w-[264px]'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="relative flex items-center justify-between overflow-hidden border-b border-white/10 px-4 py-5">
-          <div className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-amber-300/15 blur-2xl" />
-          <div className="pointer-events-none absolute -right-8 top-2 h-20 w-20 rounded-full bg-teal-400/30 blur-2xl" />
-          <Link href="/" className="relative flex items-center gap-3">
+        <div className="pointer-events-none absolute -left-16 -top-16 h-44 w-44 rounded-full bg-teal-400/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 top-24 h-40 w-40 rounded-full bg-amber-300/10 blur-3xl" />
+
+        {/* marchio e riduzione */}
+        <div className={`relative flex items-center gap-2 px-4 pb-3 pt-4 ${compact ? 'lg:flex-col lg:px-2' : 'justify-between'}`}>
+          <Link href="/" className="flex min-w-0 items-center gap-3" title="Dashboard">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-300 via-teal-500 to-amber-300 shadow-lg shadow-teal-500/30">
-              <Building2 className="h-5 w-5 text-white" />
+              <Building2 className="h-5 w-5 text-[#04121f]" />
             </div>
-            <div className={`leading-tight ${compact ? 'lg:hidden' : ''}`}>
-              <span className="block bg-gradient-to-r from-teal-200 to-amber-200 bg-clip-text text-[11px] font-black uppercase tracking-[0.22em] text-transparent">vHouse</span>
-              <span className="block text-xs font-bold tracking-wide text-white">REAL ESTATE INTELLIGENCE</span>
+            <div className={`min-w-0 leading-tight ${compact ? 'lg:hidden' : ''}`}>
+              <span className="block bg-gradient-to-r from-teal-200 to-amber-200 bg-clip-text text-[15px] font-black tracking-[0.18em] text-transparent">vHOUSE</span>
+              <span className="block truncate text-[9.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">Real estate intelligence</span>
             </div>
           </Link>
-          <button onClick={() => setSidebarOpen(false)} className="text-slate-300 hover:text-white lg:hidden">
+          <button
+            onClick={toggleCompact}
+            title={compact ? 'Espandi il menu' : 'Riduci il menu a icone'}
+            className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-white lg:grid"
+          >
+            {compact ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+          </button>
+          <button onClick={() => setSidebarOpen(false)} className="grid h-8 w-8 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white lg:hidden" title="Chiudi">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        {/* utente, in alto: avatar, nome, ruolo e azioni rapide */}
+        <div className={`relative mx-3 mb-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3 ${compact ? 'lg:mx-2 lg:p-2' : ''}`}>
+          <div className={`flex items-center gap-3 ${compact ? 'lg:justify-center' : ''}`}>
+            <Link
+              href="/impostazioni"
+              title={user ? `${user.name} · ${user.email}` : 'Impostazioni'}
+              className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-teal-400 to-amber-300 text-sm font-black text-[#04121f] ring-2 ring-white/10"
+            >
+              {initials}
+              <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0a1830] bg-emerald-400" />
+            </Link>
+            <div className={`min-w-0 flex-1 ${compact ? 'lg:hidden' : ''}`}>
+              <p className="truncate text-sm font-bold text-white">{user?.name || '…'}</p>
+              <p className="truncate text-[11px] text-slate-400">{user ? `${ROLE[user.role] || user.role} · ${user.email}` : ''}</p>
+            </div>
+          </div>
+          <div className={`mt-3 grid gap-1.5 ${compact ? 'lg:mt-2 lg:grid-cols-1' : 'grid-cols-4'}`}>
+            <Link href="/alert" onClick={() => setSidebarOpen(false)} className={iconBtn} title="Notifiche e alert">
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 shadow">{badgeText(unreadCount)}</span>
+              )}
+            </Link>
+            <button onClick={() => setAiOpen(true)} className={iconBtn} title="Chiedi all'assistente AI">
+              <Sparkles className="h-4 w-4 text-teal-300" />
+            </button>
+            <Link href="/impostazioni" onClick={() => setSidebarOpen(false)} className={iconBtn} title="Impostazioni">
+              <Settings className="h-4 w-4" />
+            </Link>
+            <button onClick={handleLogout} disabled={loggingOut} className={`${iconBtn} hover:border-rose-300/30 hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-50`} title="Esci">
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <nav className="vh-scroll relative flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-2">
           {/* Dashboard: voce singola */}
           <Link
             href="/"
@@ -297,7 +346,7 @@ export default function AppShell({
                       <GroupIcon className="h-4 w-4" />
                     </span>
                     <span className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-white/90">{group.label}</span>
-                    {badge > 0 && !open && <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">{badge}</span>}
+                    {badge > 0 && !open && <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">{badgeText(badge)}</span>}
                   </span>
                   <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform duration-200 group-hover:text-white ${open ? 'rotate-0' : '-rotate-90'}`} />
                 </button>
@@ -326,7 +375,7 @@ export default function AppShell({
                             </span>
                             {item.href === '/alert' && unreadCount > 0 && (
                               <span className={`rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950 ${compact ? 'lg:absolute lg:-right-1 lg:-top-1' : ''}`}>
-                                {unreadCount}
+                                {badgeText(unreadCount)}
                               </span>
                             )}
                           </Link>
@@ -340,51 +389,14 @@ export default function AppShell({
           })}
         </nav>
 
-        <div className="space-y-2.5 border-t border-white/10 bg-black/20 p-3">
-          <button
-            onClick={toggleCompact}
-            title={compact ? 'Espandi il menu' : 'Riduci il menu a icone'}
-            className="hidden w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-[11px] font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white lg:flex"
-          >
-            {compact ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
-            <span className={compact ? 'lg:hidden' : ''}>Riduci menu</span>
-          </button>
-          <button
-            onClick={() => setAiOpen(true)}
-            title="Chiedi all'assistente AI"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 via-teal-300 to-amber-300 px-3 py-2.5 text-xs font-bold text-[#04121f] shadow-lg shadow-teal-500/25 transition hover:brightness-110"
-          >
-            <Sparkles className="h-3.5 w-3.5 shrink-0" />
-            <span className={compact ? 'lg:hidden' : ''}>Chiedi all&apos;assistente AI</span>
-          </button>
-
-          {user && (
-            <div className={`flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2 ${compact ? 'lg:justify-center lg:px-1' : ''}`}>
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-amber-400 text-[11px] font-bold text-white">
-                  {user.name.slice(0, 1).toUpperCase()}
-                </div>
-                <div className={`min-w-0 ${compact ? 'lg:hidden' : ''}`}>
-                  <p className="truncate text-xs font-semibold text-white">{user.name}</p>
-                  <p className="truncate text-[10px] text-slate-400">{user.role}</p>
-                </div>
-              </div>
-              <button
-                onClick={handleLogout}
-                disabled={loggingOut}
-                title="Esci"
-                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white disabled:opacity-50 ${compact ? 'lg:hidden' : ''}`}
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Esci
-              </button>
-            </div>
-          )}
+        {/* piede della barra: versione */}
+        <div className={`relative border-t border-white/[0.06] px-4 py-2.5 text-[10px] text-slate-500 ${compact ? 'lg:text-center lg:px-1' : ''}`}>
+          v{process.env.NEXT_PUBLIC_APP_VERSION || ''}
         </div>
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className={`flex min-h-screen min-w-0 flex-col transition-[padding] duration-200 ${compact ? 'lg:pl-[100px]' : 'lg:pl-[280px]'}`}>
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[0.07] bg-[#060d1b]/75 backdrop-blur-xl px-4 py-3.5 lg:px-8 before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gradient-to-r before:from-teal-400 before:via-teal-300 before:to-amber-300">
           <div className="flex items-center gap-3">
             <button
@@ -421,37 +433,15 @@ export default function AppShell({
                 value={headerQuery}
                 onChange={(e) => setHeaderQuery(e.target.value)}
                 placeholder="Cerca immobili…"
-                className="w-56 rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-[#0B192C] placeholder:text-slate-400 focus:w-72 focus:border-teal-600 focus:bg-white focus:outline-none transition-all"
+                className="w-64 rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-[#0B192C] placeholder:text-slate-400 focus:w-80 focus:border-teal-600 focus:bg-white focus:outline-none transition-all"
               />
             </form>
-            <button
-              onClick={() => setAiOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-teal-500/30 bg-teal-50/80 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition"
-            >
-              <Bot className="h-3.5 w-3.5 text-teal-600" />
-              Assistente AI
-            </button>
-            <Link
-              href="/alert"
-              className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 transition"
-              title="Notifiche e Alert"
-            >
+            <Link href="/alert" className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 lg:hidden" title="Notifiche e Alert">
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-teal-600 text-[10px] font-bold text-white shadow-xs">
-                  {unreadCount}
-                </span>
+                <span className="absolute -right-1.5 -top-1.5 rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950">{badgeText(unreadCount)}</span>
               )}
             </Link>
-            <button
-              onClick={handleLogout}
-              disabled={loggingOut}
-              title={user ? `Esci (${user.email})` : 'Esci'}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition disabled:opacity-50"
-            >
-              <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">{loggingOut ? 'Uscita…' : 'Esci'}</span>
-            </button>
           </div>
         </header>
 

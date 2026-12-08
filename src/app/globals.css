@@ -583,3 +583,8 @@ html.theme-dark .recharts-default-tooltip { background: var(--surface) !importan
 .bg-gold { background-color: var(--gold, #c9a24f); }
 .border-gold { border-color: var(--gold, #c9a24f); }
 .gold-line { background: linear-gradient(90deg, transparent, var(--gold, #c9a24f), transparent); }
+
+/* scorrimento sottile del menu laterale */
+.vh-scroll { scrollbar-width: thin; scrollbar-color: rgba(148, 178, 220, 0.18) transparent; }
+.vh-scroll::-webkit-scrollbar { width: 4px; }
+.vh-scroll::-webkit-scrollbar-thumb { background: rgba(148, 178, 220, 0.18); border-radius: 9999px; }
