@@ -28,6 +28,7 @@ const bodySchema = z.union([
           surface: cell,
           condition: cell,
           advertiserName: cell,
+          advertiserType: cell,
           phone: cell,
           otherPhones: cell,
           publishedAt: cell,

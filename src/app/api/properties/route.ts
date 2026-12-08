@@ -6,6 +6,7 @@ import { logAudit } from '@/lib/audit';
 import { ingestPropertiesForSource } from '@/lib/connectors/importer';
 import type { Prisma } from '@prisma/client';
 import { buildPropertyWhere } from '@/lib/property-filters';
+import { strPotentialMany } from '@/lib/str-potential';
 
 const createPropertySchema = z.object({
   title: z.string().min(5),
@@ -76,6 +77,47 @@ export async function GET(req: Request) {
     else if (sortBy === 'auction_discount') orderBy = [{ auctionReductionPct: { sort: 'desc', nulls: 'last' } }, { auctionDate: { sort: 'asc', nulls: 'last' } }];
     else if (sortBy === 'zone_asc') orderBy = [{ zoneDeviationPct: { sort: 'asc', nulls: 'last' } }, { latestScore: { sort: 'desc', nulls: 'last' } }];
     else if (sortBy === 'zone_desc') orderBy = [{ zoneDeviationPct: { sort: 'desc', nulls: 'last' } }, { latestScore: { sort: 'desc', nulls: 'last' } }];
+
+    const limit = Math.min(Math.max(Number(searchParams.get('limit')) || 200, 1), 1000);
+    const include = {
+      features: true,
+      aiAnalyses: { orderBy: { analyzedAt: 'desc' as const }, take: 1 },
+      favorites: { where: { userId: session.userId }, select: { id: true } },
+      opportunities: { where: { userId: session.userId }, select: { id: true, status: true } },
+      ownerContact: { select: { id: true, rating: true, callStatus: true, motivation: true, lastContactedAt: true, nextActivityAt: true } },
+      listings: { include: { source: { select: { name: true, code: true } } } },
+    } satisfies Prisma.PropertyInclude;
+
+    // "Possibili B&B": immobili per cui l'affitto breve conviene (adatti o da valutare), calcolato sui candidati
+    if (searchParams.get('bnb') === 'true') {
+      const candWhere: Prisma.PropertyWhereInput = {
+        AND: [where, { propertyType: { in: ['APPARTAMENTO', 'ATTICO', 'LOFT', 'VILLINO', 'ALTRO'] }, surfaceSqm: { gte: 28, lte: 160 } }],
+      };
+      const cands = await prisma.property.findMany({
+        where: candWhere,
+        orderBy,
+        select: {
+          id: true, comune: true, quartiere: true, omiZone: true, latitude: true, longitude: true, isAddressVerified: true, price: true, surfaceSqm: true,
+          rooms: true, bedrooms: true, floor: true, propertyType: true, contractType: true, features: true,
+        },
+        take: 6000,
+      });
+      const strs = await strPotentialMany(cands);
+      const keep = cands.filter((c) => {
+        const v = strs.get(c.id)?.verdict;
+        return v === 'ADATTO' || v === 'DA_VALUTARE';
+      });
+      const ids = keep.slice(0, limit).map((c) => c.id);
+      const rows = await prisma.property.findMany({ where: { id: { in: ids } }, include });
+      const pos = new Map(ids.map((id, i) => [id, i]));
+      const properties = rows
+        .sort((a, b) => pos.get(a.id)! - pos.get(b.id)!)
+        .map((p) => {
+          const s = strs.get(p.id)!;
+          return { ...p, bnb: { verdict: s.verdict, premiumPct: s.premiumPct, netYear: s.netYear, nightly: s.nightly } };
+        });
+      return NextResponse.json({ properties, total: keep.length });
+    }
 
     const properties = await prisma.property.findMany({
       where,

@@ -103,33 +103,86 @@ function tierOf(p: StrInput): { tier: StrTier; nearest: { name: string; km: numb
   return { tier: 'E', nearest: null, seasonal: false, reason: `${comune}: comune poco turistico` };
 }
 
+// ---- affitti lunghi di zona: letti una volta e tenuti in memoria (1 ora) ----
+interface RentIndex {
+  at: number;
+  byZone: Map<string, { sqm: number; n: number }>;
+  byComune: Map<string, { sqm: number; n: number }>;
+  byQuartiere: Map<string, { sqm: number; n: number }>;
+}
+let rentCache: RentIndex | null = null;
+let rentLoading: Promise<RentIndex> | null = null;
+async function rentIndex(): Promise<RentIndex> {
+  if (rentCache && Date.now() - rentCache.at < 3600_000) return rentCache;
+  rentLoading ||= (async () => {
+    const rows = await prisma.property
+      .findMany({
+        where: { status: { in: ['ACTIVE', 'PRICE_REDUCED', 'UNDER_OFFER'] }, contractType: 'AFFITTO', isDemoData: false, surfaceSqm: { gte: 20, lte: 250 } },
+        select: { price: true, surfaceSqm: true, comune: true, omiZone: true, quartiere: true },
+        take: 60000,
+      })
+      .catch(() => []);
+    const group = (key: (r: (typeof rows)[number]) => string | null) => {
+      const m = new Map<string, number[]>();
+      for (const r of rows) {
+        const k = key(r);
+        const v = r.price / r.surfaceSqm;
+        if (!k || !(v > 2 && v < 60)) continue;
+        (m.get(k) || m.set(k, []).get(k)!).push(v);
+      }
+      const out = new Map<string, { sqm: number; n: number }>();
+      for (const [k, v] of m) if (v.length >= 5) out.set(k, { sqm: Math.round(median(v) * 10) / 10, n: v.length });
+      return out;
+    };
+    rentCache = {
+      at: Date.now(),
+      byZone: group((r) => (norm(r.comune) === 'roma' && r.omiZone ? r.omiZone : null)),
+      byComune: group((r) => norm(r.comune)),
+      byQuartiere: group((r) => (norm(r.comune) === 'roma' && r.quartiere ? norm(r.quartiere) : null)),
+    };
+    rentLoading = null;
+    return rentCache;
+  })();
+  return rentLoading;
+}
+
 /** Affitto lungo €/m² al mese: annunci in affitto della zona (o del comune), altrimenti quotazione OMI di locazione. */
-async function longTermRentSqm(p: StrInput): Promise<{ sqm: number; source: string } | null> {
-  const base = { status: { in: ['ACTIVE', 'PRICE_REDUCED', 'UNDER_OFFER'] as ('ACTIVE' | 'PRICE_REDUCED' | 'UNDER_OFFER')[] }, contractType: 'AFFITTO' as const, isDemoData: false, surfaceSqm: { gte: 20, lte: 250 } };
-  const tryRows = async (where: object, label: string) => {
-    const rows = await prisma.property.findMany({ where: { ...base, ...where }, select: { price: true, surfaceSqm: true }, take: 400 }).catch(() => []);
-    const v = rows.map((r) => r.price / r.surfaceSqm).filter((x) => x > 2 && x < 60);
-    return v.length >= 5 ? { sqm: Math.round(median(v) * 10) / 10, source: `${label} (${v.length} annunci in affitto)` } : null;
-  };
-  if (p.omiZone && norm(p.comune) === 'roma') {
-    const r = await tryRows({ comune: 'Roma', omiZone: p.omiZone }, `zona OMI ${p.omiZone}`);
-    if (r) return r;
+function longTermRentSqm(p: StrInput, idx: RentIndex): { sqm: number; source: string } | null {
+  const roma = norm(p.comune) === 'roma';
+  if (roma && p.omiZone) {
+    const r = idx.byZone.get(p.omiZone);
+    if (r) return { sqm: r.sqm, source: `zona OMI ${p.omiZone} (${r.n} annunci in affitto)` };
     const z = getOmiZone(p.omiZone);
     if (z?.affittoCivili) return { sqm: Math.round(((z.affittoCivili[0] + z.affittoCivili[1]) / 2) * 10) / 10, source: `quotazione OMI di locazione, zona ${p.omiZone}` };
   }
-  if (norm(p.comune) !== 'roma') {
-    const band = italiaOmiBand(p);
-    const r = await tryRows({ comune: { equals: p.comune, mode: 'insensitive' } }, p.comune);
-    if (r) return r;
-    if (band?.rentBand) return { sqm: Math.round(((band.rentBand[0] + band.rentBand[1]) / 2) * 10) / 10, source: `quotazione OMI di locazione, ${p.comune}` };
-  } else if (p.quartiere) {
-    const r = await tryRows({ comune: 'Roma', quartiere: { equals: p.quartiere, mode: 'insensitive' } }, p.quartiere);
-    if (r) return r;
+  if (roma) {
+    const r = p.quartiere ? idx.byQuartiere.get(norm(p.quartiere)) : null;
+    if (r) return { sqm: r.sqm, source: `${p.quartiere} (${r.n} annunci in affitto)` };
+    return null;
   }
+  const r = idx.byComune.get(norm(p.comune));
+  if (r) return { sqm: r.sqm, source: `${p.comune} (${r.n} annunci in affitto)` };
+  const band = italiaOmiBand(p);
+  if (band?.rentBand) return { sqm: Math.round(((band.rentBand[0] + band.rentBand[1]) / 2) * 10) / 10, source: `quotazione OMI di locazione, ${p.comune}` };
   return null;
 }
 
 export async function strPotential(p: StrInput): Promise<StrPotential | null> {
+  return strCompute(p, await rentIndex());
+}
+
+/** Stessa analisi per molti immobili (filtro "Possibili B&B"): una sola lettura degli affitti. */
+export async function strPotentialMany<T extends StrInput>(ps: T[]): Promise<Map<string, StrPotential>> {
+  const idx = await rentIndex();
+  const out = new Map<string, StrPotential>();
+  for (const p of ps) {
+    const r = strCompute(p, idx);
+    if (r) out.set(p.id, r);
+  }
+  return out;
+}
+
+function strCompute(p: StrInput, idx: RentIndex): StrPotential | null {
   if (!['APPARTAMENTO', 'ATTICO', 'LOFT', 'VILLA', 'VILLINO', 'ALTRO'].includes(p.propertyType) || !p.surfaceSqm) return null;
   const { tier, nearest, seasonal, reason } = tierOf(p);
   const b = BASE[tier];
@@ -169,7 +222,7 @@ export async function strPotential(p: StrInput): Promise<StrPotential | null> {
   // costi: commissioni piattaforma ~15%, pulizie/biancheria/consumabili ~18%, utenze e internet ~1.800 €/anno
   const netYear = Math.round(grossYear * 0.67 - 1800);
 
-  const rent = await longTermRentSqm(p);
+  const rent = longTermRentSqm(p, idx);
   const ltrMonthly = rent ? Math.round(rent.sqm * p.surfaceSqm) : null;
   // affitto lungo: un mese l'anno di sfitto/manutenzione
   const ltrYear = ltrMonthly ? Math.round(ltrMonthly * 11) : null;

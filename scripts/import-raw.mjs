@@ -3,14 +3,18 @@
 //
 // Uso:
 //   VHOUSE_EMAIL=... VHOUSE_PASSWORD=... npm run import:raw
-//   opzioni: VHOUSE_URL (default https://vhouse.dsc-italy.app), DRY_RUN=1 (solo lettura, nessun invio)
+//   opzioni: VHOUSE_URL (default https://vhouse.dsc-italy.app), DRY_RUN=1 (solo lettura, nessun invio),
+//            RAW_DIR=raw/vito (cartella da leggere, default raw/)
+// Gli annunci ripetuti in più file della stessa cartella (es. fasce di prezzo che si sovrappongono) si inviano una volta sola;
+// quelli già in archivio vengono aggiornati o uniti dall'app, non duplicati.
 import fs from 'node:fs';
 import path from 'node:path';
 import * as XLSX from 'xlsx';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
-const RAW = path.join(ROOT, 'raw');
-const DONE = path.join(RAW, 'processed');
+const RAW = path.resolve(ROOT, process.env.RAW_DIR || 'raw');
+const DONE = path.join(ROOT, 'raw', 'processed');
+const PREFIX = path.relative(path.join(ROOT, 'raw'), RAW).replace(/[\/]+/g, '_');
 const BASE = (process.env.VHOUSE_URL || 'https://vhouse.dsc-italy.app').replace(/\/$/, '');
 const DRY = Boolean(process.env.DRY_RUN);
 const CHUNK = 150;
@@ -25,6 +29,7 @@ const COLUMNS = [
   ['surface', /^superficie|^mq$|^m²$|surface/i],
   ['condition', /conservazione|^stato/i],
   ['advertiserName', /nome.*inserzionista|advertiser name/i],
+  ['advertiserType', /tipo.*inserzionista|advertiser type/i],
   ['phone', /telefono.*inserzionista|^telefono$|^phone/i],
   ['otherPhones', /altri numeri/i],
   ['publishedAt', /pubblicat/i],
@@ -101,10 +106,24 @@ if (!files.length) {
   process.exit(0);
 }
 if (!DRY) await login();
+// stesso annuncio in più file: si invia una volta sola (chiave = link al portale, altrimenti titolo|prezzo|mq|telefono)
+const seen = new Set();
+const rowKey = (o) => (o.url && /^https?:/i.test(o.url) ? o.url.split('?')[0].replace(/\/$/, '') : `${(o.title || '').toLowerCase()}|${o.price}|${o.surface}|${(o.phone || '').replace(/\D/g, '')}`);
+let dupTotal = 0;
 for (const f of files) {
   const file = path.join(RAW, f);
-  const { rows, contract, mapped } = parse(file);
-  console.log(`\n${f}: ${rows.length} righe · ${contract === 'AFFITTO' ? 'affitti' : 'vendite'} · colonne: ${mapped.join(', ')}`);
+  const parsed = parse(file);
+  const { contract, mapped } = parsed;
+  const rows = parsed.rows.filter((o) => {
+    const k = rowKey(o);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  const dup = parsed.rows.length - rows.length;
+  dupTotal += dup;
+  const withUrl = rows.filter((o) => /^https?:/i.test(o.url || '')).length;
+  console.log(`\n${f}: ${parsed.rows.length} righe (${dup} già viste in altri file, ${withUrl} con link) · ${contract === 'AFFITTO' ? 'affitti' : 'vendite'} · colonne: ${mapped.join(', ')}`);
   if (DRY) continue;
   const tot = { created: 0, updated: 0, merged: 0, errors: 0, skipped: 0 };
   const createdIds = [];
@@ -121,6 +140,8 @@ for (const f of files) {
   await post({ finalize: true, createdIds, fileName: f, totals: tot });
   fs.mkdirSync(DONE, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-  fs.renameSync(file, path.join(DONE, `${stamp}_${f}`));
+  fs.renameSync(file, path.join(DONE, `${stamp}_${PREFIX ? PREFIX + '_' : ''}${f}`));
   console.log(`\n  ✔ acquisito e spostato in raw/processed/`);
 }
+console.log(`
+Righe doppie tra i file (inviate una volta sola): ${dupTotal}`);

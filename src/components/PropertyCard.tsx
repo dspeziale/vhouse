@@ -65,6 +65,8 @@ export interface PropertyItem {
   occupancy?: string | null;
   ownerContact?: { rating: string | null; callStatus: string | null; lastContactedAt: string | null; nextActivityAt: string | null } | null;
   zoneAvgSqm?: number | null;
+  /** con il filtro "Possibili B&B": giudizio sull'affitto breve */
+  bnb?: { verdict: 'ADATTO' | 'DA_VALUTARE' | 'NON_ADATTO'; premiumPct: number | null; netYear: number; nightly: number } | null;
   aiAnalyses?: Array<{ opportunityScore: number; deviationPct: number }>;
   favorites?: Array<{ id: string }>;
   listings?: Array<{ originalUrl?: string | null; source?: { name: string }; contacts?: unknown[] | null; documents?: unknown[] | null }>;
@@ -167,6 +169,14 @@ export default function PropertyCard({
               </span>
               {p.soldAt && (
                 <span className="rounded-md bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Venduto</span>
+              )}
+              {p.bnb && p.bnb.verdict !== 'NON_ADATTO' && (
+                <span
+                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${p.bnb.verdict === 'ADATTO' ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'}`}
+                  title={`Affitto breve: ~€${p.bnb.nightly}/notte, netto ~€${p.bnb.netYear.toLocaleString('it-IT')}/anno${p.bnb.premiumPct !== null ? `, ${p.bnb.premiumPct >= 0 ? '+' : ''}${p.bnb.premiumPct}% sull'affitto lungo` : ''}`}
+                >
+                  B&amp;B{p.bnb.premiumPct !== null ? ` ${p.bnb.premiumPct >= 0 ? '+' : ''}${p.bnb.premiumPct}%` : ''}
+                </span>
               )}
               {isRent && (
                 <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">Affitto</span>

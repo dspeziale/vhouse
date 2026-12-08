@@ -22,6 +22,7 @@ const COLUMNS: [string, RegExp][] = [
   ['surface', /^superficie|^mq$|^m²$|surface/i],
   ['condition', /conservazione|^stato/i],
   ['advertiserName', /nome.*inserzionista|advertiser name/i],
+  ['advertiserType', /tipo.*inserzionista|advertiser type/i],
   ['phone', /telefono.*inserzionista|^telefono$|^phone/i],
   ['otherPhones', /altri numeri/i],
   ['publishedAt', /pubblicat/i],

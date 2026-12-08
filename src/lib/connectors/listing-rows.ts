@@ -17,6 +17,8 @@ export interface ListingRow {
   surface?: string | number;
   condition?: string;
   advertiserName?: string;
+  /** "Privato" / "Professionale" (agenzia); se manca l'elenco è di privati */
+  advertiserType?: string;
   phone?: string;
   otherPhones?: string;
   publishedAt?: string;
@@ -80,9 +82,10 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
   const portal = String(row.portal || '').trim().toLowerCase() || undefined;
   const url = String(row.url || '').trim() || undefined;
   const key = url || `${title}|${price}|${surface}|${mainPhone || ''}`;
+  const agency = /profession|agenzi|agency|impresa|costrutt/i.test(String(row.advertiserType || ''));
 
   const contacts = [
-    ...(mainPhone || row.advertiserName ? [{ role: 'Privato', name: cleanText(String(row.advertiserName || '')) || undefined, mobile: mainPhone }] : []),
+    ...(mainPhone || row.advertiserName ? [{ role: agency ? 'Agenzia' : 'Privato', name: cleanText(String(row.advertiserName || '')) || undefined, mobile: mainPhone }] : []),
     // altri numeri: "+390652456994 (A), +39333… (P)" (A = agenzia, P = privato)
     ...others
       .split(/[,;]\s*/)
@@ -112,7 +115,7 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
       publishedAt: parseDate(row.publishedAt),
       isDemoData: false,
       contractType,
-      advertiserType: 'PRIVATO',
+      advertiserType: agency ? 'AGENZIA' : 'PRIVATO',
       advertiserName: cleanText(String(row.advertiserName || '')) || undefined,
       advertiserPhone: mainPhone,
       otherPhones: others || undefined,
@@ -133,6 +136,7 @@ export const ROW_COLUMNS: { key: keyof ListingRow; re: RegExp }[] = [
   { key: 'surface', re: /^superficie|^mq|^m²|surface/i },
   { key: 'condition', re: /conservazione|stato/i },
   { key: 'advertiserName', re: /nome.*inserzionista|inserzionista.*nome|advertiser name/i },
+  { key: 'advertiserType', re: /tipo.*inserzionista|advertiser type/i },
   { key: 'phone', re: /telefono.*inserzionista|^telefono|^phone/i },
   { key: 'otherPhones', re: /altri numeri/i },
   { key: 'publishedAt', re: /pubblicat|data/i },

@@ -33,6 +33,8 @@ export interface FilterState {
   longOnMarket: boolean;
   /** solo annunci con telefono dell'inserzionista */
   withPhone: boolean;
+  /** solo immobili adatti (o da valutare) per B&B / affitto breve */
+  bnb?: boolean;
   sortBy: string;
   /** VENDITA (predefinito) | AFFITTO | ALL */
   contract: string;
@@ -115,6 +117,7 @@ export function filtersToParams(f: FilterState): Record<string, string> {
   for (const feat of f.features) p[feat] = 'true';
   if (f.longOnMarket) p.longOnMarket = 'true';
   if (f.withPhone) p.withPhone = 'true';
+  if (f.bnb) p.bnb = 'true';
   p.contract = f.contract || 'VENDITA';
   if (f.advertiser) p.advertiser = f.advertiser;
   if (f.callStatus === 'DUE') p.callDue = 'true';
@@ -259,6 +262,7 @@ export function activeChips(f: FilterState): ActiveChip[] {
   if (f.view === 'auctions' && f.minReduction) chips.push({ key: 'reduction', label: `Ribasso ≥ ${f.minReduction}%`, clear: (s) => ({ ...s, minReduction: '' }) });
   if (f.view === 'auctions' && f.auctionWithin) chips.push({ key: 'within', label: `Asta entro ${f.auctionWithin} giorni`, clear: (s) => ({ ...s, auctionWithin: '' }) });
   if (f.withPhone) chips.push({ key: 'phone', label: 'Con telefono', clear: (s) => ({ ...s, withPhone: false }) });
+  if (f.bnb) chips.push({ key: 'bnb', label: 'Possibili B&B', clear: (s) => ({ ...s, bnb: false }) });
   if (f.advertiser) chips.push({ key: 'adv', label: f.advertiser === 'PRIVATO' ? 'Solo privati' : 'Solo agenzie', clear: (s) => ({ ...s, advertiser: '' }) });
   return chips;
 }
@@ -418,6 +422,13 @@ export function SearchHero({
             className="h-4 w-4 accent-teal-500"
           />
           Con telefono
+        </label>
+        <label
+          className="inline-flex cursor-pointer select-none items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-white/10"
+          title="Solo gli immobili per cui B&B / affitto breve rende più dell'affitto lungo (adatti o da valutare): stima a regole su zona turistica, taglio e affitti della zona"
+        >
+          <input type="checkbox" checked={Boolean(filters.bnb)} onChange={(e) => onChange({ ...filters, bnb: e.target.checked })} className="h-4 w-4 accent-teal-500" />
+          Possibili B&amp;B
         </label>
       </div>
 
