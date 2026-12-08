@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { prisma } from '@/lib/prisma';
+import { STR_MARKET_KEY } from '@/lib/str-market-sync';
 import { getOmiZone, zoneCenter } from '@/lib/omi-zones';
 import { italiaOmiBand } from '@/lib/geo/omi-italia';
 import { GEO_ZONE } from '@/lib/connectors/geo-coords';
@@ -172,11 +175,13 @@ function longTermRentSqm(p: StrInput, idx: RentIndex): { sqm: number; source: st
 }
 
 export async function strPotential(p: StrInput): Promise<StrPotential | null> {
+  await loadMarket();
   return strCompute(p, await rentIndex());
 }
 
 /** Stessa analisi per molti immobili (filtro "Possibili B&B"): una sola lettura degli affitti. */
 export async function strPotentialMany<T extends StrInput>(ps: T[]): Promise<Map<string, StrPotential>> {
+  await loadMarket();
   const idx = await rentIndex();
   const out = new Map<string, StrPotential>();
   for (const p of ps) {
@@ -186,59 +191,214 @@ export async function strPotentialMany<T extends StrInput>(ps: T[]): Promise<Map
   return out;
 }
 
+// ---- mercato degli affitti brevi: dati aperti Inside Airbnb aggregati per zona OMI (src/data/str-market.json) ----
+interface MarketBucket {
+  n: number;
+  price: number;
+  priceP25: number;
+  priceP75: number;
+  occNights: number;
+  occP75: number;
+  rev: number | null;
+  revP75: number | null;
+}
+interface MarketStats {
+  n: number;
+  nAll: number;
+  licensedPct: number;
+  b: Partial<Record<'1' | '2' | '3', MarketBucket>>;
+}
+interface MarketData {
+  source: string;
+  cities: Record<string, { snapshot: string | null; all: MarketStats; zones: Record<string, MarketStats> }>;
+}
+let marketCache: MarketData | null = null;
+let marketAt = 0;
+/** Dati di mercato: quelli aggiornati in automatico (database), altrimenti il file iniziale del repository. Ricaricati ogni ora. */
+async function loadMarket(): Promise<void> {
+  if (marketCache && Date.now() - marketAt < 3600_000) return;
+  marketAt = Date.now();
+  try {
+    const row = await prisma.marketSnapshot.findUnique({ where: { key: STR_MARKET_KEY } });
+    const d = row?.data as unknown as MarketData | undefined;
+    if (d?.cities && Object.keys(d.cities).length) {
+      marketCache = d;
+      return;
+    }
+  } catch {
+    // database non disponibile: file
+  }
+  if (marketCache) return;
+  try {
+    marketCache = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src', 'data', 'str-market.json'), 'utf8')) as MarketData;
+  } catch {
+    marketCache = { source: '', cities: {} };
+  }
+}
+function marketData(): MarketData {
+  return marketCache || { source: '', cities: {} };
+}
+
+interface MarketPick {
+  stats: MarketStats | null;
+  scope: string;
+  snapshot: string | null;
+  /** zona nota ma con meno di 5 case attive su Airbnb */
+  sparse: boolean;
+  city: MarketStats | null;
+}
+function marketFor(p: StrInput): MarketPick | null {
+  const m = marketData();
+  const c = norm(p.comune);
+  const key = c === 'roma' ? 'Roma' : c === 'firenze' ? 'Firenze' : c === 'napoli' ? 'Napoli' : null;
+  if (!key || !m.cities[key]) return null;
+  const city = m.cities[key];
+  let code: string | null = null;
+  let name: string | null = null;
+  if (key === 'Roma') {
+    code = p.omiZone;
+    name = getOmiZone(p.omiZone)?.name ?? null;
+  } else {
+    const band = italiaOmiBand(p);
+    code = band?.scope === 'zona' ? band.zone?.code ?? null : null;
+    name = band?.zone?.name ?? null;
+  }
+  const label = (n: string | null) => (n ? n.replace(/`/g, '’').toLowerCase().replace(/(^|[\s\-/(])([a-zà-ù])/g, (_, a, b) => a + b.toUpperCase()) : '');
+  if (code && city.zones[code]) return { stats: city.zones[code], scope: `zona OMI ${code}${name ? ` (${label(name)})` : ''}`, snapshot: city.snapshot, sparse: false, city: city.all };
+  if (code) return { stats: null, scope: `zona OMI ${code}${name ? ` (${label(name)})` : ''}`, snapshot: city.snapshot, sparse: true, city: city.all };
+  return { stats: city.all, scope: `città di ${key} (zona dell'immobile non nota)`, snapshot: city.snapshot, sparse: false, city: city.all };
+}
+
+const eur = (n: number) => `€${Math.round(n).toLocaleString('it-IT')}`;
+const net = (gross: number) => Math.round(gross * 0.67 - 1800);
+
 function strCompute(p: StrInput, idx: RentIndex): StrPotential | null {
   if (!['APPARTAMENTO', 'ATTICO', 'LOFT', 'VILLA', 'VILLINO', 'ALTRO'].includes(p.propertyType) || !p.surfaceSqm) return null;
   const { tier, nearest, seasonal, reason } = tierOf(p);
   const b = BASE[tier];
   const pros: string[] = [reason];
   const cons: string[] = [];
+  const why: string[] = [];
 
   const bedrooms = Math.max(1, Math.min(4, p.bedrooms ?? (p.rooms ? Math.max(1, p.rooms - 1) : Math.round(p.surfaceSqm / 35))));
-  let nightly = b.nightly * (1 + 0.35 * (Math.min(bedrooms, 3) - 1));
-  let occupancy = b.occupancy * (seasonal ? 0.75 : 1);
-  if (seasonal) cons.push('domanda stagionale: pieno d’estate, poco il resto dell’anno');
+  const bKey = (bedrooms >= 3 ? '3' : String(bedrooms)) as '1' | '2' | '3';
+  const camere = `${bedrooms >= 3 ? '3 o più' : bedrooms} ${bedrooms === 1 ? 'camera' : 'camere'} da letto`;
 
+  // correzioni per le caratteristiche dell'immobile (sul prezzo a notte / occupazione)
+  let priceF = 1;
+  let occF = 1;
   const f = p.features || {};
   if (f.hasTerrace) {
-    nightly *= 1.08;
-    pros.push('terrazzo: molto apprezzato dagli ospiti');
-  } else if (f.hasBalcony) nightly *= 1.03;
+    priceF *= 1.08;
+    pros.push('terrazzo: molto apprezzato dagli ospiti (+8% sul prezzo a notte)');
+  } else if (f.hasBalcony) priceF *= 1.03;
   if (f.hasGarden && tier !== 'A') {
-    nightly *= 1.05;
-    pros.push('giardino');
+    priceF *= 1.05;
+    pros.push('giardino (+5%)');
   }
   if ((f.hasParking || f.hasGarage) && tier !== 'A') pros.push('posto auto: utile a chi arriva in macchina');
   const fl = (p.floor || '').toLowerCase();
   const floorN = /terra|rialz|^t$/.test(fl) ? 0 : parseInt(fl, 10);
   if (Number.isFinite(floorN) && floorN >= 3 && !f.hasElevator) {
-    nightly *= 0.92;
-    occupancy *= 0.95;
-    cons.push(`piano ${floorN} senza ascensore: scomodo con i bagagli`);
+    priceF *= 0.92;
+    occF *= 0.95;
+    cons.push(`piano ${floorN} senza ascensore: scomodo con i bagagli (−8% sul prezzo)`);
   }
   if (p.surfaceSqm < 28) cons.push('sotto 28 m²: verifica che sia abitabile e accatastato come abitazione');
   if (p.surfaceSqm > 150) {
     cons.push('molto grande: pulizie e consumi alti, adatto solo a gruppi e famiglie');
-    occupancy *= 0.9;
+    occF *= 0.9;
   }
-  if (p.surfaceSqm >= 35 && p.surfaceSqm <= 90 && tier <= 'C') pros.push(`${p.surfaceSqm} m²: taglio ideale per l’affitto breve`);
-
-  const grossYear = Math.round(nightly * 365 * occupancy);
-  // costi: commissioni piattaforma ~15%, pulizie/biancheria/consumabili ~18%, utenze e internet ~1.800 €/anno
-  const netYear = Math.round(grossYear * 0.67 - 1800);
+  if (seasonal) cons.push('domanda stagionale: pieno d’estate, poco il resto dell’anno');
 
   const rent = longTermRentSqm(p, idx);
   const ltrMonthly = rent ? Math.round(rent.sqm * p.surfaceSqm) : null;
   // affitto lungo: un mese l'anno di sfitto/manutenzione
   const ltrYear = ltrMonthly ? Math.round(ltrMonthly * 11) : null;
-  const premiumPct = ltrYear && ltrYear > 0 ? Math.round((netYear / ltrYear - 1) * 100) : null;
+
+  const mk = marketFor(p);
+  const bucket = mk?.stats?.b[bKey] ?? null;
+  let basis: StrPotential['basis'] = 'STIMA';
+  let nightly: number;
+  let occTypical: number; // notti l'anno
+  let occGood: number;
+  let grossTypical: number;
+  let grossGood: number;
+
+  if (mk && bucket) {
+    basis = 'MERCATO';
+    nightly = bucket.price * priceF;
+    occTypical = bucket.occNights * occF;
+    occGood = bucket.occP75 * occF;
+    grossTypical = (bucket.rev ?? bucket.price * bucket.occNights) * priceF * occF;
+    grossGood = (bucket.revP75 ?? bucket.priceP75 * bucket.occP75) * priceF * occF;
+    // pochi annunci in zona: il 25% migliore è poco affidabile, il divario dal tipico non supera quello della città
+    const cityB = mk.city?.b[bKey];
+    if (bucket.n < 20 && cityB?.rev && cityB.revP75 && grossTypical > 0) {
+      const maxRatio = cityB.revP75 / cityB.rev;
+      if (grossGood / grossTypical > maxRatio) {
+        grossGood = grossTypical * maxRatio;
+        occGood = Math.min(occGood, occTypical * maxRatio);
+      }
+    }
+    const st = mk.stats!;
+    why.push(
+      `Nella ${mk.scope} ci sono ${st.n.toLocaleString('it-IT')} case intere affittate su Airbnb nell’ultimo anno${st.licensedPct ? ` (il ${st.licensedPct}% con codice CIN)` : ''}: ${st.n >= 150 ? 'domanda turistica forte, ma anche molta concorrenza' : st.n >= 40 ? 'c’è una domanda turistica vera' : 'domanda turistica modesta'}.`
+    );
+    why.push(`Una casa con ${camere} si affitta in media a ${eur(bucket.price)} a notte (metà degli annunci tra ${eur(bucket.priceP25)} e ${eur(bucket.priceP75)}; ${bucket.n} annunci confrontati).`);
+    why.push(
+      `In un anno normale (metà degli host) è occupata circa ${Math.round(occTypical)} notti e incassa ${eur(grossTypical)} lordi; gestita bene (il 25% migliore) arriva a circa ${Math.round(occGood)} notti e ${eur(grossGood)}.`
+    );
+  } else {
+    nightly = b.nightly * (1 + 0.35 * (Math.min(bedrooms, 3) - 1)) * priceF;
+    const occ = b.occupancy * (seasonal ? 0.75 : 1) * occF;
+    occTypical = 365 * occ * 0.75;
+    occGood = 365 * occ;
+    grossTypical = nightly * occTypical;
+    grossGood = nightly * occGood;
+    if (mk?.sparse)
+      why.push(`Nella ${mk.scope} ci sono meno di 5 case intere affittate su Airbnb: i turisti qui quasi non cercano casa, quindi riempirla sarebbe difficile.`);
+    else why.push(`Per questa zona non ho dati Airbnb: la stima viene dal richiamo turistico (${reason}).`);
+    why.push(`Prezzo a notte stimato ${eur(nightly)} per una casa con ${camere}; occupazione stimata tra ${Math.round(occTypical)} e ${Math.round(occGood)} notti l’anno.`);
+  }
+
+  const netTypical = net(grossTypical);
+  const netGood = net(grossGood);
+  why.push(
+    `Tolte commissioni della piattaforma (~15%), pulizie e biancheria (~18%) e utenze (~€1.800) restano circa ${eur(netGood)} netti l’anno se gestita bene, ${eur(netTypical)} in un anno normale.`
+  );
+  if (ltrYear && rent)
+    why.push(`Con un affitto lungo prenderesti circa ${eur(ltrMonthly!)} al mese, ${eur(ltrYear)} l’anno contando un mese vuoto (${rent.source}), senza pulizie, check-in e ospiti da gestire.`);
+  else why.push('Non ho un affitto lungo di riferimento per questa zona (pochi annunci in affitto e nessuna quotazione OMI).');
+
+  const premiumPct = ltrYear && ltrYear > 0 ? Math.round((netGood / ltrYear - 1) * 100) : null;
+  const typicalPremiumPct = ltrYear && ltrYear > 0 ? Math.round((netTypical / ltrYear - 1) * 100) : null;
   const sale = p.contractType === 'VENDITA' && p.price > 0;
-  const yieldStrPct = sale ? Math.round((netYear / p.price) * 1000) / 10 : null;
+  const yieldStrPct = sale ? Math.round((netGood / p.price) * 1000) / 10 : null;
   const yieldLtrPct = sale && ltrYear ? Math.round((ltrYear / p.price) * 1000) / 10 : null;
 
   let verdict: StrPotential['verdict'];
-  if (premiumPct !== null) verdict = premiumPct >= 30 && tier <= 'C' ? 'ADATTO' : premiumPct >= 10 && tier <= 'D' ? 'DA_VALUTARE' : 'NON_ADATTO';
-  else verdict = tier <= 'B' ? 'ADATTO' : tier === 'C' ? 'DA_VALUTARE' : 'NON_ADATTO';
+  if (premiumPct !== null && typicalPremiumPct !== null) {
+    if (mk?.sparse) verdict = premiumPct >= 30 ? 'DA_VALUTARE' : 'NON_ADATTO';
+    else if (premiumPct >= 30 && typicalPremiumPct >= -10) verdict = 'ADATTO';
+    else if (premiumPct >= 10) verdict = 'DA_VALUTARE';
+    else verdict = 'NON_ADATTO';
+  } else verdict = basis === 'MERCATO' ? (yieldStrPct !== null && yieldStrPct >= 6 ? 'ADATTO' : 'DA_VALUTARE') : tier <= 'B' ? 'ADATTO' : tier === 'C' ? 'DA_VALUTARE' : 'NON_ADATTO';
   if (verdict === 'ADATTO' && cons.length >= 2) verdict = 'DA_VALUTARE';
+
+  const pct = (n: number) => `${n >= 0 ? '+' : ''}${n}%`;
+  if (premiumPct !== null && typicalPremiumPct !== null) {
+    if (verdict === 'ADATTO')
+      why.push(
+        `Conclusione: conviene. Gestita bene rende ${pct(premiumPct)} rispetto all’affitto lungo${typicalPremiumPct >= 0 ? ` e anche in un anno normale rende di più (${pct(typicalPremiumPct)})` : `; in un anno normale andrebbe poco sotto (${pct(typicalPremiumPct)})`}.`
+      );
+    else if (verdict === 'DA_VALUTARE')
+      why.push(
+        `Conclusione: può convenire solo con una gestione attenta (prezzi, recensioni, pulizie veloci). Nel caso migliore rende ${pct(premiumPct)} rispetto all’affitto lungo, ma in un anno normale ${typicalPremiumPct >= 0 ? `solo ${pct(typicalPremiumPct)}` : `prenderesti meno (${pct(typicalPremiumPct)})`}${cons.length >= 2 ? ' e ci sono alcuni punti deboli (vedi sotto)' : ''}.`
+      );
+    else why.push(`Conclusione: meglio l’affitto lungo. Anche gestita bene renderebbe ${pct(premiumPct)} rispetto all’affitto lungo, che è più semplice e sicuro.`);
+  }
+  if (yieldStrPct !== null) why.push(`Sul prezzo richiesto (${eur(p.price)}) l’affitto breve gestito bene renderebbe il ${yieldStrPct.toLocaleString('it-IT')}% netto l’anno${yieldLtrPct !== null ? `, l’affitto lungo il ${yieldLtrPct.toLocaleString('it-IT')}%` : ''}.`);
 
   const notes = [
     'Serve il CIN (codice identificativo nazionale) da esporre nell’annuncio e la comunicazione al Comune; con più di 4 appartamenti è attività d’impresa.',
@@ -250,20 +410,30 @@ function strCompute(p: StrInput, idx: RentIndex): StrPotential | null {
 
   return {
     verdict,
+    basis,
     tier,
     tierLabel: b.label,
     nearest,
     nightly: Math.round(nightly),
-    occupancyPct: Math.round(occupancy * 100),
+    occupancyPct: Math.round((occGood / 365) * 100),
+    occupancyTypicalPct: Math.round((occTypical / 365) * 100),
     bedrooms,
-    grossYear,
-    netYear,
+    grossYear: Math.round(grossGood),
+    netYear: netGood,
+    grossTypical: Math.round(grossTypical),
+    netTypical,
     ltrMonthly,
     ltrYear,
     ltrSource: rent?.source ?? null,
     premiumPct,
+    typicalPremiumPct,
     yieldStrPct,
     yieldLtrPct,
+    market:
+      mk && (mk.stats || mk.sparse)
+        ? { scope: mk.scope, listings: mk.stats?.n ?? 0, snapshot: mk.snapshot, sparse: mk.sparse, source: 'Inside Airbnb (dati aperti, CC BY 4.0)' }
+        : null,
+    why,
     pros,
     cons,
     notes,

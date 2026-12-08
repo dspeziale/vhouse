@@ -12,6 +12,9 @@ export async function register() {
     startEmailDispatcher();
     const { startListingAlertsScheduler } = await import('@/lib/email/listing-alerts');
     startListingAlertsScheduler();
+    // mercato degli affitti brevi (Inside Airbnb): controllo settimanale delle nuove estrazioni
+    const { startStrMarketScheduler } = await import('@/lib/str-market-sync');
+    startStrMarketScheduler();
     // zone di Roma con i CAP: caricate una volta, o di nuovo se il file dati ha più zone di quelle in anagrafica
     setTimeout(async () => {
       try {

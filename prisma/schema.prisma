@@ -967,3 +967,14 @@ model Idea {
   @@index([status, createdAt])
   @@map("ideas")
 }
+
+// Dati di mercato aggregati scaricati periodicamente (es. affitti brevi da Inside Airbnb): solo statistiche, nessun dato personale
+model MarketSnapshot {
+  key       String   @id
+  data      Json
+  source    String
+  checkedAt DateTime @default(now()) @map("checked_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("market_snapshots")
+}
