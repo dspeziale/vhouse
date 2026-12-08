@@ -24,9 +24,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="it"
-      className={`${jakarta.variable} ${jetbrains.variable} h-full antialiased`}
+      className={`theme-dark ${jakarta.variable} ${jetbrains.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F4F7FA] text-slate-900 selection:bg-teal-500/20 selection:text-teal-900">
+      <body className="min-h-full flex flex-col bg-[#060d1b] text-slate-900">
         {children}
       </body>
     </html>

@@ -93,3 +93,493 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .led-run { animation-duration: 4s; }
 }
+
+/* ===================== Tema "scuro premium" (blu notte, teal e oro, superfici vetro) =====================
+ * Le pagine usano classi chiare (bg-white, text-slate-700, bg-teal-50...): qui vengono rimappate sul tema scuro.
+ * Le parti già scure (.dark-island: barra laterale, testate, mappe) mantengono la palette originale.
+ * File generato in parte da script: modificare i valori delle variabili in cima. */
+html.theme-dark {
+  color-scheme: dark;
+  --page: #060d1b;
+  --surface: #0d182c;
+  --surface-2: #12203a;
+  --glass: rgba(16, 29, 52, 0.62);
+  --line: rgba(148, 178, 220, 0.12);
+  --ink: #eef3fa;
+  --gold: #e3c27a;
+  --gold-2: #c9a24f;
+  --color-violet-300: #ead09a;
+  --color-violet-400: #e3c27a;
+  --color-violet-500: #d4a94f;
+  --color-violet-600: #b88a35;
+  --color-violet-700: #96702b;
+  --color-purple-300: #ead09a;
+  --color-purple-400: #e3c27a;
+  --color-purple-500: #d4a94f;
+  --color-purple-600: #b88a35;
+  --color-purple-700: #96702b;
+  --color-fuchsia-300: #ead09a;
+  --color-fuchsia-400: #e3c27a;
+  --color-fuchsia-500: #d4a94f;
+  --color-fuchsia-600: #b88a35;
+  --color-fuchsia-700: #96702b;
+  --color-slate-50: #13213a;
+  --color-slate-100: #182844;
+  --color-slate-200: #22324f;
+  --color-slate-300: #2e4063;
+  --color-slate-400: #7f8fab;
+  --color-slate-500: #96a5bf;
+  --color-slate-600: #b3c0d6;
+  --color-red-50: color-mix(in oklab, oklch(63.7% 0.237 25.331) 13%, transparent);
+  --color-red-100: color-mix(in oklab, oklch(63.7% 0.237 25.331) 22%, transparent);
+  --color-red-200: color-mix(in oklab, oklch(63.7% 0.237 25.331) 34%, transparent);
+  --color-orange-50: color-mix(in oklab, oklch(70.5% 0.213 47.604) 13%, transparent);
+  --color-orange-100: color-mix(in oklab, oklch(70.5% 0.213 47.604) 22%, transparent);
+  --color-orange-200: color-mix(in oklab, oklch(70.5% 0.213 47.604) 34%, transparent);
+  --color-amber-50: color-mix(in oklab, oklch(77% 0.19 70) 13%, transparent);
+  --color-amber-100: color-mix(in oklab, oklch(77% 0.19 70) 22%, transparent);
+  --color-amber-200: color-mix(in oklab, oklch(77% 0.19 70) 34%, transparent);
+  --color-yellow-50: color-mix(in oklab, oklch(79.5% 0.184 86.047) 13%, transparent);
+  --color-yellow-100: color-mix(in oklab, oklch(79.5% 0.184 86.047) 22%, transparent);
+  --color-yellow-200: color-mix(in oklab, oklch(79.5% 0.184 86.047) 34%, transparent);
+  --color-lime-50: color-mix(in oklab, oklch(76.8% 0.233 130.85) 13%, transparent);
+  --color-lime-100: color-mix(in oklab, oklch(76.8% 0.233 130.85) 22%, transparent);
+  --color-lime-200: color-mix(in oklab, oklch(76.8% 0.233 130.85) 34%, transparent);
+  --color-green-50: color-mix(in oklab, oklch(72.3% 0.219 149.579) 13%, transparent);
+  --color-green-100: color-mix(in oklab, oklch(72.3% 0.219 149.579) 22%, transparent);
+  --color-green-200: color-mix(in oklab, oklch(72.3% 0.219 149.579) 34%, transparent);
+  --color-emerald-50: color-mix(in oklab, oklch(69.6% 0.17 162.48) 13%, transparent);
+  --color-emerald-100: color-mix(in oklab, oklch(69.6% 0.17 162.48) 22%, transparent);
+  --color-emerald-200: color-mix(in oklab, oklch(69.6% 0.17 162.48) 34%, transparent);
+  --color-teal-50: color-mix(in oklab, oklch(70% 0.18 178) 13%, transparent);
+  --color-teal-100: color-mix(in oklab, oklch(70% 0.18 178) 22%, transparent);
+  --color-teal-200: color-mix(in oklab, oklch(70% 0.18 178) 34%, transparent);
+  --color-cyan-50: color-mix(in oklab, oklch(71.5% 0.143 215.221) 13%, transparent);
+  --color-cyan-100: color-mix(in oklab, oklch(71.5% 0.143 215.221) 22%, transparent);
+  --color-cyan-200: color-mix(in oklab, oklch(71.5% 0.143 215.221) 34%, transparent);
+  --color-sky-50: color-mix(in oklab, oklch(68% 0.18 237) 13%, transparent);
+  --color-sky-100: color-mix(in oklab, oklch(68% 0.18 237) 22%, transparent);
+  --color-sky-200: color-mix(in oklab, oklch(68% 0.18 237) 34%, transparent);
+  --color-blue-50: color-mix(in oklab, oklch(62.3% 0.214 259.815) 13%, transparent);
+  --color-blue-100: color-mix(in oklab, oklch(62.3% 0.214 259.815) 22%, transparent);
+  --color-blue-200: color-mix(in oklab, oklch(62.3% 0.214 259.815) 34%, transparent);
+  --color-indigo-50: color-mix(in oklab, oklch(58.5% 0.233 277.117) 13%, transparent);
+  --color-indigo-100: color-mix(in oklab, oklch(58.5% 0.233 277.117) 22%, transparent);
+  --color-indigo-200: color-mix(in oklab, oklch(58.5% 0.233 277.117) 34%, transparent);
+  --color-violet-50: color-mix(in oklab, #d4a94f 13%, transparent);
+  --color-violet-100: color-mix(in oklab, #d4a94f 22%, transparent);
+  --color-violet-200: color-mix(in oklab, #d4a94f 34%, transparent);
+  --color-purple-50: color-mix(in oklab, #d4a94f 13%, transparent);
+  --color-purple-100: color-mix(in oklab, #d4a94f 22%, transparent);
+  --color-purple-200: color-mix(in oklab, #d4a94f 34%, transparent);
+  --color-fuchsia-50: color-mix(in oklab, #d4a94f 13%, transparent);
+  --color-fuchsia-100: color-mix(in oklab, #d4a94f 22%, transparent);
+  --color-fuchsia-200: color-mix(in oklab, #d4a94f 34%, transparent);
+  --color-pink-50: color-mix(in oklab, oklch(65.6% 0.241 354.308) 13%, transparent);
+  --color-pink-100: color-mix(in oklab, oklch(65.6% 0.241 354.308) 22%, transparent);
+  --color-pink-200: color-mix(in oklab, oklch(65.6% 0.241 354.308) 34%, transparent);
+  --color-rose-50: color-mix(in oklab, oklch(64.5% 0.246 16.439) 13%, transparent);
+  --color-rose-100: color-mix(in oklab, oklch(64.5% 0.246 16.439) 22%, transparent);
+  --color-rose-200: color-mix(in oklab, oklch(64.5% 0.246 16.439) 34%, transparent);
+}
+html.theme-dark .dark-island, html.theme-dark .leaflet-container, html.theme-dark .bg-\[\#0B192C\], html.theme-dark .bg-slate-900, html.theme-dark .bg-slate-950 {
+  color-scheme: light;
+  --color-slate-50: oklch(98.4% 0.003 247.858);
+  --color-slate-100: oklch(96.8% 0.007 247.896);
+  --color-slate-200: oklch(92.9% 0.013 255.508);
+  --color-slate-300: oklch(86.9% 0.022 252.894);
+  --color-slate-400: oklch(70.4% 0.04 256.788);
+  --color-slate-500: oklch(55.4% 0.046 257.417);
+  --color-slate-600: oklch(44.6% 0.043 257.281);
+  --color-red-50: oklch(97.1% 0.013 17.38);
+  --color-red-100: oklch(93.6% 0.032 17.717);
+  --color-red-200: oklch(88.5% 0.062 18.334);
+  --color-orange-50: oklch(98% 0.016 73.684);
+  --color-orange-100: oklch(95.4% 0.038 75.164);
+  --color-orange-200: oklch(90.1% 0.076 70.697);
+  --color-amber-50: oklch(98.7% 0.022 95.277);
+  --color-amber-100: oklch(96.2% 0.059 95.617);
+  --color-amber-200: oklch(92.4% 0.12 95.746);
+  --color-yellow-50: oklch(98.7% 0.026 102.212);
+  --color-yellow-100: oklch(97.3% 0.071 103.193);
+  --color-yellow-200: oklch(94.5% 0.129 101.54);
+  --color-lime-50: oklch(98.6% 0.031 120.757);
+  --color-lime-100: oklch(96.7% 0.067 122.328);
+  --color-lime-200: oklch(93.8% 0.127 124.321);
+  --color-green-50: oklch(98.2% 0.018 155.826);
+  --color-green-100: oklch(96.2% 0.044 156.743);
+  --color-green-200: oklch(92.5% 0.084 155.995);
+  --color-emerald-50: oklch(97.9% 0.021 166.113);
+  --color-emerald-100: oklch(95% 0.052 163.051);
+  --color-emerald-200: oklch(90.5% 0.093 164.15);
+  --color-teal-50: oklch(97.5% 0.03 180);
+  --color-teal-100: oklch(94.5% 0.07 180);
+  --color-teal-200: oklch(90% 0.12 180);
+  --color-cyan-50: oklch(98.4% 0.019 200.873);
+  --color-cyan-100: oklch(95.6% 0.045 203.388);
+  --color-cyan-200: oklch(91.7% 0.08 205.041);
+  --color-sky-50: oklch(97.7% 0.013 236.62);
+  --color-sky-100: oklch(95.1% 0.026 236.824);
+  --color-sky-200: oklch(90.1% 0.058 230.902);
+  --color-blue-50: oklch(97% 0.014 254.604);
+  --color-blue-100: oklch(93.2% 0.032 255.585);
+  --color-blue-200: oklch(88.2% 0.059 254.128);
+  --color-indigo-50: oklch(96.2% 0.018 272.314);
+  --color-indigo-100: oklch(93% 0.034 272.788);
+  --color-indigo-200: oklch(87% 0.065 274.039);
+  --color-violet-50: #fbf6ea;
+  --color-violet-100: #f7ecd2;
+  --color-violet-200: #f3e3b8;
+  --color-purple-50: #fbf6ea;
+  --color-purple-100: #f7ecd2;
+  --color-purple-200: #f3e3b8;
+  --color-fuchsia-50: #fbf6ea;
+  --color-fuchsia-100: #f7ecd2;
+  --color-fuchsia-200: #f3e3b8;
+  --color-pink-50: oklch(97.1% 0.014 343.198);
+  --color-pink-100: oklch(94.8% 0.028 342.258);
+  --color-pink-200: oklch(89.9% 0.061 343.231);
+  --color-rose-50: oklch(96.9% 0.015 12.422);
+  --color-rose-100: oklch(94.1% 0.03 12.58);
+  --color-rose-200: oklch(89.2% 0.058 10.001);
+}
+html.theme-dark .dark-island, html.theme-dark .bg-\[\#0B192C\], html.theme-dark .bg-slate-900 { color-scheme: dark; }
+html.theme-dark .bg-\[\#0B192C\] { background-image: linear-gradient(135deg, #11264a, #0a172c 60%, #08111f); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07); }
+html.theme-dark body { background: radial-gradient(1100px 520px at 105% -8%, rgba(227, 194, 122, 0.10), transparent 60%), radial-gradient(900px 480px at -8% 0%, rgba(19, 214, 193, 0.10), transparent 60%), var(--page) !important; background-attachment: fixed; color: var(--ink); }
+html.theme-dark .bg-white:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-white:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .focus\:bg-white:focus:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: var(--surface); }
+html.theme-dark .bg-white\/95:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-white\/95:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: color-mix(in oklab, var(--surface) 95%, transparent); }
+html.theme-dark .bg-white\/90:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-white\/90:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: color-mix(in oklab, var(--surface) 90%, transparent); }
+html.theme-dark .bg-white\/85:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-white\/85:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: color-mix(in oklab, var(--surface) 85%, transparent); }
+html.theme-dark .bg-white\/80:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-white\/80:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: color-mix(in oklab, var(--surface) 80%, transparent); }
+html.theme-dark .bg-white\/70:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-white\/70:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: color-mix(in oklab, var(--surface) 70%, transparent); }
+html.theme-dark .bg-white\/60:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-white\/60:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: color-mix(in oklab, var(--surface) 60%, transparent); }
+html.theme-dark .bg-white\/50:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-white\/50:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: color-mix(in oklab, var(--surface) 50%, transparent); }
+html.theme-dark .bg-white[class*="hover:bg-"]:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: revert-layer; }
+html.theme-dark .focus\:bg-white:focus:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: var(--surface-2); }
+html.theme-dark .text-\[\#0B192C\]:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-\[\#0B192C\]:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-\[\#0B192C\]:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: var(--ink); }
+html.theme-dark .text-slate-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-slate-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-slate-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #f6f8fc; }
+html.theme-dark .text-slate-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-slate-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-slate-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #eef2f9; }
+html.theme-dark .text-slate-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-slate-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-slate-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #dde4f0; }
+html.theme-dark .text-slate-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-slate-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-slate-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #c9d3e4; }
+html.theme-dark .text-gray-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-gray-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-gray-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #eef2f9; }
+html.theme-dark .text-gray-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-gray-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-gray-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #c9d3e4; }
+html.theme-dark .text-black:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-black:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-black:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: var(--ink); }
+html.theme-dark .bg-slate-400:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-slate-400:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: #55657f; }
+html.theme-dark .bg-slate-500:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-slate-500:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: #475771; }
+html.theme-dark .bg-slate-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-slate-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: #3a4963; }
+html.theme-dark .bg-slate-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:bg-slate-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background-color: #2c3a54; }
+html.theme-dark .border-slate-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: #2e4063; }
+html.theme-dark .text-red-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-red-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-red-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(70.4% 0.191 22.216); }
+html.theme-dark .text-red-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-red-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-red-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(80.8% 0.114 19.571); }
+html.theme-dark .text-red-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-red-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-red-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(88.5% 0.062 18.334); }
+html.theme-dark .text-red-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-red-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-red-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(88.5% 0.062 18.334); }
+html.theme-dark .text-red-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-red-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-red-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(93.6% 0.032 17.717); }
+html.theme-dark .border-red-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(63.7% 0.237 25.331) 45%, transparent); }
+html.theme-dark .text-orange-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-orange-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-orange-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(75% 0.183 55.934); }
+html.theme-dark .text-orange-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-orange-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-orange-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(83.7% 0.128 66.29); }
+html.theme-dark .text-orange-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-orange-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-orange-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(90.1% 0.076 70.697); }
+html.theme-dark .text-orange-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-orange-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-orange-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(90.1% 0.076 70.697); }
+html.theme-dark .text-orange-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-orange-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-orange-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(95.4% 0.038 75.164); }
+html.theme-dark .border-orange-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(70.5% 0.213 47.604) 45%, transparent); }
+html.theme-dark .text-amber-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-amber-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-amber-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(83% 0.18 80); }
+html.theme-dark .text-amber-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-amber-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-amber-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(87.9% 0.169 91.605); }
+html.theme-dark .text-amber-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-amber-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-amber-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(92.4% 0.12 95.746); }
+html.theme-dark .text-amber-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-amber-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-amber-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(92.4% 0.12 95.746); }
+html.theme-dark .text-amber-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-amber-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-amber-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(96.2% 0.059 95.617); }
+html.theme-dark .border-amber-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(77% 0.19 70) 45%, transparent); }
+html.theme-dark .text-yellow-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-yellow-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-yellow-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(85.2% 0.199 91.936); }
+html.theme-dark .text-yellow-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-yellow-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-yellow-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(90.5% 0.182 98.111); }
+html.theme-dark .text-yellow-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-yellow-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-yellow-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(94.5% 0.129 101.54); }
+html.theme-dark .text-yellow-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-yellow-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-yellow-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(94.5% 0.129 101.54); }
+html.theme-dark .text-yellow-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-yellow-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-yellow-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(97.3% 0.071 103.193); }
+html.theme-dark .border-yellow-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(79.5% 0.184 86.047) 45%, transparent); }
+html.theme-dark .text-lime-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-lime-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-lime-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(84.1% 0.238 128.85); }
+html.theme-dark .text-lime-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-lime-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-lime-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(89.7% 0.196 126.665); }
+html.theme-dark .text-lime-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-lime-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-lime-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(93.8% 0.127 124.321); }
+html.theme-dark .text-lime-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-lime-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-lime-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(93.8% 0.127 124.321); }
+html.theme-dark .text-lime-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-lime-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-lime-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(96.7% 0.067 122.328); }
+html.theme-dark .border-lime-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(76.8% 0.233 130.85) 45%, transparent); }
+html.theme-dark .text-green-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-green-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-green-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(79.2% 0.209 151.711); }
+html.theme-dark .text-green-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-green-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-green-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(87.1% 0.15 154.449); }
+html.theme-dark .text-green-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-green-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-green-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(92.5% 0.084 155.995); }
+html.theme-dark .text-green-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-green-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-green-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(92.5% 0.084 155.995); }
+html.theme-dark .text-green-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-green-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-green-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(96.2% 0.044 156.743); }
+html.theme-dark .border-green-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(72.3% 0.219 149.579) 45%, transparent); }
+html.theme-dark .text-emerald-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-emerald-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-emerald-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(76.5% 0.177 163.223); }
+html.theme-dark .text-emerald-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-emerald-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-emerald-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(84.5% 0.143 164.978); }
+html.theme-dark .text-emerald-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-emerald-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-emerald-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(90.5% 0.093 164.15); }
+html.theme-dark .text-emerald-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-emerald-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-emerald-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(90.5% 0.093 164.15); }
+html.theme-dark .text-emerald-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-emerald-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-emerald-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(95% 0.052 163.051); }
+html.theme-dark .border-emerald-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(69.6% 0.17 162.48) 45%, transparent); }
+html.theme-dark .text-teal-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-teal-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-teal-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(78% 0.18 178); }
+html.theme-dark .text-teal-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-teal-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-teal-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(85% 0.16 179); }
+html.theme-dark .text-teal-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-teal-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-teal-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(90% 0.12 180); }
+html.theme-dark .text-teal-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-teal-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-teal-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(90% 0.12 180); }
+html.theme-dark .text-teal-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-teal-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-teal-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(94.5% 0.07 180); }
+html.theme-dark .border-teal-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(70% 0.18 178) 45%, transparent); }
+html.theme-dark .text-cyan-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-cyan-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-cyan-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(78.9% 0.154 211.53); }
+html.theme-dark .text-cyan-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-cyan-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-cyan-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(86.5% 0.127 207.078); }
+html.theme-dark .text-cyan-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-cyan-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-cyan-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(91.7% 0.08 205.041); }
+html.theme-dark .text-cyan-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-cyan-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-cyan-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(91.7% 0.08 205.041); }
+html.theme-dark .text-cyan-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-cyan-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-cyan-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(95.6% 0.045 203.388); }
+html.theme-dark .border-cyan-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(71.5% 0.143 215.221) 45%, transparent); }
+html.theme-dark .text-sky-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-sky-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-sky-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(74.6% 0.16 232.661); }
+html.theme-dark .text-sky-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-sky-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-sky-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(82.8% 0.111 230.318); }
+html.theme-dark .text-sky-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-sky-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-sky-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(90.1% 0.058 230.902); }
+html.theme-dark .text-sky-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-sky-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-sky-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(90.1% 0.058 230.902); }
+html.theme-dark .text-sky-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-sky-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-sky-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(95.1% 0.026 236.824); }
+html.theme-dark .border-sky-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(68% 0.18 237) 45%, transparent); }
+html.theme-dark .text-blue-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-blue-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-blue-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(70.7% 0.165 254.624); }
+html.theme-dark .text-blue-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-blue-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-blue-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(80.9% 0.105 251.813); }
+html.theme-dark .text-blue-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-blue-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-blue-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(88.2% 0.059 254.128); }
+html.theme-dark .text-blue-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-blue-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-blue-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(88.2% 0.059 254.128); }
+html.theme-dark .text-blue-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-blue-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-blue-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(93.2% 0.032 255.585); }
+html.theme-dark .border-blue-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 45%, transparent); }
+html.theme-dark .text-indigo-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-indigo-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-indigo-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(67.3% 0.182 276.935); }
+html.theme-dark .text-indigo-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-indigo-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-indigo-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(78.5% 0.115 274.713); }
+html.theme-dark .text-indigo-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-indigo-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-indigo-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(87% 0.065 274.039); }
+html.theme-dark .text-indigo-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-indigo-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-indigo-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(87% 0.065 274.039); }
+html.theme-dark .text-indigo-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-indigo-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-indigo-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(93% 0.034 272.788); }
+html.theme-dark .border-indigo-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(58.5% 0.233 277.117) 45%, transparent); }
+html.theme-dark .text-violet-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-violet-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-violet-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #e3c27a; }
+html.theme-dark .text-violet-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-violet-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-violet-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #ead09a; }
+html.theme-dark .text-violet-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-violet-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-violet-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #f3e3b8; }
+html.theme-dark .text-violet-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-violet-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-violet-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #f3e3b8; }
+html.theme-dark .text-violet-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-violet-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-violet-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #f7ecd2; }
+html.theme-dark .border-violet-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, #d4a94f 45%, transparent); }
+html.theme-dark .text-purple-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-purple-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-purple-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #e3c27a; }
+html.theme-dark .text-purple-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-purple-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-purple-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #ead09a; }
+html.theme-dark .text-purple-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-purple-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-purple-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #f3e3b8; }
+html.theme-dark .text-purple-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-purple-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-purple-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #f3e3b8; }
+html.theme-dark .text-purple-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-purple-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-purple-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #f7ecd2; }
+html.theme-dark .border-purple-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, #d4a94f 45%, transparent); }
+html.theme-dark .text-fuchsia-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-fuchsia-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-fuchsia-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #e3c27a; }
+html.theme-dark .text-fuchsia-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-fuchsia-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-fuchsia-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #ead09a; }
+html.theme-dark .text-fuchsia-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-fuchsia-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-fuchsia-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #f3e3b8; }
+html.theme-dark .text-fuchsia-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-fuchsia-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-fuchsia-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #f3e3b8; }
+html.theme-dark .text-fuchsia-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-fuchsia-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-fuchsia-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: #f7ecd2; }
+html.theme-dark .border-fuchsia-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, #d4a94f 45%, transparent); }
+html.theme-dark .text-pink-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-pink-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-pink-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(71.8% 0.202 349.761); }
+html.theme-dark .text-pink-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-pink-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-pink-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(82.3% 0.12 346.018); }
+html.theme-dark .text-pink-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-pink-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-pink-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(89.9% 0.061 343.231); }
+html.theme-dark .text-pink-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-pink-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-pink-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(89.9% 0.061 343.231); }
+html.theme-dark .text-pink-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-pink-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-pink-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(94.8% 0.028 342.258); }
+html.theme-dark .border-pink-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(65.6% 0.241 354.308) 45%, transparent); }
+html.theme-dark .text-rose-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-rose-600:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-rose-600:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(71.2% 0.194 13.428); }
+html.theme-dark .text-rose-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-rose-700:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-rose-700:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(81% 0.117 11.638); }
+html.theme-dark .text-rose-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-rose-800:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-rose-800:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(89.2% 0.058 10.001); }
+html.theme-dark .text-rose-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-rose-900:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-rose-900:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(89.2% 0.058 10.001); }
+html.theme-dark .text-rose-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .hover\:text-rose-950:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *),
+html.theme-dark .group:hover .group-hover\:text-rose-950:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { color: oklch(94.1% 0.03 12.58); }
+html.theme-dark .border-rose-300:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: color-mix(in oklab, oklch(64.5% 0.246 16.439) 45%, transparent); }
+html.theme-dark .glass:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *), html.theme-dark .card-elevated:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015)), var(--glass); border-color: var(--line); backdrop-filter: blur(14px) saturate(140%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 10px 30px -18px rgba(0,0,0,0.6); }
+html.theme-dark .card-elevated:hover:not(.dark-island *):not(.leaflet-container *):not(.bg-\[\#0B192C\] *):not(.bg-slate-900 *):not(.bg-slate-950 *) { border-color: rgba(227, 194, 122, 0.45); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 18px 40px -20px rgba(0,0,0,0.7), 0 0 0 1px rgba(227,194,122,0.12), 0 12px 36px -14px rgba(19,214,193,0.25); }
+html.theme-dark ::selection { background: rgba(227, 194, 122, 0.35); color: #fff; }
+html.theme-dark ::-webkit-scrollbar-thumb { background: rgba(148, 178, 220, 0.22); }
+html.theme-dark .leaflet-container { border-radius: inherit; }
+html.theme-dark .recharts-cartesian-grid line { stroke: rgba(148, 178, 220, 0.12); }
+html.theme-dark .recharts-text { fill: #96a5bf; }
+html.theme-dark .recharts-default-tooltip { background: var(--surface) !important; border-color: var(--line) !important; color: var(--ink); }
+/* accento oro */
+.text-gold { color: var(--gold, #c9a24f); }
+.bg-gold { background-color: var(--gold, #c9a24f); }
+.border-gold { border-color: var(--gold, #c9a24f); }
+.gold-line { background: linear-gradient(90deg, transparent, var(--gold, #c9a24f), transparent); }

@@ -70,14 +70,15 @@ export function PageHero({
   children?: ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 shadow-lg sm:p-6">
-      <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-teal-500/25 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl" />
+    <section className="dark-island relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#0f2240] via-[#0a1830] to-[#07101f] p-5 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)] sm:p-6">
+      <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-teal-400/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-amber-300/10 blur-3xl" />
+      <div className="gold-line pointer-events-none absolute inset-x-10 top-0 h-px opacity-70" />
       <div className="relative">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            {eyebrow && <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-teal-300">{eyebrow}</p>}
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white">{title}</h1>
+            {eyebrow && <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-gold">{eyebrow}</p>}
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-[28px]">{title}</h1>
             {subtitle && <p className="mt-1 text-sm text-slate-300">{subtitle}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -89,7 +90,7 @@ export function PageHero({
 }
 
 export const heroPrimaryBtn =
-  'inline-flex items-center gap-1.5 rounded-xl bg-teal-500 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-teal-400 transition';
+  'inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-400 to-teal-500 px-3.5 py-2.5 text-xs font-bold text-[#04121f] shadow-[0_8px_24px_-10px_rgba(19,214,193,0.7)] hover:brightness-110 active:translate-y-px transition';
 export const heroGhostBtn =
   'inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-white/10 transition';
 
@@ -108,7 +109,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-xs ${className}`}>
+    <section className={`glass rounded-2xl border border-slate-200 bg-white p-5 shadow-xs ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#0B192C]">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-teal-50 text-teal-700">
@@ -172,7 +173,7 @@ export function Modal({
   );
 }
 
-export const primaryBtn = 'rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50 transition';
+export const primaryBtn = 'rounded-xl bg-teal-500 px-4 py-2.5 text-xs font-bold text-[#04121f] hover:bg-teal-400 active:translate-y-px disabled:opacity-50 transition';
 export const secondaryBtn = 'rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition';
 
 export const eur = (n: number) => `€${n.toLocaleString('it-IT')}`;

@@ -55,7 +55,7 @@ type NavGroup = { key: string; label: string; icon: typeof Settings; tone: keyof
 const TONES = {
   teal: { dot: 'bg-teal-400', icon: 'text-teal-300', active: 'from-teal-400 to-emerald-500 shadow-teal-500/40', bar: 'bg-teal-400', soft: 'bg-teal-400/15 text-teal-200' },
   sky: { dot: 'bg-sky-400', icon: 'text-sky-300', active: 'from-sky-400 to-blue-600 shadow-sky-500/40', bar: 'bg-sky-400', soft: 'bg-sky-400/15 text-sky-200' },
-  violet: { dot: 'bg-violet-400', icon: 'text-violet-300', active: 'from-violet-500 to-fuchsia-500 shadow-violet-500/40', bar: 'bg-violet-400', soft: 'bg-violet-400/15 text-violet-200' },
+  violet: { dot: 'bg-emerald-400', icon: 'text-emerald-300', active: 'from-emerald-400 to-teal-500 shadow-emerald-500/40', bar: 'bg-emerald-400', soft: 'bg-emerald-400/15 text-emerald-200' },
   amber: { dot: 'bg-amber-400', icon: 'text-amber-300', active: 'from-amber-400 to-orange-500 shadow-amber-500/40', bar: 'bg-amber-400', soft: 'bg-amber-400/15 text-amber-200' },
   rose: { dot: 'bg-rose-400', icon: 'text-rose-300', active: 'from-rose-500 to-pink-500 shadow-rose-500/40', bar: 'bg-rose-400', soft: 'bg-rose-400/15 text-rose-200' },
   slate: { dot: 'bg-slate-300', icon: 'text-slate-300', active: 'from-slate-500 to-slate-700 shadow-slate-500/40', bar: 'bg-slate-300', soft: 'bg-white/10 text-slate-200' },
@@ -237,19 +237,19 @@ export default function AppShell({
 
       {/* Barra laterale: gruppi con sottomenu che si aprono e chiudono; su desktop riducibile a icone */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-gradient-to-b from-[#0a1630] via-[#0b1438] to-[#1a0f3d] text-white transition-all duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 dark-island bg-gradient-to-b from-[#081428] via-[#071022] to-[#050b17] text-white transition-all duration-200 lg:static lg:translate-x-0 ${
           compact ? 'lg:w-[76px]' : 'lg:w-64'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="relative flex items-center justify-between overflow-hidden border-b border-white/10 px-4 py-5">
-          <div className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-fuchsia-500/25 blur-2xl" />
+          <div className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-amber-300/15 blur-2xl" />
           <div className="pointer-events-none absolute -right-8 top-2 h-20 w-20 rounded-full bg-teal-400/30 blur-2xl" />
           <Link href="/" className="relative flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-300 via-cyan-400 to-fuchsia-500 shadow-lg shadow-fuchsia-500/30">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-300 via-teal-500 to-amber-300 shadow-lg shadow-teal-500/30">
               <Building2 className="h-5 w-5 text-white" />
             </div>
             <div className={`leading-tight ${compact ? 'lg:hidden' : ''}`}>
-              <span className="block bg-gradient-to-r from-teal-300 to-fuchsia-300 bg-clip-text text-[11px] font-black uppercase tracking-[0.22em] text-transparent">vHouse</span>
+              <span className="block bg-gradient-to-r from-teal-200 to-amber-200 bg-clip-text text-[11px] font-black uppercase tracking-[0.22em] text-transparent">vHouse</span>
               <span className="block text-xs font-bold tracking-wide text-white">REAL ESTATE INTELLIGENCE</span>
             </div>
           </Link>
@@ -266,7 +266,7 @@ export default function AppShell({
             title="Dashboard"
             className={`mb-2 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-bold transition-all ${
               pathname === '/'
-                ? 'bg-gradient-to-r from-teal-400 to-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/30'
+                ? 'bg-white/[0.08] text-white ring-1 ring-inset ring-amber-200/25 shadow-[inset_3px_0_0_#e3c27a,0_8px_24px_-12px_rgba(0,0,0,0.6)]'
                 : 'text-slate-200 hover:bg-white/10 hover:text-white'
             } ${compact ? 'lg:justify-center lg:px-0' : ''}`}
           >
@@ -317,7 +317,7 @@ export default function AppShell({
                             title={item.label}
                             onClick={() => setSidebarOpen(false)}
                             className={`group relative flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-semibold transition-all ${
-                              active ? `bg-gradient-to-r ${tone.active} text-white shadow-lg` : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                              active ? 'bg-white/[0.08] text-white ring-1 ring-inset ring-amber-200/25 shadow-[inset_3px_0_0_#e3c27a,0_8px_24px_-12px_rgba(0,0,0,0.6)]' : 'text-slate-300 hover:bg-white/10 hover:text-white'
                             } ${compact ? 'lg:justify-center lg:px-0' : ''}`}
                           >
                             <span className="flex items-center gap-2.5">
@@ -352,7 +352,7 @@ export default function AppShell({
           <button
             onClick={() => setAiOpen(true)}
             title="Chiedi all'assistente AI"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 via-cyan-500 to-fuchsia-500 px-3 py-2.5 text-xs font-bold text-white shadow-lg shadow-fuchsia-500/25 transition hover:brightness-110"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 via-teal-300 to-amber-300 px-3 py-2.5 text-xs font-bold text-[#04121f] shadow-lg shadow-teal-500/25 transition hover:brightness-110"
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span className={compact ? 'lg:hidden' : ''}>Chiedi all&apos;assistente AI</span>
@@ -361,7 +361,7 @@ export default function AppShell({
           {user && (
             <div className={`flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2 ${compact ? 'lg:justify-center lg:px-1' : ''}`}>
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-fuchsia-500 text-[11px] font-bold text-white">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-amber-400 text-[11px] font-bold text-white">
                   {user.name.slice(0, 1).toUpperCase()}
                 </div>
                 <div className={`min-w-0 ${compact ? 'lg:hidden' : ''}`}>
@@ -385,7 +385,7 @@ export default function AppShell({
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-white/85 backdrop-blur-md px-4 py-3.5 lg:px-8 before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-gradient-to-r before:from-teal-400 before:via-cyan-400 before:to-fuchsia-500">
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[0.07] bg-[#060d1b]/75 backdrop-blur-xl px-4 py-3.5 lg:px-8 before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gradient-to-r before:from-teal-400 before:via-teal-300 before:to-amber-300">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -395,7 +395,7 @@ export default function AppShell({
             </button>
             <div>
               {title && (
-                <h1 className="bg-gradient-to-r from-[#0B192C] via-teal-700 to-violet-700 bg-clip-text text-lg font-extrabold tracking-tight text-transparent">
+                <h1 className="bg-gradient-to-r from-white via-[#c9f5ee] to-[#f0d9a0] bg-clip-text text-lg font-extrabold tracking-tight text-transparent">
                   {title}
                 </h1>
               )}
