@@ -33,12 +33,27 @@ export interface StrPotential {
   market: { scope: string; listings: number; snapshot: string | null; sparse: boolean; source: string } | null;
   /** tariffe attuali delle case intere su Airbnb nei dintorni (solo scheda di dettaglio, se è un potenziale B&B) */
   nearby?: StrNearby | null;
+  /** luoghi interessanti vicini (solo scheda di dettaglio) */
+  pois?: { center: 'INDIRIZZO' | 'ZONA'; items: StrPoi[] } | null;
   /** spiegazione passo passo del giudizio, in parole semplici */
   why: string[];
   pros: string[];
   cons: string[];
   notes: string[];
 }
+
+export type StrPoiKind = 'MONUMENTO' | 'MUSEO' | 'CHIESA' | 'PIAZZA' | 'PARCO' | 'QUARTIERE' | 'MARE' | 'LAGO' | 'EVENTI' | 'UNIVERSITA' | 'OSPEDALE' | 'STAZIONE' | 'AEROPORTO';
+export interface StrPoi {
+  name: string;
+  kind: StrPoiKind;
+  km: number;
+  /** minuti a piedi (solo entro 2,5 km) */
+  walkMin: number | null;
+}
+export const POI_KIND: Record<StrPoiKind, string> = {
+  MONUMENTO: 'monumento', MUSEO: 'museo', CHIESA: 'chiesa', PIAZZA: 'piazza', PARCO: 'parco', QUARTIERE: 'quartiere',
+  MARE: 'mare', LAGO: 'lago', EVENTI: 'eventi', UNIVERSITA: 'università', OSPEDALE: 'ospedale', STAZIONE: 'stazione', AEROPORTO: 'aeroporto',
+};
 
 export interface StrNearbyGroup {
   bedrooms: 1 | 2 | 3;

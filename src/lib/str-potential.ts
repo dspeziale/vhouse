@@ -5,6 +5,7 @@ import { STR_MARKET_KEY } from '@/lib/str-market-sync';
 import { getOmiZone, zoneCenter } from '@/lib/omi-zones';
 import { italiaOmiBand } from '@/lib/geo/omi-italia';
 import { GEO_ZONE } from '@/lib/connectors/geo-coords';
+import { nearbyPois } from '@/lib/poi';
 import type { StrNearby, StrNearbyGroup, StrPotential, StrTier } from '@/lib/str-labels';
 
 /**
@@ -181,6 +182,14 @@ export async function strPotential(p: StrInput): Promise<StrPotential | null> {
   if (r && r.verdict !== 'NON_ADATTO') {
     await loadPoints();
     r.nearby = nearbyRates(p, r.bedrooms);
+  }
+  // luoghi interessanti vicini, per tutti i giudizi
+  if (r) {
+    const pos = positionOf(p);
+    if (pos) {
+      const items = nearbyPois(pos);
+      if (items.length) r.pois = { center: p.latitude != null && p.longitude != null && p.isAddressVerified ? 'INDIRIZZO' : 'ZONA', items };
+    }
   }
   return r;
 }

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import type { Valuation } from '@/lib/valuation';
-import type { StrPotential } from '@/lib/str-labels';
+import { POI_KIND, type StrPotential } from '@/lib/str-labels';
 import { getOmiZone } from '@/lib/omi-zones';
 
 /**
@@ -556,6 +556,15 @@ export async function buildPropertyPdf(
       );
       if (n.closest.length)
         w.para(`Le più vicine con lo stesso numero di camere: ${n.closest.map((c) => `${eur(c.price)}/notte (${c.nights} notti, ${c.distM} m)`).join('; ')}.`, 7.2, { color: MUTED });
+    }
+    if (s.pois && s.pois.items.length) {
+      w.y -= 6;
+      w.subTitle(`Luoghi interessanti vicini (distanze ${s.pois.center === 'INDIRIZZO' ? 'dall’indirizzo' : 'dal centro della zona'}):`);
+      w.table(
+        ['Luogo', 'Tipo', 'Distanza', 'A piedi'],
+        s.pois.items.map((x) => ({ cells: [x.name, POI_KIND[x.kind], `${x.km.toLocaleString('it-IT')} km`, x.walkMin != null ? `${x.walkMin} min` : '—'] })),
+        [0.5, 0.18, 0.16, 0.16]
+      );
     }
     w.para('Fonte: Inside Airbnb, dati aperti CC BY 4.0. Netto = lordo meno commissioni (~15%), pulizie e biancheria (~18%) e utenze (~€1.800 l’anno).', 7, { color: MUTED });
   }

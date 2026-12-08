@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { BedDouble, CheckCircle2, ChevronDown, Info, XCircle } from 'lucide-react';
-import { STR_VERDICT, type StrNearby, type StrPotential } from '@/lib/str-labels';
+import { BedDouble, CheckCircle2, ChevronDown, Footprints, Info, MapPin, XCircle } from 'lucide-react';
+import { POI_KIND, STR_VERDICT, type StrNearby, type StrPotential } from '@/lib/str-labels';
 
 const eur = (n: number | null | undefined) => (n == null ? '—' : `€${Math.round(n).toLocaleString('it-IT')}`);
 const pct = (n: number | null) => (n == null ? '' : `${n >= 0 ? '+' : ''}${n}%`);
@@ -58,6 +58,8 @@ export default function StrCard({ str }: { str: StrPotential; contractType?: str
       )}
 
       {str.nearby && <Nearby n={str.nearby} bedrooms={str.bedrooms} />}
+
+      {str.pois && str.pois.items.length > 0 && <Pois pois={str.pois} />}
 
       {(str.pros.length > 0 || str.cons.length > 0) && (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -167,6 +169,37 @@ function Nearby({ n, bedrooms }: { n: StrNearby; bedrooms: number }) {
         </>
       )}
       <p className="mt-2 text-[10px] text-slate-400">La posizione degli annunci Airbnb è approssimata (fino a ~150 m); il prezzo è quello pubblicato alla data di rilevazione.</p>
+    </div>
+  );
+}
+
+/** Luoghi interessanti vicini: quello che cerca chi prenota. */
+function Pois({ pois }: { pois: NonNullable<StrPotential['pois']> }) {
+  return (
+    <div className="mt-3 rounded-xl border border-slate-200 p-3">
+      <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Luoghi interessanti vicini</p>
+      <p className="mb-2 text-[11px] text-slate-500">
+        Distanze in linea d’aria {pois.center === 'INDIRIZZO' ? 'dall’indirizzo' : 'dal centro della zona (indirizzo non verificato)'}; a piedi con il percorso stradale stimato.
+      </p>
+      <ul className="grid gap-1.5 sm:grid-cols-2">
+        {pois.items.map((x) => (
+          <li key={x.name} className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+            <span className="min-w-0 flex-1 truncate">
+              <b className="text-[#0B192C]">{x.name}</b> <span className="text-slate-400">· {POI_KIND[x.kind]}</span>
+            </span>
+            <span className="shrink-0 tabular-nums text-slate-600">
+              {x.walkMin != null ? (
+                <span className="inline-flex items-center gap-0.5">
+                  <Footprints className="h-3 w-3" /> {x.walkMin} min
+                </span>
+              ) : (
+                `${x.km.toLocaleString('it-IT')} km`
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
