@@ -669,6 +669,7 @@ enum NotificationType {
   TRATTATIVA_FERMA
   PROMEMORIA
   ANNUNCIO_RIPUBBLICATO
+  POSSIBILE_BNB
 }
 
 model Notification {

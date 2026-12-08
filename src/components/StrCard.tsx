@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { BedDouble, CheckCircle2, ChevronDown, Info, XCircle } from 'lucide-react';
-import { STR_VERDICT, type StrPotential } from '@/lib/str-labels';
+import { STR_VERDICT, type StrNearby, type StrPotential } from '@/lib/str-labels';
 
 const eur = (n: number | null | undefined) => (n == null ? '—' : `€${Math.round(n).toLocaleString('it-IT')}`);
 const pct = (n: number | null) => (n == null ? '' : `${n >= 0 ? '+' : ''}${n}%`);
@@ -57,6 +57,8 @@ export default function StrCard({ str }: { str: StrPotential; contractType?: str
         </div>
       )}
 
+      {str.nearby && <Nearby n={str.nearby} bedrooms={str.bedrooms} />}
+
       {(str.pros.length > 0 || str.cons.length > 0) && (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <ul className="space-y-1">
@@ -107,6 +109,65 @@ export default function StrCard({ str }: { str: StrPotential; contractType?: str
         </div>
       )}
     </section>
+  );
+}
+
+const cam = (b: number) => `${b >= 3 ? '3+' : b} ${b === 1 ? 'camera' : 'camere'}`;
+const dist = (m: number) => (m >= 1000 ? `${(m / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1 })} km` : `${m} m`);
+
+/** Tariffe attuali delle case intere su Airbnb intorno all'immobile. */
+function Nearby({ n, bedrooms }: { n: StrNearby; bedrooms: number }) {
+  const b = bedrooms >= 3 ? 3 : bedrooms;
+  return (
+    <div className="mt-3 rounded-xl border border-slate-200 p-3">
+      <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Tariffe attuali nei dintorni</p>
+      <p className="mb-2 text-[11px] text-slate-500">
+        {n.total} case intere su Airbnb entro {dist(n.radiusM)} {n.center === 'INDIRIZZO' ? 'dall’indirizzo' : 'dal centro della zona OMI (indirizzo non verificato)'}
+        {n.snapshot ? `, prezzi a notte rilevati il ${new Date(n.snapshot).toLocaleDateString('it-IT')}` : ''} · {n.source}
+      </p>
+      {n.groups.length > 0 && (
+        <table className="w-full text-xs tabular-nums">
+          <thead>
+            <tr className="text-left text-[10px] uppercase tracking-wide text-slate-400">
+              <th className="py-1 font-semibold">Camere</th>
+              <th className="py-1 font-semibold">Case</th>
+              <th className="py-1 font-semibold">A notte (media)</th>
+              <th className="py-1 font-semibold">Metà tra</th>
+              <th className="py-1 font-semibold">Notti l’anno</th>
+            </tr>
+          </thead>
+          <tbody>
+            {n.groups.map((g) => (
+              <tr key={g.bedrooms} className={`border-t border-slate-100 ${g.bedrooms === b ? 'font-bold text-[#0B192C]' : 'text-slate-600'}`}>
+                <td className="py-1">
+                  {cam(g.bedrooms)}
+                  {g.bedrooms === b ? ' ←' : ''}
+                </td>
+                <td className="py-1">{g.n}</td>
+                <td className="py-1">{eur(g.price)}</td>
+                <td className="py-1">
+                  {eur(g.priceP25)} – {eur(g.priceP75)}
+                </td>
+                <td className="py-1">{g.nights}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {n.closest.length > 0 && (
+        <>
+          <p className="mb-1 mt-2 text-[11px] font-semibold text-slate-500">Le più vicine con {cam(b)}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {n.closest.map((c, i) => (
+              <span key={i} className="rounded-lg bg-slate-50 px-2 py-1 text-[11px] tabular-nums text-slate-700">
+                <b className="text-[#0B192C]">{eur(c.price)}</b>/notte · {c.nights} notti · {dist(c.distM)}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="mt-2 text-[10px] text-slate-400">La posizione degli annunci Airbnb è approssimata (fino a ~150 m); il prezzo è quello pubblicato alla data di rilevazione.</p>
+    </div>
   );
 }
 

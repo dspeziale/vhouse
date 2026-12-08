@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { buildPropertyWhere } from '@/lib/property-filters';
+import { strPotentialMany } from '@/lib/str-potential';
 
 const norm = (s: string) =>
   s
@@ -12,6 +13,7 @@ export interface MatchSummary {
   buyerProposals: number;
   savedSearchAlerts: number;
   opportunityAlerts: number;
+  bnbAlerts: number;
 }
 
 /**
@@ -19,7 +21,7 @@ export interface MatchSummary {
  * verifica le ricerche salvate con alert e segnala le nuove opportunità ad alto score.
  */
 export async function matchNewProperties(propertyIds: string[]): Promise<MatchSummary> {
-  const summary: MatchSummary = { buyerProposals: 0, savedSearchAlerts: 0, opportunityAlerts: 0 };
+  const summary: MatchSummary = { buyerProposals: 0, savedSearchAlerts: 0, opportunityAlerts: 0, bnbAlerts: 0 };
   if (propertyIds.length === 0) return summary;
 
   const properties = await prisma.property.findMany({
@@ -42,7 +44,7 @@ export async function matchNewProperties(propertyIds: string[]): Promise<MatchSu
     where: { isActive: true, role: { in: ['ADMIN', 'AGENT'] } },
     select: { id: true },
   });
-  const notifyAll = async (data: { type: 'NUOVO_ANNUNCIO' | 'NUOVA_OPPORTUNITA'; title: string; message: string; linkUrl: string }) => {
+  const notifyAll = async (data: { type: 'NUOVO_ANNUNCIO' | 'NUOVA_OPPORTUNITA' | 'POSSIBILE_BNB'; title: string; message: string; linkUrl: string }) => {
     if (agents.length === 0) return;
     await prisma.notification.createMany({ data: agents.map((a) => ({ userId: a.id, ...data })) });
   };
@@ -138,6 +140,50 @@ export async function matchNewProperties(propertyIds: string[]): Promise<MatchSu
               .join(', ') + (hot.length > 3 ? '…' : ''),
       linkUrl: hot.length === 1 ? `/immobili/${hot[0].id}` : '/opportunita',
     });
+  }
+
+  // 4. Possibili B&B: nuovi immobili in vendita che con l'affitto breve renderebbero molto più dell'affitto lungo
+  try {
+    const cands = await prisma.property.findMany({
+      where: {
+        id: { in: properties.map((p) => p.id) },
+        contractType: 'VENDITA',
+        propertyType: { in: ['APPARTAMENTO', 'ATTICO', 'LOFT', 'VILLINO', 'ALTRO'] },
+        surfaceSqm: { gte: 28, lte: 160 },
+        NOT: { title: { startsWith: '[ASTA]' } },
+      },
+      select: {
+        id: true, title: true, comune: true, quartiere: true, omiZone: true, latitude: true, longitude: true, isAddressVerified: true, price: true, surfaceSqm: true,
+        rooms: true, bedrooms: true, floor: true, propertyType: true, contractType: true, features: true,
+      },
+    });
+    if (cands.length > 0) {
+      const strs = await strPotentialMany(cands);
+      const good = cands
+        .map((c) => ({ c, s: strs.get(c.id) }))
+        .filter((x): x is { c: (typeof cands)[number]; s: NonNullable<typeof x.s> } => x.s?.verdict === 'ADATTO')
+        .sort((a, b) => (b.s.premiumPct ?? 0) - (a.s.premiumPct ?? 0));
+      if (good.length > 0) {
+        summary.bnbAlerts = good.length;
+        const eur = (n: number) => `€${Math.round(n).toLocaleString('it-IT')}`;
+        const where = (c: (typeof cands)[number]) => c.quartiere || c.comune;
+        const one = good[0];
+        await notifyAll({
+          type: 'POSSIBILE_BNB',
+          title: good.length === 1 ? `Possibile B&B: +${one.s.premiumPct ?? 0}% sull'affitto lungo` : `${good.length} nuovi immobili adatti a B&B`,
+          message:
+            good.length === 1
+              ? `${one.c.title} in ${where(one.c)} a ${eur(one.c.price)}: circa ${eur(one.s.nightly)} a notte, netto ${eur(one.s.netYear)} l'anno se gestito bene`
+              : good
+                  .slice(0, 3)
+                  .map((g) => `${where(g.c)} (+${g.s.premiumPct}%)`)
+                  .join(', ') + (good.length > 3 ? '…' : ''),
+          linkUrl: good.length === 1 ? `/immobili/${one.c.id}#b-and-b` : '/ricerca',
+        });
+      }
+    }
+  } catch (e) {
+    console.error('[matching] B&B', e);
   }
 
   return summary;

@@ -36,6 +36,7 @@ export const NOTIFICATION_TYPES: { type: NotificationType; label: string; desc: 
   { type: 'NUOVO_ANNUNCIO', label: 'Nuovi annunci', desc: 'Annunci da Immobiliare.it e ricerche salvate' },
   { type: 'RIBASSO_PREZZO', label: 'Ribassi di prezzo', desc: 'Immobili che hai seguito o assegnati a te' },
   { type: 'NUOVA_OPPORTUNITA', label: 'Nuove opportunità', desc: 'Immobili con Opportunity Score alto' },
+  { type: 'POSSIBILE_BNB', label: 'Possibili B&B', desc: 'Nuovi immobili in vendita adatti ad affitto breve (rendono almeno il 30% più dell’affitto lungo)' },
   { type: 'ANNUNCIO_RIMOSSO', label: 'Annunci ritirati', desc: 'Immobili tolti dai portali' },
   { type: 'ANNUNCIO_RIPUBBLICATO', label: 'Annunci ripubblicati', desc: 'Immobili ritirati e rimessi online (spesso per risalire nelle liste)' },
   { type: 'NUOVO_CONTATTO', label: 'Nuovi contatti', desc: 'Contatti e richieste in arrivo' },

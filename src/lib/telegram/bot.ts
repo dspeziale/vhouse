@@ -17,6 +17,8 @@ const ICON: Record<string, string> = {
   RICONTATTO: '📞',
   TRATTATIVA_FERMA: '⏳',
   PROMEMORIA: '📌',
+  ANNUNCIO_RIPUBBLICATO: '🔁',
+  POSSIBILE_BNB: '🛏️',
 };
 
 const HELP = [

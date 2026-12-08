@@ -7,6 +7,7 @@ import Pager, { usePaged } from '@/components/Pager';
 import { PageHero, Panel, heroGhostBtn } from '@/components/crm/ui';
 import {
   ArrowUpRight,
+  BedDouble,
   Bell,
   BellRing,
   CalendarClock,
@@ -52,6 +53,7 @@ const TYPE_META: Record<string, { label: string; icon: LucideIcon; tone: string 
   RICONTATTO: { label: 'Da ricontattare', icon: PhoneCall, tone: 'bg-amber-600' },
   TRATTATIVA_FERMA: { label: 'Trattative ferme', icon: Timer, tone: 'bg-slate-600' },
   PROMEMORIA: { label: 'Promemoria', icon: Bell, tone: 'bg-teal-700' },
+  POSSIBILE_BNB: { label: 'Possibili B&B', icon: BedDouble, tone: 'bg-rose-400' },
 };
 const metaOf = (t: string) => TYPE_META[t] || { label: t, icon: Bell, tone: 'bg-slate-500' };
 

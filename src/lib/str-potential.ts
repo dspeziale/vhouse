@@ -5,7 +5,7 @@ import { STR_MARKET_KEY } from '@/lib/str-market-sync';
 import { getOmiZone, zoneCenter } from '@/lib/omi-zones';
 import { italiaOmiBand } from '@/lib/geo/omi-italia';
 import { GEO_ZONE } from '@/lib/connectors/geo-coords';
-import type { StrPotential, StrTier } from '@/lib/str-labels';
+import type { StrNearby, StrNearbyGroup, StrPotential, StrTier } from '@/lib/str-labels';
 
 /**
  * Adatto a B&B / affitto breve (Airbnb, Booking)? Stima a regole, senza dati delle piattaforme
@@ -176,7 +176,92 @@ function longTermRentSqm(p: StrInput, idx: RentIndex): { sqm: number; source: st
 
 export async function strPotential(p: StrInput): Promise<StrPotential | null> {
   await loadMarket();
-  return strCompute(p, await rentIndex());
+  const r = strCompute(p, await rentIndex());
+  // potenziale B&B: mostra anche le tariffe attuali delle case su Airbnb intorno all'immobile
+  if (r && r.verdict !== 'NON_ADATTO') {
+    await loadPoints();
+    r.nearby = nearbyRates(p, r.bedrooms);
+  }
+  return r;
+}
+
+// ---- tariffe nei dintorni: annunci attivi di Inside Airbnb (posizione approssimata da Airbnb, nessun dato dell'host) ----
+interface PointsData {
+  source?: string;
+  cities: Record<string, { snapshot: string | null; points: [number, number, number, number, number][] }>;
+}
+let pointsCache: PointsData | null = null;
+let pointsAt = 0;
+async function loadPoints(): Promise<void> {
+  if (pointsCache && Date.now() - pointsAt < 3600_000) return;
+  pointsAt = Date.now();
+  try {
+    const row = await prisma.marketSnapshot.findUnique({ where: { key: 'str-points' } });
+    const d = row?.data as unknown as PointsData | undefined;
+    if (d?.cities && Object.keys(d.cities).length) {
+      pointsCache = d;
+      return;
+    }
+  } catch {
+    // database non disponibile: file
+  }
+  if (pointsCache) return;
+  try {
+    pointsCache = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src', 'data', 'str-points.json'), 'utf8')) as PointsData;
+  } catch {
+    pointsCache = { cities: {} };
+  }
+}
+/** Tariffe nei dintorni da sole (usate anche nei test). */
+export async function strNearby(p: StrInput, bedrooms: number): Promise<StrNearby | null> {
+  await loadPoints();
+  return nearbyRates(p, bedrooms);
+}
+function cityKey(p: StrInput): string | null {
+  const c = norm(p.comune);
+  return c === 'roma' ? 'Roma' : c === 'firenze' ? 'Firenze' : c === 'napoli' ? 'Napoli' : null;
+}
+function nearbyRates(p: StrInput, bedrooms: number): StrNearby | null {
+  const key = cityKey(p);
+  const city = key ? pointsCache?.cities[key] : null;
+  if (!city?.points?.length) return null;
+  const pos = positionOf(p);
+  if (!pos) return null;
+  const center: StrNearby['center'] = p.latitude != null && p.longitude != null && p.isAddressVerified ? 'INDIRIZZO' : 'ZONA';
+  const b = (bedrooms >= 3 ? 3 : bedrooms) as 1 | 2 | 3;
+  const [lat0, lon0] = pos;
+  const kx = 111_320 * Math.cos((lat0 * Math.PI) / 180);
+  // distanze di tutte le case entro 2 km
+  const near: { b: 1 | 2 | 3; price: number; nights: number; d: number }[] = [];
+  for (const [la, lo, bb, price, nights] of city.points) {
+    const dy = (la / 1e4 - lat0) * 110_574;
+    if (dy > 2000 || dy < -2000) continue;
+    const dx = (lo / 1e4 - lon0) * kx;
+    if (dx > 2000 || dx < -2000) continue;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d <= 2000) near.push({ b: bb as 1 | 2 | 3, price, nights, d });
+  }
+  // raggio più piccolo con almeno 12 case con lo stesso numero di camere
+  const radiusM = [300, 500, 750, 1000, 1500, 2000].find((r) => near.filter((x) => x.d <= r && x.b === b).length >= 12) ?? 2000;
+  const inR = near.filter((x) => x.d <= radiusM);
+  if (inR.length === 0) return null;
+  const qq = (v: number[], f: number) => v[Math.min(v.length - 1, Math.floor(f * v.length))];
+  const med = (v: number[]) => (v.length % 2 ? v[(v.length - 1) / 2] : Math.round((v[v.length / 2 - 1] + v[v.length / 2]) / 2));
+  const groups = ([1, 2, 3] as const)
+    .map((g) => {
+      const xs = inR.filter((x) => x.b === g);
+      if (xs.length < 3) return null;
+      const pr = xs.map((x) => x.price).sort((a, c) => a - c);
+      const ni = xs.map((x) => x.nights).sort((a, c) => a - c);
+      return { bedrooms: g, n: xs.length, price: Math.round(med(pr)), priceP25: Math.round(qq(pr, 0.25)), priceP75: Math.round(qq(pr, 0.75)), nights: Math.round(med(ni)) };
+    })
+    .filter((x): x is StrNearbyGroup => x !== null);
+  const closest = inR
+    .filter((x) => x.b === b)
+    .sort((a, c) => a.d - c.d)
+    .slice(0, 8)
+    .map((x) => ({ bedrooms: x.b, price: Math.round(x.price), nights: x.nights, distM: Math.round(x.d / 10) * 10 }));
+  return { radiusM, center, total: inR.length, groups, closest, snapshot: city.snapshot, source: 'Inside Airbnb (dati aperti, CC BY 4.0)' };
 }
 
 /** Stessa analisi per molti immobili (filtro "Possibili B&B"): una sola lettura degli affitti. */

@@ -31,11 +31,33 @@ export interface StrPotential {
   yieldStrPct: number | null;
   yieldLtrPct: number | null;
   market: { scope: string; listings: number; snapshot: string | null; sparse: boolean; source: string } | null;
+  /** tariffe attuali delle case intere su Airbnb nei dintorni (solo scheda di dettaglio, se è un potenziale B&B) */
+  nearby?: StrNearby | null;
   /** spiegazione passo passo del giudizio, in parole semplici */
   why: string[];
   pros: string[];
   cons: string[];
   notes: string[];
+}
+
+export interface StrNearbyGroup {
+  bedrooms: 1 | 2 | 3;
+  n: number;
+  price: number;
+  priceP25: number;
+  priceP75: number;
+  nights: number;
+}
+export interface StrNearby {
+  radiusM: number;
+  /** INDIRIZZO = coordinate verificate; ZONA = centro della zona OMI */
+  center: 'INDIRIZZO' | 'ZONA';
+  total: number;
+  groups: StrNearbyGroup[];
+  /** le case più vicine con lo stesso numero di camere */
+  closest: { bedrooms: 1 | 2 | 3; price: number; nights: number; distM: number }[];
+  snapshot: string | null;
+  source: string;
 }
 
 export const STR_VERDICT: Record<StrPotential['verdict'], { label: string; tone: string }> = {

@@ -12,6 +12,8 @@ import type { Prisma } from '@prisma/client';
  */
 
 export const STR_MARKET_KEY = 'str-market';
+/** annunci attivi singoli (solo posizione approssimata, camere, prezzo, notti): per le tariffe nei dintorni */
+export const STR_POINTS_KEY = 'str-points';
 const PAGE = 'https://insideairbnb.com/get-the-data/';
 const CITIES: { city: string; path: string; cat: string | null }[] = [
   { city: 'Roma', path: 'italy/lazio/rome', cat: null },
@@ -21,6 +23,8 @@ const CITIES: { city: string; path: string; cat: string | null }[] = [
 const UA = 'vHouse/1.0 (analisi di mercato; dati aperti Inside Airbnb)';
 
 interface Row {
+  lat: number;
+  lon: number;
   zone: string | null;
   b: '1' | '2' | '3';
   price: number | null;
@@ -164,6 +168,8 @@ export async function buildCity(url: string, cat: string | null) {
     let price = num(g('price'));
     if (price !== null && (price < 15 || price > 2000)) price = null;
     rows.push({
+      lat,
+      lon,
       zone: zoneOf(lon, lat, zones),
       b: !bd || bd <= 1 ? '1' : bd === 2 ? '2' : '3',
       price,
@@ -177,7 +183,9 @@ export async function buildCity(url: string, cat: string | null) {
   for (const r of rows) if (r.zone) (byZone.get(r.zone) || byZone.set(r.zone, []).get(r.zone)!).push(r);
   const zonesOut: Record<string, unknown> = {};
   for (const [z, v] of byZone) if (v.filter((x) => x.active).length >= 5) zonesOut[z] = stats(v);
-  return { snapshot, all: stats(rows), zones: zonesOut, homes: rows.length };
+  // [lat×1e4, lon×1e4, camere 1|2|3, prezzo a notte, notti occupate]: nessun identificativo, nessun dato dell'host
+  const points = rows.filter((r) => r.active && r.price).map((r) => [Math.round(r.lat * 1e4), Math.round(r.lon * 1e4), Number(r.b), r.price!, Math.round(r.occ)]);
+  return { snapshot, all: stats(rows), zones: zonesOut, homes: rows.length, points };
 }
 
 export interface StrMarketStatus {
@@ -199,6 +207,9 @@ export async function syncStrMarket(force = false): Promise<string> {
     const saved = await prisma.marketSnapshot.findUnique({ where: { key: STR_MARKET_KEY } });
     const data = ((saved?.data as Record<string, unknown>) || {}) as { source?: string; cities?: Record<string, { file?: string } & Record<string, unknown>> };
     const cities = { ...(data.cities || {}) };
+    const savedPts = await prisma.marketSnapshot.findUnique({ where: { key: STR_POINTS_KEY } });
+    const ptsData = ((savedPts?.data as Record<string, unknown>) || {}) as { cities?: Record<string, { file?: string } & Record<string, unknown>> };
+    const ptsCities = { ...(ptsData.cities || {}) };
     const done: string[] = [];
     for (const c of CITIES) {
       const urls = [...html.matchAll(new RegExp(`https://data\\.insideairbnb\\.com/${c.path.replace(/\//g, '\\/')}/(\\d{4}-\\d{2}-\\d{2})/data/listings\\.csv\\.gz`, 'g'))]
@@ -206,9 +217,10 @@ export async function syncStrMarket(force = false): Promise<string> {
         .sort((a, b) => b.date.localeCompare(a.date));
       const latest = urls[0];
       if (!latest) continue;
-      if (!force && cities[c.city]?.file === latest.url) continue;
-      const built = await buildCity(latest.url, c.cat);
+      if (!force && cities[c.city]?.file === latest.url && ptsCities[c.city]?.file === latest.url) continue;
+      const { points, ...built } = await buildCity(latest.url, c.cat);
       cities[c.city] = { ...built, file: latest.url, published: latest.date };
+      ptsCities[c.city] = { snapshot: built.snapshot, file: latest.url, points };
       done.push(`${c.city} ${latest.date} (${built.homes} case, ${Object.keys(built.zones).length} zone)`);
     }
     const payload = { source: 'Inside Airbnb (insideairbnb.com), licenza CC BY 4.0', built: new Date().toISOString().slice(0, 10), cities };
@@ -217,6 +229,14 @@ export async function syncStrMarket(force = false): Promise<string> {
       create: { key: STR_MARKET_KEY, data: payload as unknown as Prisma.InputJsonValue, source: 'insideairbnb', checkedAt: new Date() },
       update: { ...(done.length ? { data: payload as unknown as Prisma.InputJsonValue } : {}), checkedAt: new Date() },
     });
+    if (done.length) {
+      const pts = { source: payload.source, cities: ptsCities } as unknown as Prisma.InputJsonValue;
+      await prisma.marketSnapshot.upsert({
+        where: { key: STR_POINTS_KEY },
+        create: { key: STR_POINTS_KEY, data: pts, source: 'insideairbnb', checkedAt: new Date() },
+        update: { data: pts, checkedAt: new Date() },
+      });
+    }
     status.lastResult = done.length ? `aggiornati: ${done.join('; ')}` : 'nessuna estrazione nuova';
     return status.lastResult;
   } catch (err) {
