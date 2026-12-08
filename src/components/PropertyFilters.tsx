@@ -308,16 +308,57 @@ const VIEWS: { value: QuickView; label: string; hint: string; icon: LucideIcon }
   { value: 'favorites', label: 'Salvati', hint: 'i tuoi preferiti', icon: Bookmark },
 ];
 
+/** Campo "scrivi cosa cerchi": invia la frase con Invio o con il pulsante. */
+function NaturalInput({ value, onSubmit }: { value: string; onSubmit: (text: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  return (
+    <form
+      className="relative flex-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit(draft.trim());
+      }}
+    >
+      <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-teal-300" />
+      <input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder="Scrivi cosa cerchi: “trilocale a Monteverde sotto 350k con balcone”, “villa in Garfagnana”…"
+        className="w-full rounded-2xl border border-white/10 bg-white/10 py-3.5 pl-12 pr-28 text-[15px] font-medium text-white placeholder:text-slate-400 backdrop-blur focus:border-teal-400 focus:bg-white/15 focus:outline-none"
+      />
+      {draft && (
+        <button
+          type="button"
+          onClick={() => {
+            setDraft('');
+            onSubmit('');
+          }}
+          className="absolute right-20 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-300 hover:bg-white/10"
+          title="Cancella"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
+      <button type="submit" disabled={!draft.trim()} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-xl bg-teal-500 px-3 py-2 text-xs font-bold text-white hover:bg-teal-400 disabled:opacity-40">
+        Cerca
+      </button>
+    </form>
+  );
+}
+
 export function SearchHero({
   filters,
   onChange,
   counts,
   actions,
+  natural,
 }: {
   filters: FilterState;
   onChange: (f: FilterState) => void;
   counts: FacetCounts;
   actions?: ReactNode;
+  /** campo di ricerca a parole: la frase si invia con Invio (come in "Cerca a parole") */
+  natural?: { value: string; onSubmit: (text: string) => void };
 }) {
   return (
     <div className="relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 shadow-lg sm:p-6">
@@ -325,6 +366,9 @@ export function SearchHero({
       <div className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl" />
 
       <div className="relative flex flex-col gap-3 lg:flex-row lg:items-center">
+        {natural ? (
+          <NaturalInput key={natural.value} value={natural.value} onSubmit={natural.onSubmit} />
+        ) : (
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-teal-300" />
           <input
@@ -343,6 +387,7 @@ export function SearchHero({
             </button>
           )}
         </div>
+        )}
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
 

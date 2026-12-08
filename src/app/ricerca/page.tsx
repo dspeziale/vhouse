@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import AppShell from '@/components/AppShell';
 import PropertyCard, { type PropertyItem } from '@/components/PropertyCard';
 import PropertySearchLayout, { usePropertySearch } from '@/components/PropertySearchLayout';
 import { filtersToParams } from '@/components/PropertyFilters';
 import Pager, { usePaged } from '@/components/Pager';
+import { NaturalSearchPanel } from '@/components/NaturalSearch';
 import { BellPlus, Plus, Upload, X } from 'lucide-react';
 
 export default function RicercaPage() {
@@ -15,6 +16,26 @@ export default function RicercaPage() {
   const [showManualModal, setShowManualModal] = useState(false);
   const [showCsvModal, setShowCsvModal] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  // ricerca a parole nel campo in alto (come "Cerca a parole"); se la frase non dice nulla di utile
+  // si usa come parola chiave nei filtri, come prima
+  const [nl, setNl] = useState('');
+  const { setFilters, filters } = search;
+  const asKeyword = useCallback(
+    (text: string) => {
+      setNl('');
+      setFilters({ ...filters, q: text });
+    },
+    [setFilters, filters]
+  );
+  const submitNatural = (text: string) => {
+    if (!text) {
+      setNl('');
+      if (filters.q) setFilters({ ...filters, q: '' });
+      return;
+    }
+    if (filters.q) setFilters({ ...filters, q: '' });
+    setNl(text);
+  };
 
   async function toggleFavorite(id: string) {
     const res = await fetch(`/api/properties/${id}/favorite`, { method: 'POST' });
@@ -47,6 +68,8 @@ export default function RicercaPage() {
 
       <PropertySearchLayout
         search={search}
+        natural={{ value: nl || filters.q, onSubmit: submitNatural }}
+        override={nl ? <NaturalSearchPanel key={nl} text={nl} onClear={() => setNl('')} onNotUnderstood={asKeyword} /> : undefined}
         heroActions={
           <>
             <button

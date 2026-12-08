@@ -181,8 +181,14 @@ export default function PropertySearchLayout<T>({
   shownCount,
   emptyHint = 'Prova ad allargare la fascia di prezzo o a togliere qualche filtro.',
   showEmpty = true,
+  natural,
+  override,
   children,
 }: {
+  /** campo di ricerca a parole al posto della parola chiave */
+  natural?: { value: string; onSubmit: (text: string) => void };
+  /** contenuto che sostituisce filtri e risultati (es. i risultati della ricerca a parole) */
+  override?: ReactNode;
   search: PropertySearch<T>;
   heroActions?: ReactNode;
   resultLabel?: string;
@@ -223,8 +229,11 @@ export default function PropertySearchLayout<T>({
   return (
     <>
       <div className="space-y-5">
-        <SearchHero filters={filters} onChange={setFilters} counts={counts} actions={heroActions} />
+        <SearchHero filters={filters} onChange={setFilters} counts={counts} actions={heroActions} natural={natural} />
 
+        {override ? (
+          <div>{override}</div>
+        ) : (
         <div className="grid items-start gap-5 lg:grid-cols-[310px_minmax(0,1fr)]">
           {/* Filtri: colonna fissa su desktop */}
           <aside className="sticky top-20 hidden max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xs lg:block">
@@ -273,6 +282,7 @@ export default function PropertySearchLayout<T>({
             )}
           </div>
         </div>
+        )}
       </div>
 
       {/* Filtri: pannello a scomparsa su mobile */}
