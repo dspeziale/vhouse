@@ -73,6 +73,10 @@ function marketSqm(p: Row, c: Ctx): { sqm: number; source: string } | null {
   return null;
 }
 
+const liqText = (z: { sold12m: number; forSale: number; indexPct: number | null }) =>
+  `nell'ultimo anno ${z.sold12m.toLocaleString('it-IT')} compravendite contro ${z.forSale.toLocaleString('it-IT')} immobili in vendita oggi` +
+  (z.indexPct != null && z.indexPct > 100 ? ' (si vende più di quanto è in vendita)' : z.indexPct != null ? ` (${Math.round(z.indexPct)}%)` : '');
+
 export function classifyExit(p: Row, c: Ctx): { outcome: ExitOutcome; score: number; reasons: ExitReason[] } {
   const reasons: ExitReason[] = [];
   const add = (sign: 1 | -1 | 0, text: string) => reasons.push({ sign, text });
@@ -89,8 +93,11 @@ export function classifyExit(p: Row, c: Ctx): { outcome: ExitOutcome; score: num
   let score = 50;
   // 1. prezzo contro il valore reale
   if (gap === null) add(0, 'Manca un valore di riferimento per la zona o per questo tipo di immobile: il prezzo non si può giudicare.');
-  else if (gap <= -10) {
-    score += 25;
+  else if (gap < -35) {
+    // troppo sotto per essere un prezzo vero: nuda proprietà, quota, asta, rendita o metri quadri sbagliati
+    add(0, `Prezzo molto sotto il mercato (${pct(gap)}: ${eur(p.pricePerSqm)}/m² contro ${eur(ref!.sqm)}/m²): di solito è nuda proprietà, una quota, un’asta o un errore nei metri quadri, quindi non dice se si è venduto.`);
+  } else if (gap <= -10) {
+    score += 20;
     add(1, `Prezzo sotto il valore reale della zona: ${eur(p.pricePerSqm)}/m² contro ${eur(ref!.sqm)}/m² (${pct(gap)}), da ${ref!.source}.`);
   } else if (gap <= 5) {
     score += 20;
@@ -106,7 +113,10 @@ export function classifyExit(p: Row, c: Ctx): { outcome: ExitOutcome; score: num
     add(-1, `Prezzo fuori mercato: ${eur(p.pricePerSqm)}/m² contro ${eur(ref!.sqm)}/m² (${pct(gap)}). Difficile che si sia venduto a questa cifra.`);
   }
   // 2. tempo online
-  if (days < 15) add(0, `Ritirato dopo ${days} giorni: può essere una vendita lampo, ma anche un cambio di agenzia o un ripensamento.`);
+  if (days < 15) {
+    score -= 5;
+    add(0, `Ritirato dopo ${days} giorni: più spesso è un cambio di agenzia, una ripubblicazione o un ripensamento che una vendita lampo.`);
+  }
   else if (days <= 120) {
     score += 10;
     add(1, `Rimasto online ${days} giorni: un tempo di vendita normale.`);
@@ -136,10 +146,10 @@ export function classifyExit(p: Row, c: Ctx): { outcome: ExitOutcome; score: num
   // 5. liquidità della zona
   if (z?.level === 'LIQUIDA') {
     score += 10;
-    add(1, `Zona liquida: nell'ultimo anno ${z.sold12m} compravendite su ${z.forSale} immobili in vendita (${z.indexPct}%).`);
+    add(1, `Zona liquida: ${liqText(z)}.`);
   } else if (z?.level === 'POCO_LIQUIDA') {
     score -= 10;
-    add(-1, `Zona poco liquida: nell'ultimo anno ${z.sold12m} compravendite su ${z.forSale} immobili in vendita (${z.indexPct}%).`);
+    add(-1, `Zona poco liquida: ${liqText(z)}.`);
   }
   // 6. da ristrutturare a prezzo alto
   if (p.condition === 'DA_RISTRUTTURARE' && gap !== null && gap > 10) {
