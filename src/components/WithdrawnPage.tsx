@@ -116,11 +116,10 @@ function Row({ p, relist }: { p: Item; relist?: boolean }) {
   const ex = p.exitOutcome ? EXIT_LABEL[p.exitOutcome] : null;
   return (
     <li className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-      {p.images[0] ? (
+      {/* foto solo se c'è: gli elenchi dei ritirati non ne hanno, niente riquadro vuoto */}
+      {p.images[0] && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={p.images[0]} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover" loading="lazy" />
-      ) : (
-        <div className="h-20 w-28 shrink-0 rounded-xl bg-slate-100" />
       )}
       <div className="min-w-0 flex-1">
         <Link href={`/immobili/${p.id}`} className="line-clamp-1 text-sm font-semibold text-[#0B192C] hover:underline">
