@@ -6,7 +6,8 @@ import type { SessionPayload } from '@/lib/auth';
  * Registro delle attività (audit log), scritto dal proxy per ogni richiesta autenticata:
  *  - modifiche: ogni POST/PUT/PATCH/DELETE alle API;
  *  - download: PDF, export, CSV;
- *  - pagine visitate (non i prefetch; la stessa pagina dallo stesso utente al massimo una volta ogni 2 minuti).
+ *  - pagine visitate: le segnala il browser quando la pagina è davvero mostrata (logPageView), così i precaricamenti
+ *    dei link non contano; la stessa pagina dallo stesso utente al massimo una volta ogni 2 minuti.
  * Gli accessi (login riusciti e falliti, logout) li scrivono le route di autenticazione.
  * Nessun contenuto delle richieste (password, testi): solo percorso, metodo, IP e dispositivo.
  */
@@ -18,9 +19,9 @@ const SKIP_API = [
   /^\/api\/auth\//, // login e logout: registrati dalle loro route
   /^\/api\/telegram\//, // webhook del bot
   /^\/api\/health/,
+  /^\/api\/audit\/view$/, // visite di pagina: registrate da logPageView
 ];
 const DOWNLOAD = /\/pdf$|export|\.csv$|format=csv|\/download/i;
-const PAGE_SKIP = /^\/(api|_next)\/|\.[a-z0-9]{2,5}$/i;
 
 const recentViews = new Map<string, number>();
 const VIEW_WINDOW = 2 * 60 * 1000;
@@ -37,34 +38,24 @@ const idIn = (path: string) => path.match(/\/(c[a-z0-9]{20,30})(?:\/|$)/)?.[1] ?
 export function logRequest(session: SessionPayload, req: NextRequest): void {
   const { pathname, search } = req.nextUrl;
   const method = req.method.toUpperCase();
-  let action: string | null = null;
-  let entityType = 'API';
-
-  if (pathname.startsWith('/api/')) {
-    if (SKIP_API.some((re) => re.test(pathname))) return;
-    if (MUTATING.has(method)) action = `API_${method}`;
-    else if (method === 'GET' && DOWNLOAD.test(pathname + search)) action = 'DOWNLOAD';
-  } else if (method === 'GET' && !PAGE_SKIP.test(pathname)) {
-    // prefetch dei link: non sono visite
-    if (req.headers.get('next-router-prefetch') || req.headers.get('purpose') === 'prefetch' || req.headers.get('sec-purpose')?.includes('prefetch')) return;
-    const k = `${session.userId}|${pathname}`;
-    const now = Date.now();
-    if ((recentViews.get(k) ?? 0) > now - VIEW_WINDOW) return;
-    recentViews.set(k, now);
-    if (recentViews.size > 5000) for (const [key, t] of recentViews) if (t < now - VIEW_WINDOW) recentViews.delete(key);
-    action = 'PAGE_VIEW';
-    entityType = 'PAGINA';
-  }
+  if (!pathname.startsWith('/api/') || SKIP_API.some((re) => re.test(pathname))) return;
+  const action = MUTATING.has(method) ? `API_${method}` : method === 'GET' && DOWNLOAD.test(pathname + search) ? 'DOWNLOAD' : null;
   if (!action) return;
-
-  const details = {
-    path: pathname,
-    method,
-    ...(search && action !== 'PAGE_VIEW' ? { query: search.slice(0, 300) } : {}),
-    ua: (req.headers.get('user-agent') || '').slice(0, 300),
-  };
+  const details = { path: pathname, method, ...(search ? { query: search.slice(0, 300) } : {}), ua: (req.headers.get('user-agent') || '').slice(0, 300) };
   // senza attendere: il registro non deve rallentare la risposta
   void prisma.auditLog
-    .create({ data: { userId: session.userId, action, entityType, entityId: idIn(pathname), details, ipAddress: clientIp(req.headers) } })
+    .create({ data: { userId: session.userId, action, entityType: 'API', entityId: idIn(pathname), details, ipAddress: clientIp(req.headers) } })
     .catch((e) => console.error('[audit] registrazione', e));
+}
+
+/** Pagina mostrata davvero nel browser (segnalata dall'app). */
+export async function logPageView(userId: string, path: string, h: Headers): Promise<void> {
+  const k = `${userId}|${path}`;
+  const now = Date.now();
+  if ((recentViews.get(k) ?? 0) > now - VIEW_WINDOW) return;
+  recentViews.set(k, now);
+  if (recentViews.size > 5000) for (const [key, t] of recentViews) if (t < now - VIEW_WINDOW) recentViews.delete(key);
+  await prisma.auditLog.create({
+    data: { userId, action: 'PAGE_VIEW', entityType: 'PAGINA', entityId: idIn(path), details: { path, ua: (h.get('user-agent') || '').slice(0, 300) }, ipAddress: clientIp(h) },
+  });
 }

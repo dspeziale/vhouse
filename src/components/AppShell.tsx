@@ -184,6 +184,12 @@ export default function AppShell({
   const [aiOpen, setAiOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [headerQuery, setHeaderQuery] = useState('');
+
+  // registro attività: la pagina è stata davvero mostrata (i precaricamenti dei link non contano)
+  useEffect(() => {
+    if (!pathname) return;
+    void fetch('/api/audit/view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: pathname }), keepalive: true }).catch(() => undefined);
+  }, [pathname]);
   const [user, setUser] = useState<{ name: string; email: string; role: string } | null>(null);
   // gruppi aperti/chiusi e barra ridotta a icone: ricordati nel browser
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
