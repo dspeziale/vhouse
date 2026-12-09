@@ -368,6 +368,8 @@ const net = (gross: number) => Math.round(gross * 0.67 - 1800);
 
 function strCompute(p: StrInput, idx: RentIndex): StrPotential | null {
   if (!['APPARTAMENTO', 'ATTICO', 'LOFT', 'VILLA', 'VILLINO', 'ALTRO'].includes(p.propertyType) || !p.surfaceSqm) return null;
+  // oltre 300 mq il confronto non regge: Airbnb arriva a 4 camere e l'affitto lungo al mq è misurato fino a 250 mq
+  if (p.surfaceSqm > 300) return null;
   const { tier, nearest, seasonal, reason } = tierOf(p);
   const b = BASE[tier];
   const pros: string[] = [reason];

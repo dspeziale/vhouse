@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Expand, ExternalLink, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Expand, ExternalLink, Image as ImageIcon, ImageOff, X } from 'lucide-react';
 import PropertyPhoto from '@/components/PropertyPhoto';
 
 /** Galleria della scheda immobile: foto principale, miniature e visualizzazione a schermo intero. */
@@ -19,7 +19,33 @@ export default function PhotoGallery({ images, title, sourceUrl }: { images: str
     return () => window.removeEventListener('keydown', onKey);
   }, [open, images.length]);
 
-  if (images.length === 0) return null;
+  if (images.length === 0) {
+    if (!sourceUrl) return null;
+    let host = 'portale';
+    try {
+      host = new URL(sourceUrl).hostname.replace(/^www\./, '');
+    } catch {}
+    // gli elenchi importati (export BetterPlace) non contengono le foto e i grandi portali non si leggono in automatico
+    return (
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <ImageOff className="h-5 w-5 shrink-0 text-slate-400" />
+          <div>
+            <p className="text-sm font-bold text-slate-800">Le foto sono sull’annuncio originale</p>
+            <p className="text-xs text-slate-500">L’elenco da cui è stato caricato questo immobile non contiene le foto, e {host} non si legge in automatico.</p>
+          </div>
+        </div>
+        <a
+          href={sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white transition hover:-translate-y-px hover:bg-slate-800 active:translate-y-0"
+        >
+          <ImageIcon className="h-3.5 w-3.5" /> Vedi le foto su {host} <ExternalLink className="h-3 w-3" />
+        </a>
+      </section>
+    );
+  }
   const thumbs = images.slice(1, 5);
   const more = images.length - 5;
 
