@@ -1,3 +1,3 @@
 # Usato da Coolify: l'immagine si compila in locale e si pubblica su ghcr.io, il server la scarica soltanto.
 # Il tag viene aggiornato a ogni deploy (vedi la skill coolify-deploy-locale).
-FROM ghcr.io/dspeziale/vhouse:1.1.16
+FROM ghcr.io/dspeziale/vhouse:1.1.18
