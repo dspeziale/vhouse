@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Droplets, Loader2, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Droplets, Loader2, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import Pager, { usePaged } from '@/components/Pager';
 
@@ -41,11 +41,44 @@ const LEVEL_UI: Record<Zone['level'], { label: string; tone: string }> = {
   DATI_INSUFFICIENTI: { label: 'Dati insufficienti', tone: 'bg-slate-100 text-slate-500' },
 };
 
+type SortKey = 'zone' | 'forSale' | 'sold12m' | 'indexPct' | 'medianDeedSqm' | 'realisticPct' | 'rotation' | 'level';
+
+const LEVEL_ORDER: Record<Zone['level'], number> = { LIQUIDA: 3, MEDIA: 2, POCO_LIQUIDA: 1, DATI_INSUFFICIENTI: 0 };
+
+/** valore di ordinamento; null = in fondo in entrambe le direzioni */
+function sortValue(z: Zone, k: SortKey): number | string | null {
+  switch (k) {
+    case 'zone':
+      return `${z.quartiere || ''} ${z.zone}`.trim().toLowerCase();
+    case 'rotation':
+      return z.rotation?.score ?? null;
+    case 'level':
+      return LEVEL_ORDER[z.level];
+    default:
+      return z[k];
+  }
+}
+
+const COLUMNS: { key: SortKey; label: string; right?: boolean; first: 'asc' | 'desc' }[] = [
+  { key: 'zone', label: 'Zona OMI', first: 'asc' },
+  { key: 'forSale', label: 'In vendita', right: true, first: 'desc' },
+  { key: 'sold12m', label: 'Venduti in 12 mesi', right: true, first: 'desc' },
+  { key: 'indexPct', label: 'Indice', right: true, first: 'desc' },
+  { key: 'medianDeedSqm', label: 'Prezzo reale €/m²', right: true, first: 'desc' },
+  { key: 'realisticPct', label: 'Prezzi realistici', right: true, first: 'desc' },
+  { key: 'rotation', label: 'Rotazione', first: 'desc' },
+  { key: 'level', label: 'Giudizio', first: 'desc' },
+];
+
 export default function LiquiditaPage() {
   const [zones, setZones] = useState<Zone[] | null>(null);
   const [q, setQ] = useState('');
   const [onlyReliable, setOnlyReliable] = useState(true);
-  const [sort, setSort] = useState<'indice' | 'rotazione'>('indice');
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'indexPct', dir: 'desc' });
+  const clickSort = (key: SortKey) => {
+    const col = COLUMNS.find((c) => c.key === key)!;
+    setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: col.first }));
+  };
 
   useEffect(() => {
     fetch('/api/liquidita')
@@ -60,7 +93,15 @@ export default function LiquiditaPage() {
         (z) =>
           (!onlyReliable || z.level !== 'DATI_INSUFFICIENTI') &&
           (!q || `${z.zone} ${z.name || ''} ${z.quartiere || ''}`.toLowerCase().includes(q.toLowerCase()))
-      ).sort((a, b) => (sort === 'rotazione' ? (b.rotation?.score ?? -1) - (a.rotation?.score ?? -1) : (b.indexPct ?? -1) - (a.indexPct ?? -1))),
+      ).sort((a, b) => {
+        const va = sortValue(a, sort.key);
+        const vb = sortValue(b, sort.key);
+        if (va === null && vb === null) return 0;
+        if (va === null) return 1;
+        if (vb === null) return -1;
+        const c = typeof va === 'string' ? va.localeCompare(String(vb), 'it') : va - (vb as number);
+        return sort.dir === 'asc' ? c : -c;
+      }),
     [zones, q, onlyReliable, sort]
   );
   const pg = usePaged(list);
@@ -92,9 +133,20 @@ export default function LiquiditaPage() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Zona, quartiere, codice OMI" className="w-56 text-xs outline-none" />
           </div>
           <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
-            {(['indice', 'rotazione'] as const).map((v) => (
-              <button key={v} onClick={() => setSort(v)} className={`rounded-lg px-3 py-1 ${sort === v ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'}`}>
-                {v === 'indice' ? 'Ordina per liquidità' : 'Ordina per rotazione'}
+            {(
+              [
+                ['indexPct', 'Più liquide'],
+                ['rotation', 'Più rotazione'],
+                ['sold12m', 'Più vendite'],
+                ['medianDeedSqm', 'Più care'],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => setSort({ key: k, dir: 'desc' })}
+                className={`rounded-lg px-3 py-1 ${sort.key === k && sort.dir === 'desc' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'}`}
+              >
+                {label}
               </button>
             ))}
           </div>
@@ -112,14 +164,24 @@ export default function LiquiditaPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th className="px-3 py-2">Zona OMI</th>
-                  <th className="px-3 py-2 text-right">In vendita</th>
-                  <th className="px-3 py-2 text-right">Venduti in 12 mesi</th>
-                  <th className="px-3 py-2 text-right">Indice</th>
-                  <th className="px-3 py-2 text-right">Prezzo reale €/m²</th>
-                  <th className="px-3 py-2 text-right">Prezzi realistici</th>
-                  <th className="px-3 py-2">Rotazione</th>
-                  <th className="px-3 py-2">Giudizio</th>
+                  {COLUMNS.map((c) => {
+                    const on = sort.key === c.key;
+                    const Icon = on ? (sort.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
+                    return (
+                      <th key={c.key} className="px-1 py-1" aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                        <button
+                          onClick={() => clickSort(c.key)}
+                          title="Clicca per ordinare, clicca ancora per invertire"
+                          className={`group inline-flex w-full items-center gap-1 rounded-lg px-2 py-1 uppercase tracking-wide transition hover:bg-slate-200/60 hover:text-slate-800 ${
+                            c.right ? 'justify-end' : ''
+                          } ${on ? 'text-teal-700' : ''}`}
+                        >
+                          {c.label}
+                          <Icon className={`h-3 w-3 shrink-0 ${on ? '' : 'opacity-40 group-hover:opacity-80'}`} />
+                        </button>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
