@@ -33,6 +33,8 @@ const COLUMNS = [
   ['phone', /telefono.*inserzionista|^telefono$|^phone/i],
   ['otherPhones', /altri numeri/i],
   ['publishedAt', /pubblicat/i],
+  // elenchi dei ritirati: data di ritiro dal portale
+  ['withdrawnAt', /ritirat/i],
   ['url', /url.*portale|^url$|^link$/i],
 ];
 
@@ -60,6 +62,14 @@ function parse(file) {
       if (val.trim()) o[key] = val.trim();
     }
     if (!Object.keys(o).length) continue;
+    // codice dell'annuncio sul portale, dal parametro search= dei link BetterPlace della riga.
+    // Dai link si prende solo il numero: i token di accesso non si leggono né si inviano.
+    if (o.withdrawnAt) {
+      for (let c = range.s.c; c <= range.e.c && !o.portalId; c++) {
+        const m = /[?&]search=(\d{5,})/.exec(ws[XLSX.utils.encode_cell({ r, c })]?.l?.Target || '');
+        if (m) o.portalId = m[1];
+      }
+    }
     const t = (o.title || '').toLowerCase();
     if (/\bin affitto\b/.test(t)) affitto++;
     else if (/\bin vendita\b/.test(t)) vendita++;
@@ -108,7 +118,12 @@ if (!files.length) {
 if (!DRY) await login();
 // stesso annuncio in più file: si invia una volta sola (chiave = link al portale, altrimenti titolo|prezzo|mq|telefono)
 const seen = new Set();
-const rowKey = (o) => (o.url && /^https?:/i.test(o.url) ? o.url.split('?')[0].replace(/\/$/, '') : `${(o.title || '').toLowerCase()}|${o.price}|${o.surface}|${(o.phone || '').replace(/\D/g, '')}`);
+const rowKey = (o) =>
+  o.withdrawnAt && o.portalId && o.portal
+    ? `rit|${o.portal}|${o.portalId}`
+    : o.url && /^https?:/i.test(o.url)
+      ? o.url.split('?')[0].replace(/\/$/, '')
+      : `${(o.title || '').toLowerCase()}|${o.price}|${o.surface}|${(o.phone || '').replace(/\D/g, '')}`;
 let dupTotal = 0;
 for (const f of files) {
   const file = path.join(RAW, f);
@@ -123,7 +138,11 @@ for (const f of files) {
   const dup = parsed.rows.length - rows.length;
   dupTotal += dup;
   const withUrl = rows.filter((o) => /^https?:/i.test(o.url || '')).length;
-  console.log(`\n${f}: ${parsed.rows.length} righe (${dup} già viste in altri file, ${withUrl} con link) · ${contract === 'AFFITTO' ? 'affitti' : 'vendite'} · colonne: ${mapped.join(', ')}`);
+  const withdrawnFile = rows.some((o) => o.withdrawnAt);
+  const withPid = rows.filter((o) => o.portalId).length;
+  console.log(
+    `\n${f}: ${parsed.rows.length} righe (${dup} già viste in altri file, ${withUrl} con link${withdrawnFile ? `, ${withPid} con codice del portale` : ''}) · ${withdrawnFile ? 'RITIRATI · ' : ''}${contract === 'AFFITTO' ? 'affitti' : 'vendite'} · colonne: ${mapped.join(', ')}`
+  );
   if (DRY) continue;
   const tot = { created: 0, updated: 0, merged: 0, errors: 0, skipped: 0 };
   const createdIds = [];
@@ -138,7 +157,7 @@ for (const f of files) {
     process.stdout.write(`\r  ${Math.min(i + CHUNK, rows.length)}/${rows.length} · nuovi ${tot.created} · aggiornati ${tot.updated} · uniti ${tot.merged} · scartati ${tot.skipped + tot.errors}`);
   }
   // chiusura (abbinamenti con acquirenti e ricerche salvate): un suo errore non ferma l'import
-  await post({ finalize: true, createdIds, fileName: f, totals: tot }).catch((e) => console.error(`
+  await post({ finalize: true, createdIds, fileName: f, totals: tot, ...(withdrawnFile ? { withdrawn: true } : {}) }).catch((e) => console.error(`
   chiusura non confermata (${e.message}): gli immobili sono comunque caricati`));
   fs.mkdirSync(DONE, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');

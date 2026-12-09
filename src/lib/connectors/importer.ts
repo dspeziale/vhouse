@@ -52,6 +52,98 @@ function phoneKeyOf(phone: string | null | undefined): string | null {
   return d.length >= 6 ? d.slice(-9) : null;
 }
 
+const DAY = 86400000;
+const ACTIVE_STATUSES = ['ACTIVE', 'PRICE_REDUCED', 'UNDER_OFFER'] as const;
+
+/**
+ * Annuncio dall'elenco dei ritirati, se l'immobile c'è già:
+ *  - stesso codice del portale tra gli annunci importati, o stesso annuncio ritirato già caricato;
+ *  - stesso immobile riconosciuto dall'impronta (altro portale o altro codice).
+ * Non rimette mai online un immobile: l'annuncio entra come non più attivo. Se l'immobile è ancora
+ * in vendita con un annuncio pubblicato dopo il ritiro, è un ritiro con ripubblicazione (non venduto).
+ * Restituisce null se l'immobile è nuovo (lo crea l'importer, già ritirato).
+ */
+async function ingestWithdrawn(
+  item: NormalizedPropertyInput,
+  sourceId: string,
+  candidates: { id: string; status: string; removedAt: Date | null; publishedAt: Date; advertiserPhone: string | null }[],
+  matchedId: string | null,
+  confidence: number,
+  needsReview: boolean
+): Promise<'updated' | 'merged' | null> {
+  const w = item.withdrawnAt!;
+  const pricePerSqm = Math.round(item.price / Math.max(item.surfaceSqm, 1));
+  const exitData = (p: { status: string; removedAt: Date | null; publishedAt: Date }) => {
+    // ancora (o di nuovo) in vendita: lo stato resta, il ritiro si registra solo come data
+    if ((ACTIVE_STATUSES as readonly string[]).includes(p.status)) return p.removedAt ? {} : { removedAt: w };
+    if (p.removedAt && p.removedAt.getTime() >= w.getTime()) return {};
+    return {
+      status: 'REMOVED' as const,
+      removedAt: w,
+      lastVerifiedAt: w,
+      daysOnMarket: Math.max(0, Math.round((w.getTime() - p.publishedAt.getTime()) / DAY)),
+    };
+  };
+
+  // 1. stesso annuncio: codice del portale tra gli annunci importati, o ritirato già caricato
+  const listing = item.linkedListingId
+    ? await prisma.propertyListing.findUnique({ where: { id: item.linkedListingId }, include: { property: true } })
+    : await prisma.propertyListing.findUnique({ where: { sourceId_externalId: { sourceId, externalId: item.externalId } }, include: { property: true } });
+  if (listing) {
+    // visto online più di un giorno e mezzo dopo la data di ritiro: è tornato in vendita con lo stesso codice
+    const seenAfter = listing.lastSeenAt.getTime() > w.getTime() + 36 * 3600000 && listing.isActive;
+    if (!seenAfter) {
+      await prisma.propertyListing.update({ where: { id: listing.id }, data: { isActive: false, rawPrice: item.price } });
+      const otherActive = await prisma.propertyListing.count({ where: { propertyId: listing.propertyId, isActive: true } });
+      if (otherActive === 0) {
+        const prop = listing.property;
+        const priceChanged = prop.price !== item.price && (ACTIVE_STATUSES as readonly string[]).includes(prop.status);
+        await prisma.property.update({
+          where: { id: prop.id },
+          data: {
+            ...exitData({ ...prop, status: 'REMOVED' }),
+            ...(priceChanged ? { price: item.price, pricePerSqm } : {}),
+          },
+        });
+        if (priceChanged)
+          await prisma.propertyPriceHistory.create({
+            data: { propertyId: prop.id, price: item.price, pricePerSqm, changePct: Number((((item.price - prop.price) / prop.price) * 100).toFixed(1)), note: 'Prezzo all’uscita dal mercato' },
+          });
+      }
+    }
+    return 'updated';
+  }
+
+  // 2. stesso immobile riconosciuto dall'impronta
+  if (!matchedId) return null;
+  const m = candidates.find((c) => c.id === matchedId)!;
+  await prisma.propertyListing.create({
+    data: {
+      propertyId: m.id,
+      sourceId,
+      externalId: item.externalId,
+      rawTitle: item.title,
+      rawPrice: item.price,
+      dedupConfidence: confidence,
+      needsDedupReview: needsReview,
+      isActive: false,
+      publishedAt: item.publishedAt ?? w,
+      lastSeenAt: w,
+    },
+  });
+  const active = (ACTIVE_STATUSES as readonly string[]).includes(m.status);
+  // in vendita con un annuncio pubblicato dopo il ritiro: tolto e rimesso (non venduto)
+  const relisted = active && m.publishedAt.getTime() > w.getTime();
+  await prisma.property.update({
+    where: { id: m.id },
+    data: {
+      ...exitData(m),
+      ...(relisted ? { relistCount: { increment: 1 }, lastRelistedAt: m.publishedAt, removedAt: w } : {}),
+    },
+  });
+  return 'merged';
+}
+
 export async function ingestPropertiesForSource(
   sourceCode: string,
   items: NormalizedPropertyInput[],
@@ -94,8 +186,11 @@ export async function ingestPropertiesForSource(
         description: item.description,
       });
 
+      // ritirati: percorso a parte (mai rimessi online), poi eventuale creazione già ritirato
+      const withdrawn = item.withdrawnAt ?? null;
+
       // 1. Check if this exact source listing already exists
-      const existingListing = await prisma.propertyListing.findUnique({
+      const existingListing = withdrawn ? null : await prisma.propertyListing.findUnique({
         where: {
           sourceId_externalId: {
             sourceId: source.id,
@@ -202,7 +297,7 @@ export async function ingestPropertiesForSource(
 
       // annuncio nuovo ma già venduto/affittato: non entra
       const newLabelStatus = statusFromLabels(item.extras?.labels);
-      if (newLabelStatus === 'SOLD' || (newLabelStatus === 'RENTED' && item.contractType === 'AFFITTO')) continue;
+      if (!withdrawn && (newLabelStatus === 'SOLD' || (newLabelStatus === 'RENTED' && item.contractType === 'AFFITTO'))) continue;
 
       // 2. Check for cross-portal duplicate by fingerprint
       // stesso contratto: un affitto non è mai lo stesso immobile di una vendita
@@ -248,7 +343,17 @@ export async function ingestPropertiesForSource(
         }
       }
 
-      if (matchedPropertyId) {
+      if (withdrawn) {
+        const r = await ingestWithdrawn(item, source.id, candidates, matchedPropertyId, matchConfidence, needsReview);
+        if (r === 'updated') {
+          updated++;
+          continue;
+        }
+        if (r === 'merged') {
+          merged++;
+          continue;
+        }
+      } else if (matchedPropertyId) {
         await prisma.propertyListing.create({
           data: {
             propertyId: matchedPropertyId,
@@ -307,7 +412,7 @@ export async function ingestPropertiesForSource(
           : approximateCoordinates(item.comune, item.quartiere, `${sourceCode}:${item.externalId}`);
 
       const daysOnMarket = item.publishedAt
-        ? Math.max(0, Math.floor((Date.now() - item.publishedAt.getTime()) / (1000 * 60 * 60 * 24)))
+        ? Math.max(0, Math.floor(((withdrawn ?? new Date()).getTime() - item.publishedAt.getTime()) / (1000 * 60 * 60 * 24)))
         : 0;
 
       const createdProperty = await prisma.property.create({
@@ -320,6 +425,8 @@ export async function ingestPropertiesForSource(
           contractType: item.contractType ?? 'VENDITA',
           ...(item.extras ? { listingExtras: item.extras as unknown as Prisma.InputJsonValue } : {}),
           ...(statusFromLabels(item.extras?.labels) === 'UNDER_OFFER' ? { status: 'UNDER_OFFER' as const } : {}),
+          // dall'elenco dei ritirati: entra già uscito dal mercato
+          ...(withdrawn ? { status: 'REMOVED' as const, removedAt: withdrawn, lastVerifiedAt: withdrawn } : {}),
           advertiserType: item.advertiserType ?? 'AGENZIA',
           advertiserName: item.advertiserName,
           advertiserPhone: item.advertiserPhone,
@@ -368,6 +475,7 @@ export async function ingestPropertiesForSource(
               rawTitle: item.title,
               rawPrice: item.price,
               publishedAt: item.publishedAt ?? new Date(),
+              ...(withdrawn ? { isActive: false, lastSeenAt: withdrawn } : {}),
               contacts: item.contacts?.length ? (item.contacts as unknown as Prisma.InputJsonValue) : undefined,
             documents: item.documents?.length ? (item.documents as unknown as Prisma.InputJsonValue) : undefined,
             },
@@ -382,7 +490,8 @@ export async function ingestPropertiesForSource(
         },
       });
 
-      await analyzePropertyOpportunity(createdProperty.id);
+      // i ritirati non sono opportunità da segnalare: lo score si calcola se tornano in vendita
+      if (!withdrawn) await analyzePropertyOpportunity(createdProperty.id);
       if (item.auction) await applyAuctionDetails(createdProperty.id, item.auction).catch(() => undefined);
       createdIds.push(createdProperty.id);
 

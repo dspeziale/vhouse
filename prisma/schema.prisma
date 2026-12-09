@@ -256,6 +256,12 @@ model Property {
   removedAt            DateTime?         @map("removed_at")
   relistCount          Int               @default(0) @map("relist_count")
   lastRelistedAt       DateTime?         @map("last_relisted_at")
+  // esito dell'uscita dal mercato (immobili ritirati in vendita): VENDUTO, PROBABILE_VENDUTO, INCERTO, PROBABILE_INVENDUTO
+  exitOutcome          String?           @map("exit_outcome")
+  // 0-100: probabilità che sia stato venduto (stima a regole)
+  exitScore            Int?              @map("exit_score")
+  // motivi in parole semplici: [{ text, sign }] (sign +1 = verso venduto, -1 = verso invenduto)
+  exitReasons          Json?             @map("exit_reasons")
   isDemoData           Boolean           @default(false) @map("is_demo_data")
   createdAt            DateTime          @default(now()) @map("created_at")
   updatedAt            DateTime          @updatedAt @map("updated_at")
@@ -292,6 +298,7 @@ model Property {
   @@index([regione, provincia])
   @@index([auctionDate])
   @@index([ownerContactId])
+  @@index([status, exitOutcome, removedAt])
   @@map("properties")
 }
 

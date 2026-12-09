@@ -7,6 +7,7 @@ import { ingestPropertiesForSource } from '@/lib/connectors/importer';
 import { rowToProperty } from '@/lib/connectors/listing-rows';
 import { matchNewProperties } from '@/lib/matching';
 import type { NormalizedPropertyInput } from '@/lib/connectors/types';
+import { refreshExits } from '@/lib/exit-outcome';
 
 export const maxDuration = 300;
 
@@ -33,14 +34,43 @@ const bodySchema = z.union([
           otherPhones: cell,
           publishedAt: cell,
           url: cell,
+          withdrawnAt: cell,
+          portalId: cell,
         })
       )
       .min(1)
       .max(400),
   }),
   // fine import a blocchi: abbinamenti con acquirenti e ricerche salvate una volta sola
-  z.object({ finalize: z.literal(true), createdIds: z.array(z.string()).max(20000), fileName: z.string().max(200).optional(), totals: z.record(z.string(), z.number()).optional() }),
+  z.object({
+    finalize: z.literal(true),
+    createdIds: z.array(z.string()).max(20000),
+    fileName: z.string().max(200).optional(),
+    totals: z.record(z.string(), z.number()).optional(),
+    /** elenco dei ritirati: niente abbinamenti con acquirenti, si ricalcola l'esito (venduto / non venduto) */
+    withdrawn: z.boolean().optional(),
+  }),
 ]);
+
+/**
+ * Codice dell'annuncio sul portale → annuncio importato dagli elenchi (ultime cifre del link:
+ * idealista /immobile/37733647/, casa.it /immobili/55399238, subito …-671114415.htm, immobiliare /annunci/123456/).
+ * Tenuto in memoria 20 minuti: l'import dei ritirati arriva a blocchi da 150 righe.
+ */
+let pidCache: { at: number; map: Map<string, { id: string; portal: string | null }> } | null = null;
+async function portalIdIndex() {
+  if (pidCache && Date.now() - pidCache.at < 20 * 60000) return pidCache.map;
+  const rows = await prisma.$queryRaw<{ id: string; pid: string; portal: string | null }[]>`
+    SELECT pl.id, substring(pl.original_url from '([0-9]{6,})[^0-9]*$') AS pid, p.portal
+    FROM property_listings pl
+    JOIN sources s ON s.id = pl.source_id
+    JOIN properties p ON p.id = pl.property_id
+    WHERE s.code = ${SOURCE.code} AND pl.original_url IS NOT NULL`;
+  const map = new Map<string, { id: string; portal: string | null }>();
+  for (const r of rows) if (r.pid) map.set(r.pid, { id: r.id, portal: r.portal });
+  pidCache = { at: Date.now(), map };
+  return map;
+}
 
 /**
  * Import di un elenco di annunci (es. export privati BetterPlace), letto nel browser o dallo script
@@ -55,7 +85,8 @@ export async function POST(req: Request) {
     if ('finalize' in parsed.data) {
       // abbinamenti in background: con migliaia di immobili nuovi durano più del timeout della richiesta
       const ids = parsed.data.createdIds;
-      void matchNewProperties(ids).catch((e) => console.error('[import] abbinamenti', e));
+      if (parsed.data.withdrawn) void refreshExits({ rematchDeeds: true }).catch((e) => console.error('[import] esito ritirati', e));
+      else void matchNewProperties(ids).catch((e) => console.error('[import] abbinamenti', e));
       const m = { queued: ids.length };
       await logAudit({
         userId: session.userId,
@@ -75,13 +106,19 @@ export async function POST(req: Request) {
 
     const items: NormalizedPropertyInput[] = [];
     const skipped: Record<string, number> = {};
+    const byPortalId = rows.some((r) => r.withdrawnAt && r.portalId) ? await portalIdIndex() : null;
     for (const r of rows) {
       const res = rowToProperty(
         Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === undefined ? undefined : String(v)])),
         contract
       );
-      if (res.item) items.push(res.item);
-      else skipped[res.skip!] = (skipped[res.skip!] || 0) + 1;
+      if (res.item) {
+        // ritirato con lo stesso codice di un annuncio già importato (stesso portale): si aggiorna quello
+        const pid = String(r.portalId ?? '').replace(/\D/g, '');
+        const hit = res.item.withdrawnAt && pid ? byPortalId?.get(pid) : undefined;
+        if (hit && (!hit.portal || !res.item.portal || hit.portal === res.item.portal)) res.item.linkedListingId = hit.id;
+        items.push(res.item);
+      } else skipped[res.skip!] = (skipped[res.skip!] || 0) + 1;
     }
     const summary = items.length
       ? await ingestPropertiesForSource(SOURCE.code, items, session.userId, { skipMatching: true })

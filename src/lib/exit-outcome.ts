@@ -1,0 +1,289 @@
+import { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { zoneLiquidity } from '@/lib/liquidity';
+import { askingQuotes } from '@/lib/asking-omi';
+import { getOmiZone } from '@/lib/omi-zones';
+import { italiaOmiBand } from '@/lib/geo/omi-italia';
+import { statusFromLabels, type ListingExtras } from '@/lib/connectors/listing-extras';
+import type { ExitOutcome, ExitReason } from '@/lib/exit-labels';
+
+/**
+ * Esito degli immobili in vendita usciti dal mercato (idea di Vito, 09/12/2026):
+ * venduti o NON venduti? I non venduti sono proprietari che non sono riusciti a vendere: facili da prendere.
+ * I venduti spiegano cosa vende in quella zona.
+ *
+ * Certi: VENDUTO se c'è l'atto di vendita abbinato o la scritta "venduto" sull'annuncio.
+ * Altrimenti una stima a regole (0-100, probabilità di vendita):
+ *  - prezzo al m² contro il valore reale della zona (atti dell'ultimo anno, poi OMI, poi annunci scontati);
+ *  - quanto è rimasto online;
+ *  - ribassi durante la vita dell'annuncio;
+ *  - scritta "in trattativa" / "compromesso";
+ *  - liquidità della zona (compravendite dell'anno ÷ immobili in vendita).
+ */
+
+const RESIDENTIAL = new Set(['APPARTAMENTO', 'ATTICO', 'VILLA', 'VILLINO', 'LOFT']);
+const DAY = 86400000;
+const pct = (n: number) => `${n > 0 ? '+' : ''}${Math.round(n)}%`;
+const eur = (n: number) => `€${Math.round(n).toLocaleString('it-IT')}`;
+
+interface Row {
+  id: string;
+  price: number;
+  pricePerSqm: number;
+  surfaceSqm: number;
+  propertyType: string;
+  comune: string;
+  quartiere: string | null;
+  omiZone: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  isAddressVerified: boolean;
+  condition: string;
+  publishedAt: Date;
+  removedAt: Date | null;
+  createdAt: Date;
+  soldAt: Date | null;
+  soldPrice: number | null;
+  listingExtras: Prisma.JsonValue;
+  exitOutcome: string | null;
+  exitScore: number | null;
+  priceHistory: { price: number }[];
+}
+
+interface Ctx {
+  liq: Awaited<ReturnType<typeof zoneLiquidity>>;
+  ask: Awaited<ReturnType<typeof askingQuotes>>;
+}
+
+/** Valore reale al m² della zona: atti dell'ultimo anno, poi OMI (metà forchetta), poi richieste degli annunci scontate. */
+function marketSqm(p: Row, c: Ctx): { sqm: number; source: string } | null {
+  if (!RESIDENTIAL.has(p.propertyType)) return null;
+  const z = p.omiZone ? c.liq.get(p.omiZone) : undefined;
+  if (z?.medianDeedSqm && z.sold12m >= 3) return { sqm: z.medianDeedSqm, source: `atti di vendita della zona OMI ${p.omiZone} (${z.sold12m} nell'ultimo anno)` };
+  const isRoma = p.comune.trim().toLowerCase() === 'roma';
+  if (isRoma) {
+    const omi = getOmiZone(p.omiZone)?.civili;
+    if (omi) return { sqm: Math.round((omi[0] + omi[1]) / 2), source: `quotazione OMI della zona ${p.omiZone}` };
+  } else {
+    const b = italiaOmiBand(p);
+    if (b) return { sqm: Math.round((b.band[0] + b.band[1]) / 2), source: `quotazione OMI, ${p.comune}` };
+  }
+  const q = isRoma ? (p.omiZone ? c.ask.byZone.get(p.omiZone) : undefined) : c.ask.byComune.get(p.comune);
+  if (q?.reliable) return { sqm: q.realSqm, source: `annunci della zona scontati della trattativa media` };
+  return null;
+}
+
+export function classifyExit(p: Row, c: Ctx): { outcome: ExitOutcome; score: number; reasons: ExitReason[] } {
+  const reasons: ExitReason[] = [];
+  const add = (sign: 1 | -1 | 0, text: string) => reasons.push({ sign, text });
+  const removed = p.removedAt ?? p.createdAt;
+  const days = Math.max(0, Math.round((removed.getTime() - Math.min(p.publishedAt.getTime(), removed.getTime())) / DAY));
+  const first = p.priceHistory[0]?.price ?? p.price;
+  const dropPct = first > p.price ? ((first - p.price) / first) * 100 : 0;
+  const labels = (p.listingExtras as ListingExtras | null)?.labels;
+  const labelStatus = statusFromLabels(labels);
+  const ref = marketSqm(p, c);
+  const gap = ref && p.pricePerSqm > 0 ? (p.pricePerSqm / ref.sqm - 1) * 100 : null;
+  const z = p.omiZone ? c.liq.get(p.omiZone) : undefined;
+
+  let score = 50;
+  // 1. prezzo contro il valore reale
+  if (gap === null) add(0, 'Manca un valore di riferimento per la zona o per questo tipo di immobile: il prezzo non si può giudicare.');
+  else if (gap <= -10) {
+    score += 25;
+    add(1, `Prezzo sotto il valore reale della zona: ${eur(p.pricePerSqm)}/m² contro ${eur(ref!.sqm)}/m² (${pct(gap)}), da ${ref!.source}.`);
+  } else if (gap <= 5) {
+    score += 20;
+    add(1, `Prezzo in linea con le vendite reali: ${eur(p.pricePerSqm)}/m² contro ${eur(ref!.sqm)}/m² (${pct(gap)}), da ${ref!.source}.`);
+  } else if (gap <= 15) {
+    score += 5;
+    add(1, `Prezzo poco sopra il valore reale (${pct(gap)}): con una trattativa normale si chiude.`);
+  } else if (gap <= 30) {
+    score -= 15;
+    add(-1, `Prezzo sopra il mercato: ${eur(p.pricePerSqm)}/m² contro ${eur(ref!.sqm)}/m² (${pct(gap)}).`);
+  } else {
+    score -= 30;
+    add(-1, `Prezzo fuori mercato: ${eur(p.pricePerSqm)}/m² contro ${eur(ref!.sqm)}/m² (${pct(gap)}). Difficile che si sia venduto a questa cifra.`);
+  }
+  // 2. tempo online
+  if (days < 15) add(0, `Ritirato dopo ${days} giorni: può essere una vendita lampo, ma anche un cambio di agenzia o un ripensamento.`);
+  else if (days <= 120) {
+    score += 10;
+    add(1, `Rimasto online ${days} giorni: un tempo di vendita normale.`);
+  } else if (days <= 270) add(0, `Rimasto online ${days} giorni.`);
+  else if (days <= 540) {
+    score -= 10;
+    add(-1, `Rimasto online a lungo (${days} giorni) senza trovare un acquirente.`);
+  } else {
+    score -= 20;
+    add(-1, `Rimasto online più di un anno e mezzo (${days} giorni): il mercato non lo ha voluto a quel prezzo.`);
+  }
+  // 3. ribassi
+  if (dropPct >= 5) {
+    if (gap !== null && gap <= 5) {
+      score += 5;
+      add(1, `Ribassato del ${Math.round(dropPct)}% (da ${eur(first)}) fino a un prezzo giusto.`);
+    } else {
+      score -= 5;
+      add(-1, `Ribassato del ${Math.round(dropPct)}% (da ${eur(first)}) ma ancora sopra il mercato.`);
+    }
+  }
+  // 4. scritte sull'annuncio
+  if (labelStatus === 'UNDER_OFFER') {
+    score += 25;
+    add(1, 'Sull’annuncio c’era scritto "in trattativa" o "compromesso" prima del ritiro.');
+  }
+  // 5. liquidità della zona
+  if (z?.level === 'LIQUIDA') {
+    score += 10;
+    add(1, `Zona liquida: nell'ultimo anno ${z.sold12m} compravendite su ${z.forSale} immobili in vendita (${z.indexPct}%).`);
+  } else if (z?.level === 'POCO_LIQUIDA') {
+    score -= 10;
+    add(-1, `Zona poco liquida: nell'ultimo anno ${z.sold12m} compravendite su ${z.forSale} immobili in vendita (${z.indexPct}%).`);
+  }
+  // 6. da ristrutturare a prezzo alto
+  if (p.condition === 'DA_RISTRUTTURARE' && gap !== null && gap > 10) {
+    score -= 5;
+    add(-1, 'Da ristrutturare ma chiesto come un immobile in buono stato.');
+  }
+  score = Math.max(0, Math.min(100, score));
+
+  // certezze
+  if (p.soldAt) {
+    reasons.unshift({
+      sign: 1,
+      text: p.soldPrice
+        ? `Venduto: atto di compravendita del ${p.soldAt.toLocaleDateString('it-IT')} a ${eur(p.soldPrice)}${p.price ? ` (${pct((p.soldPrice / p.price - 1) * 100)} sul prezzo chiesto)` : ''}.`
+        : 'Venduto: sull’annuncio c’era la scritta "venduto".',
+    });
+    return { outcome: 'VENDUTO', score: 100, reasons };
+  }
+  if (labelStatus === 'SOLD') {
+    reasons.unshift({ sign: 1, text: 'Venduto: sull’annuncio c’era la scritta "venduto" o "just sold".' });
+    return { outcome: 'VENDUTO', score: 100, reasons };
+  }
+  const outcome: ExitOutcome = score >= 65 ? 'PROBABILE_VENDUTO' : score <= 35 ? 'PROBABILE_INVENDUTO' : 'INCERTO';
+  return { outcome, score, reasons };
+}
+
+let running: Promise<{ checked: number; changed: number }> | null = null;
+let again = false;
+
+/**
+ * Classifica tutti gli immobili in vendita usciti dal mercato e toglie l'esito a quelli tornati in vendita.
+ * Una sola esecuzione alla volta; se arriva una richiesta mentre gira, riparte una volta alla fine.
+ */
+export function classifyExits(): Promise<{ checked: number; changed: number }> {
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    let total = { checked: 0, changed: 0 };
+    do {
+      again = false;
+      const r = await classifyAll();
+      total = { checked: total.checked + r.checked, changed: total.changed + r.changed };
+    } while (again);
+    return total;
+  })().finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+async function classifyAll(): Promise<{ checked: number; changed: number }> {
+  // tornati in vendita: niente esito
+  await prisma.property.updateMany({ where: { exitOutcome: { not: null }, status: { not: 'REMOVED' } }, data: { exitOutcome: null, exitScore: null, exitReasons: Prisma.DbNull } });
+  const ctx: Ctx = { liq: await zoneLiquidity(), ask: await askingQuotes() };
+  let checked = 0;
+  let changed = 0;
+  let cursor: string | undefined;
+  for (;;) {
+    const rows: Row[] = await prisma.property.findMany({
+      where: { status: 'REMOVED', contractType: 'VENDITA', isDemoData: false },
+      select: {
+        id: true,
+        price: true,
+        pricePerSqm: true,
+        surfaceSqm: true,
+        propertyType: true,
+        comune: true,
+        quartiere: true,
+        omiZone: true,
+        latitude: true,
+        longitude: true,
+        isAddressVerified: true,
+        condition: true,
+        publishedAt: true,
+        removedAt: true,
+        createdAt: true,
+        soldAt: true,
+        soldPrice: true,
+        listingExtras: true,
+        exitOutcome: true,
+        exitScore: true,
+        priceHistory: { select: { price: true }, orderBy: { recordedAt: 'asc' }, take: 1 },
+      },
+      orderBy: { id: 'asc' },
+      take: 2000,
+      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+    });
+    if (!rows.length) break;
+    cursor = rows[rows.length - 1].id;
+    const updates = [];
+    for (const p of rows) {
+      checked++;
+      const r = classifyExit(p, ctx);
+      if (r.outcome === p.exitOutcome && r.score === p.exitScore) continue;
+      changed++;
+      updates.push(prisma.property.update({ where: { id: p.id }, data: { exitOutcome: r.outcome, exitScore: r.score, exitReasons: r.reasons as unknown as Prisma.InputJsonValue } }));
+    }
+    // a gruppi, per non tenere occupato il database
+    for (let i = 0; i < updates.length; i += 200) await prisma.$transaction(updates.slice(i, i + 200));
+  }
+  return { checked, changed };
+}
+
+/**
+ * Dopo un import di ritirati: ricalcola gli abbinamenti degli atti (gli immobili ritirati possono essere quelli venduti)
+ * e poi l'esito di tutti i ritirati. Le richieste ravvicinate (un file dopo l'altro) si raccolgono in un'unica esecuzione,
+ * 2 minuti dopo l'ultima.
+ */
+let timer: ReturnType<typeof setTimeout> | null = null;
+let wantDeeds = false;
+let busy = false;
+export function refreshExits(opts: { rematchDeeds?: boolean } = {}): Promise<void> {
+  wantDeeds ||= Boolean(opts.rematchDeeds);
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = null;
+    if (busy) {
+      // già in corso: si riprova alla fine
+      void refreshExits();
+      return;
+    }
+    busy = true;
+    const deeds = wantDeeds;
+    wantDeeds = false;
+    void (async () => {
+      if (deeds) {
+        const { matchDeeds } = await import('@/lib/deeds/match');
+        const ids = (
+          await prisma.saleDeed.findMany({
+            where: { matchStatus: { in: ['NONE', 'REVIEW'] }, OR: [{ street: { not: null } }, { cap: { not: null } }] },
+            select: { id: true },
+          })
+        ).map((d) => d.id);
+        if (ids.length) await matchDeeds(ids).catch((e) => console.error('[esiti] abbinamento atti', e));
+      }
+      const r = await classifyExits();
+      console.log(`[esiti] ritirati classificati: ${r.checked} controllati, ${r.changed} cambiati`);
+    })()
+      .catch((e) => console.error('[esiti]', e))
+      .finally(() => {
+        busy = false;
+      });
+  }, 120_000);
+  return Promise.resolve();
+}

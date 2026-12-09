@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
+import { classifyExits } from '@/lib/exit-outcome';
 
 const SELECT = {
   id: true,
@@ -18,19 +19,34 @@ const SELECT = {
   advertiserType: true,
   advertiserName: true,
   advertiserPhone: true,
+  portal: true,
   daysOnMarket: true,
+  publishedAt: true,
   removedAt: true,
   relistCount: true,
   lastRelistedAt: true,
   status: true,
   images: true,
   ownerContactId: true,
-  priceHistory: { select: { price: true, recordedAt: true }, orderBy: { recordedAt: 'asc' as const } },
+  soldAt: true,
+  soldPrice: true,
+  exitOutcome: true,
+  exitScore: true,
+  exitReasons: true,
+  priceHistory: { select: { price: true }, orderBy: { recordedAt: 'asc' as const }, take: 1 },
 } satisfies Prisma.PropertySelect;
 
+const PAGE = 24;
+const TABS = {
+  invenduti: { exitOutcome: 'PROBABILE_INVENDUTO' },
+  venduti: { exitOutcome: { in: ['VENDUTO', 'PROBABILE_VENDUTO'] } },
+  incerti: { exitOutcome: 'INCERTO' },
+} satisfies Record<string, Prisma.PropertyWhereInput>;
+type Tab = keyof typeof TABS | 'ripubblicati' | 'tutti';
+
 /**
- * Immobili ritirati dal mercato (contatti interessanti: proprietari delusi che non hanno venduto)
- * e immobili ripubblicati dopo un ritiro (i "furbetti" che risalgono nelle liste).
+ * Immobili ritirati dal mercato, divisi per esito: NON venduti (proprietari che non sono riusciti a vendere,
+ * facili da prendere), venduti (e perché), incerti; più i ripubblicati dopo un ritiro (i "furbetti").
  */
 export async function GET(req: Request) {
   try {
@@ -39,38 +55,120 @@ export async function GET(req: Request) {
     await prisma.$executeRaw`UPDATE properties SET removed_at = COALESCE(last_verified_at, updated_at) WHERE status = 'REMOVED' AND removed_at IS NULL`;
 
     const url = new URL(req.url);
-    const days = Math.min(Math.max(Number(url.searchParams.get('days')) || 90, 1), 730);
-    const onlyPrivate = url.searchParams.get('privati') === 'true';
-    const contract = url.searchParams.get('contratto') === 'AFFITTO' ? 'AFFITTO' : url.searchParams.get('contratto') === 'VENDITA' ? 'VENDITA' : undefined;
-    const q = (url.searchParams.get('q') || '').trim();
+    const sp = url.searchParams;
+    const days = Math.min(Math.max(Number(sp.get('days')) || 365, 1), 1095);
+    const tab = (['invenduti', 'venduti', 'incerti', 'ripubblicati', 'tutti'].includes(sp.get('tab') || '') ? sp.get('tab') : 'invenduti') as Tab;
+    const onlyPrivate = sp.get('privati') === 'true';
+    const contract = sp.get('contratto') === 'AFFITTO' ? 'AFFITTO' : sp.get('contratto') === 'TUTTI' ? undefined : 'VENDITA';
+    const q = (sp.get('q') || '').trim();
+    const minPrice = Number(sp.get('min')) || 0;
+    const maxPrice = Number(sp.get('max')) || 0;
+    const sort = sp.get('sort') || 'recenti';
+    const page = Math.max(1, Number(sp.get('page')) || 1);
     const since = new Date(Date.now() - days * 86400000);
 
     const common: Prisma.PropertyWhereInput = {
       isDemoData: false,
       ...(onlyPrivate ? { advertiserType: 'PRIVATO' } : {}),
       ...(contract ? { contractType: contract } : {}),
-      ...(q ? { OR: [{ comune: { contains: q, mode: 'insensitive' } }, { quartiere: { contains: q, mode: 'insensitive' } }, { title: { contains: q, mode: 'insensitive' } }] } : {}),
+      ...(minPrice || maxPrice ? { price: { ...(minPrice ? { gte: minPrice } : {}), ...(maxPrice ? { lte: maxPrice } : {}) } } : {}),
+      ...(q
+        ? {
+            OR: [
+              { comune: { contains: q, mode: 'insensitive' } },
+              { quartiere: { contains: q, mode: 'insensitive' } },
+              { title: { contains: q, mode: 'insensitive' } },
+              { omiZone: { equals: q.toUpperCase() } },
+            ],
+          }
+        : {}),
     };
-    const [removed, relisted, removedCount] = await Promise.all([
-      prisma.property.findMany({ where: { ...common, status: 'REMOVED', removedAt: { gte: since } }, select: SELECT, orderBy: { removedAt: 'desc' }, take: 300 }),
-      prisma.property.findMany({ where: { ...common, relistCount: { gt: 0 }, lastRelistedAt: { gte: since } }, select: SELECT, orderBy: { lastRelistedAt: 'desc' }, take: 200 }),
-      prisma.property.count({ where: { ...common, status: 'REMOVED', removedAt: { gte: since } } }),
+    const removedWhere: Prisma.PropertyWhereInput = { ...common, status: 'REMOVED', removedAt: { gte: since } };
+    const relistWhere: Prisma.PropertyWhereInput = { ...common, relistCount: { gt: 0 }, lastRelistedAt: { gte: since } };
+    const where: Prisma.PropertyWhereInput =
+      tab === 'ripubblicati' ? relistWhere : tab === 'tutti' ? removedWhere : { ...removedWhere, ...TABS[tab] };
+
+    const orderBy: Prisma.PropertyOrderByWithRelationInput[] =
+      tab === 'ripubblicati'
+        ? [{ lastRelistedAt: 'desc' }]
+        : sort === 'prezzo'
+          ? [{ price: 'asc' }]
+          : sort === 'giorni'
+            ? [{ daysOnMarket: 'desc' }]
+            : sort === 'esito'
+              ? [{ exitScore: tab === 'venduti' ? 'desc' : 'asc' }, { removedAt: 'desc' }]
+              : [{ removedAt: 'desc' }];
+
+    const [items, total, groups, relisted] = await Promise.all([
+      prisma.property.findMany({ where, select: SELECT, orderBy, skip: (page - 1) * PAGE, take: PAGE }),
+      prisma.property.count({ where }),
+      prisma.property.groupBy({ by: ['exitOutcome'], where: removedWhere, _count: { _all: true }, _avg: { pricePerSqm: true, daysOnMarket: true } }),
+      prisma.property.count({ where: relistWhere }),
     ]);
-    const shape = (p: (typeof removed)[number]) => {
-      const first = p.priceHistory[0]?.price ?? p.price;
-      return {
-        ...p,
-        images: p.images.slice(0, 1),
-        priceHistory: undefined,
-        firstPrice: first,
-        dropPct: first > p.price ? Math.round(((first - p.price) / first) * 1000) / 10 : 0,
-      };
+    const g = (o: string | null) => groups.find((x) => x.exitOutcome === o);
+    const sum = (os: (string | null)[]) => os.reduce((a, o) => a + (g(o)?._count._all ?? 0), 0);
+    const avg = (os: string[], k: 'pricePerSqm' | 'daysOnMarket') => {
+      let n = 0;
+      let s = 0;
+      for (const o of os) {
+        const x = g(o);
+        if (x?._avg[k] != null) {
+          n += x._count._all;
+          s += x._avg[k]! * x._count._all;
+        }
+      }
+      return n ? Math.round(s / n) : null;
     };
-    return NextResponse.json({ removed: removed.map(shape), relisted: relisted.map(shape), removedCount, days });
+
+    return NextResponse.json({
+      tab,
+      days,
+      page,
+      pageSize: PAGE,
+      total,
+      counts: {
+        invenduti: sum(['PROBABILE_INVENDUTO']),
+        venduti: sum(['VENDUTO', 'PROBABILE_VENDUTO']),
+        vendutiCerti: sum(['VENDUTO']),
+        incerti: sum(['INCERTO']),
+        tutti: groups.reduce((a, x) => a + x._count._all, 0),
+        ripubblicati: relisted,
+      },
+      // confronto tra chi ha venduto e chi no (stessi filtri)
+      compare: {
+        venduti: { sqm: avg(['VENDUTO', 'PROBABILE_VENDUTO'], 'pricePerSqm'), days: avg(['VENDUTO', 'PROBABILE_VENDUTO'], 'daysOnMarket') },
+        invenduti: { sqm: avg(['PROBABILE_INVENDUTO'], 'pricePerSqm'), days: avg(['PROBABILE_INVENDUTO'], 'daysOnMarket') },
+      },
+      items: items.map((p) => {
+        const first = p.priceHistory[0]?.price ?? p.price;
+        return {
+          ...p,
+          images: p.images.slice(0, 1),
+          priceHistory: undefined,
+          firstPrice: first,
+          dropPct: first > p.price ? Math.round(((first - p.price) / first) * 1000) / 10 : 0,
+        };
+      }),
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
     console.error('[ritirati]', err);
+    return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
+  }
+}
+
+/** Ricalcolo dell'esito di tutti i ritirati (amministratori). */
+export async function POST() {
+  try {
+    await requireAuth(['ADMIN']);
+    const r = await classifyExits();
+    return NextResponse.json(r);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
+    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Permessi insufficienti' }, { status: 403 });
+    console.error('[ritirati] ricalcolo', err);
     return NextResponse.json({ error: 'Errore interno' }, { status: 500 });
   }
 }

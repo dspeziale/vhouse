@@ -23,6 +23,10 @@ export interface ListingRow {
   otherPhones?: string;
   publishedAt?: string;
   url?: string;
+  /** data di ritiro dal portale (elenchi dei ritirati) */
+  withdrawnAt?: string;
+  /** codice dell'annuncio sul portale (dai link dell'elenco) */
+  portalId?: string;
 }
 
 const num = (v: unknown): number | undefined => {
@@ -81,8 +85,11 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
   const others = String(row.otherPhones || '').trim();
   const portal = String(row.portal || '').trim().toLowerCase() || undefined;
   const url = String(row.url || '').trim() || undefined;
+  const withdrawnAt = parseDate(row.withdrawnAt);
+  const portalId = String(row.portalId || '').replace(/\D/g, '') || undefined;
   const key = url || `${title}|${price}|${surface}|${mainPhone || ''}`;
-  const agency = /profession|agenzi|agency|impresa|costrutt/i.test(String(row.advertiserType || ''));
+  // gli elenchi dei ritirati non dicono chi pubblicava: agenzia (valore predefinito), non "privato"
+  const agency = withdrawnAt && !row.advertiserType ? true : /profession|agenzi|agency|impresa|costrutt/i.test(String(row.advertiserType || ''));
 
   const contacts = [
     ...(mainPhone || row.advertiserName ? [{ role: agency ? 'Agenzia' : 'Privato', name: cleanText(String(row.advertiserName || '')) || undefined, mobile: mainPhone }] : []),
@@ -98,7 +105,10 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
 
   return {
     item: {
-      externalId: `LIST-${crypto.createHash('sha1').update(key).digest('hex').slice(0, 20)}`,
+      externalId:
+        withdrawnAt && portalId && portal
+          ? `RIT-${portal}-${portalId}`
+          : `${withdrawnAt ? 'RIT' : 'LIST'}-${crypto.createHash('sha1').update(key).digest('hex').slice(0, 20)}`,
       originalUrl: url,
       title: title.slice(0, 160),
       propertyType: detectPropertyType(title),
@@ -121,6 +131,7 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
       otherPhones: others || undefined,
       portal,
       contacts: contacts.length ? contacts : undefined,
+      ...(withdrawnAt ? { withdrawnAt } : {}),
       areaDetected: true,
     },
   };

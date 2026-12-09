@@ -50,6 +50,10 @@ export interface NormalizedPropertyInput {
   otherPhones?: string;
   /** portale d'origine (es. immobiliare, idealista) per gli import da elenchi */
   portal?: string;
+  /** annuncio già ritirato dal portale (elenchi dei ritirati): entra come immobile uscito dal mercato */
+  withdrawnAt?: Date;
+  /** annuncio già presente con lo stesso codice del portale (import da elenchi): si aggiorna quello */
+  linkedListingId?: string;
   /** false se il comune non è stato riconosciuto nella Città Metropolitana di Roma */
   areaDetected?: boolean;
 }

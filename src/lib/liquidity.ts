@@ -98,14 +98,16 @@ export async function zoneLiquidity(): Promise<Map<string, ZoneLiquidity>> {
     }),
     prisma.saleDeed.findMany({ where: { deedDate: { gte: since }, omiZone: { not: null } }, select: { omiZone: true, pricePerSqm: true } }),
     // annunci usciti dal mercato (venduti o ritirati) negli ultimi 180 giorni
-    prisma.property.findMany({ where: { ...residential, status: 'REMOVED', removedAt: { gte: exitSince } }, select: { omiZone: true, createdAt: true, removedAt: true } }),
+    prisma.property.findMany({ where: { ...residential, status: 'REMOVED', removedAt: { gte: exitSince } }, select: { omiZone: true, createdAt: true, publishedAt: true, removedAt: true } }),
     prisma.property.findFirst({ where: { isDemoData: false }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
   ]);
   // finestra osservata: 180 giorni, o meno se vHouse raccoglie annunci da meno tempo
   const windowDays = Math.max(30, Math.min(180, first ? (Date.now() - first.createdAt.getTime()) / 86400000 : 180));
   const exitedByZone = new Map<string, number[]>();
   for (const e of exitedRows) {
-    const days = Math.max(0, Math.round((e.removedAt!.getTime() - e.createdAt.getTime()) / 86400000));
+    // inizio: la prima data nota tra pubblicazione e arrivo in vHouse (i ritirati importati arrivano dopo il ritiro)
+    const start = Math.min(e.createdAt.getTime(), e.publishedAt.getTime());
+    const days = Math.max(0, Math.round((e.removedAt!.getTime() - start) / 86400000));
     (exitedByZone.get(e.omiZone!) || exitedByZone.set(e.omiZone!, []).get(e.omiZone!)!).push(days);
   }
   const ppsByZone = new Map<string, number[]>();

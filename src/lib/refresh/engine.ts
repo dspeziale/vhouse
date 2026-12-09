@@ -396,6 +396,15 @@ async function executeRefreshSteps(
     WHERE status NOT IN ('ARCHIVED', 'REMOVED')`;
   summary.daysUpdated = Number(updated);
 
+  // 3b. Esito dei ritirati (venduto / non venduto): cambia con nuovi atti, ribassi e liquidità delle zone
+  await progress('esito dei ritirati');
+  try {
+    const { classifyExits } = await import('@/lib/exit-outcome');
+    await classifyExits();
+  } catch (err) {
+    console.error('[refresh] esito ritirati:', err);
+  }
+
   // Riepilogo agli amministratori/agenti (una sola notifica per persona)
   if (summary.created || summary.removed) {
     const users = await prisma.user.findMany({ where: { isActive: true, role: { in: ['ADMIN', 'AGENT'] } }, select: { id: true } });

@@ -11,6 +11,8 @@ import AuctionDetailsCard from '@/components/AuctionDetailsCard';
 import PropertyNav from '@/components/PropertyNav';
 import ValuationStrip from '@/components/ValuationStrip';
 import StrCard from '@/components/StrCard';
+import ExitOutcomeCard from '@/components/ExitOutcomeCard';
+import type { ExitOutcome, ExitReason } from '@/lib/exit-labels';
 import { STR_VERDICT, type StrPotential } from '@/lib/str-labels';
 import SendPropertyEmail from '@/components/SendPropertyEmail';
 import CustomFieldsPanel, { type CustomField } from '@/components/CustomFieldsPanel';
@@ -98,6 +100,9 @@ interface PropertyDetail {
   quartiereSource?: string | null;
   listingExtras?: { areas?: Record<string, number>; condoFees?: { monthly: number; text: string }; amenities?: string[]; labels?: string[] } | null;
   removedAt?: string | null;
+  exitOutcome?: ExitOutcome | null;
+  exitScore?: number | null;
+  exitReasons?: ExitReason[] | null;
   relistCount?: number;
   lastRelistedAt?: string | null;
   omiZone?: string | null;
@@ -708,6 +713,15 @@ function PropertyDetailContent() {
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Colonna principale */}
           <div className="min-w-0 space-y-6">
+            {property.status === 'REMOVED' && property.exitOutcome && (
+              <ExitOutcomeCard
+                outcome={property.exitOutcome}
+                score={property.exitScore ?? null}
+                reasons={property.exitReasons ?? []}
+                removedAt={property.removedAt}
+                days={property.daysOnMarket}
+              />
+            )}
             {str && <StrCard str={str} contractType={property.contractType} />}
             {auction && (
               <Card title="Dati dell’asta" icon={Gavel}>
