@@ -591,6 +591,8 @@ html.theme-dark .recharts-default-tooltip { background: var(--surface) !importan
 
 /* ---------- Mappa immobili (MapExplorer) ---------- */
 .vh-map.leaflet-container { background: #050b16; }
+/* OpenStreetMap in versione notte: colori invertiti, acqua e verde riportati ai toni giusti */
+.vh-tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.92) saturate(0.55); }
 .vh-map .leaflet-control-zoom { border: 1px solid rgba(255,255,255,0.1) !important; border-radius: 14px !important; overflow: hidden; box-shadow: 0 18px 50px -20px rgba(0,0,0,.9) !important; margin-bottom: 18px !important; margin-right: 14px !important; }
 .vh-map .leaflet-control-zoom a { background: rgba(7,16,31,0.85) !important; color: #e2e8f0 !important; border-color: rgba(255,255,255,0.08) !important; backdrop-filter: blur(12px); width: 36px !important; height: 36px !important; line-height: 36px !important; }
 .vh-map .leaflet-control-zoom a:hover { background: rgba(20,184,166,0.35) !important; color: #fff !important; }

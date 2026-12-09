@@ -16,8 +16,8 @@ const MapExplorer = dynamic(() => import('@/components/MapExplorer'), {
 });
 
 export default function MappaPage() {
-  // campi ridotti per la mappa: fino a 3000 immobili con posizione, i migliori per score
-  const search = usePropertySearch<MapPoint>({ initial: { sortBy: 'score_desc' }, extraQuery: 'fields=map&limit=3000' });
+  // campi ridotti per la mappa: fino a 5000 immobili con posizione, i più recenti
+  const search = usePropertySearch<MapPoint>({ initial: { sortBy: 'recent' }, extraQuery: 'fields=map&limit=5000' });
   return (
     <AppShell title="Mappa immobili" subtitle="Sul civico o sulla via scritti nell’annuncio quando ci sono, altrimenti al centro della zona" fullBleed>
       <MapExplorer search={search} />

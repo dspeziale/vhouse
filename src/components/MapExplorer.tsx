@@ -64,11 +64,12 @@ const SCALES: Record<Mode, { label: string; title: string; steps: Step[]; value:
     title: 'Opportunity Score',
     value: scoreOf,
     steps: [
-      { min: -Infinity, color: '#64748b', label: '<45' },
-      { min: 45, color: '#38bdf8', label: '45' },
-      { min: 60, color: '#2dd4bf', label: '60' },
+      { min: -Infinity, color: '#64748b', label: '<50' },
+      { min: 50, color: '#38bdf8', label: '50' },
+      { min: 65, color: '#2dd4bf', label: '65' },
       { min: 75, color: '#a3e635', label: '75' },
-      { min: 85, color: '#facc15', label: '85+' },
+      { min: 85, color: '#facc15', label: '85' },
+      { min: 88, color: '#f97316', label: '88+' },
     ],
   },
   sqm: {
@@ -136,22 +137,18 @@ const isAuction = (p: MapPoint) => p.title.startsWith('[ASTA]');
 /* Mappe di base                                                        */
 /* ------------------------------------------------------------------ */
 
-type Base = 'scuro' | 'chiaro' | 'strade';
-const BASES: Record<Base, { label: string; url: string; attribution: string }> = {
-  scuro: {
-    label: 'Notte',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-  },
-  chiaro: {
-    label: 'Giorno',
-    url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-  },
-  strade: {
-    label: 'Strade',
-    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
+type Base = 'scuro' | 'chiaro' | 'dettaglio';
+// mappe OpenStreetMap; "Notte" è la mappa standard con i colori invertiti (filtro CSS sui riquadri)
+const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const BASES: Record<Base, { label: string; url: string; attribution: string; className?: string; subdomains?: string; maxZoom: number }> = {
+  scuro: { label: 'Notte', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM_ATTR, className: 'vh-tiles-dark', maxZoom: 19 },
+  chiaro: { label: 'Giorno', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM_ATTR, maxZoom: 19 },
+  dettaglio: {
+    label: 'Dettaglio',
+    url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+    attribution: `${OSM_ATTR} · stile HOT`,
+    subdomains: 'abc',
+    maxZoom: 19,
   },
 };
 
@@ -237,7 +234,10 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
 
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem('vhouse.map.mode') as Mode) || 'score');
   const [hex, setHex] = useState(() => localStorage.getItem('vhouse.map.hex') === '1');
-  const [base, setBase] = useState<Base>(() => (localStorage.getItem('vhouse.map.base') as Base) || 'scuro');
+  const [base, setBase] = useState<Base>(() => {
+    const b = localStorage.getItem('vhouse.map.base') as Base;
+    return b && b in BASES ? b : 'scuro';
+  });
   const [showOmi, setShowOmi] = useState(() => localStorage.getItem('vhouse.mapOmi') === '1');
   const [omiInfo, setOmiInfo] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -288,7 +288,7 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
     if (!map) return;
     baseRef.current?.remove();
     const b = BASES[base];
-    baseRef.current = L.tileLayer(b.url, { attribution: b.attribution, subdomains: 'abcd', maxZoom: 20 }).addTo(map);
+    baseRef.current = L.tileLayer(b.url, { attribution: b.attribution, subdomains: b.subdomains || 'abc', maxZoom: b.maxZoom, className: b.className || '' }).addTo(map);
     baseRef.current.bringToBack();
   }, [base]);
 
@@ -730,7 +730,7 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
             </div>
             {total > pts.length && !loading && (
               <div className="border-t border-white/10 px-4 py-2 text-[10px] leading-snug text-slate-400">
-                Sulla mappa i {pts.length.toLocaleString('it-IT')} migliori per score su {total.toLocaleString('it-IT')}: usa i filtri per vedere gli altri.
+                Sulla mappa i {pts.length.toLocaleString('it-IT')} più recenti su {total.toLocaleString('it-IT')}: usa i filtri per vedere gli altri.
               </div>
             )}
           </div>
