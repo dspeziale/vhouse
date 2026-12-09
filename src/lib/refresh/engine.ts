@@ -396,6 +396,13 @@ async function executeRefreshSteps(
     WHERE status NOT IN ('ARCHIVED', 'REMOVED')`;
   summary.daysUpdated = Number(updated);
 
+  // 3a. Registro attività: si tengono 12 mesi
+  try {
+    await prisma.auditLog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 365 * 86400000) } } });
+  } catch (err) {
+    console.error('[refresh] pulizia registro attività:', err);
+  }
+
   // 3b. Esito dei ritirati (venduto / non venduto): cambia con nuovi atti, ribassi e liquidità delle zone
   await progress('esito dei ritirati');
   try {

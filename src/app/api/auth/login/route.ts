@@ -18,6 +18,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
+      await logAudit({ action: 'LOGIN_FAILED', entityType: 'USER', details: { email: String(body?.email ?? '').slice(0, 120), reason: 'dati non validi' } });
       return NextResponse.json(
         { error: 'Credenziali non valide' },
         { status: 400 }
@@ -29,6 +30,13 @@ export async function POST(req: Request) {
     });
 
     if (!user || !user.isActive) {
+      await logAudit({
+        userId: user?.id ?? null,
+        action: 'LOGIN_FAILED',
+        entityType: 'USER',
+        entityId: user?.id ?? null,
+        details: { email: parsed.data.email.toLowerCase().slice(0, 120), reason: user ? 'utente disattivato' : 'utente inesistente' },
+      });
       return NextResponse.json(
         { error: 'Email o password errati' },
         { status: 401 }
@@ -37,6 +45,7 @@ export async function POST(req: Request) {
 
     const valid = await verifyPassword(parsed.data.password, user.passwordHash);
     if (!valid) {
+      await logAudit({ userId: user.id, action: 'LOGIN_FAILED', entityType: 'USER', entityId: user.id, details: { email: user.email, reason: 'password errata' } });
       return NextResponse.json(
         { error: 'Email o password errati' },
         { status: 401 }

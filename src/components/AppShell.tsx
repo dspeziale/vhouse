@@ -43,6 +43,7 @@ import {
   Undo2,
   Repeat,
   Droplets,
+  ShieldCheck,
 } from 'lucide-react';
 import { canSeeIdeas } from '@/lib/ideas';
 import AiAssistantDrawer from './AiAssistantDrawer';
@@ -149,6 +150,7 @@ const NAV_GROUPS: NavGroup[] = [
     tone: 'slate',
     items: [
       { href: '/utenti', label: 'Utenti', icon: UserCog, adminOnly: true },
+      { href: '/audit', label: 'Registro attività', icon: ShieldCheck, adminOnly: true },
       { href: '/impostazioni', label: 'Impostazioni', icon: Settings },
       { href: '/guida', label: 'Guida', icon: BookOpen },
       { href: '/idee', label: 'Idee per vHouse', icon: Lightbulb, ideasOnly: true },
