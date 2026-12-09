@@ -341,7 +341,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, emailAlerts, days, regions, includeNoPhone, auctionText } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, geocode, emailAlerts, days, regions, includeNoPhone, auctionText } = await req.json().catch(() => ({ match: false }));
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }
@@ -362,6 +362,19 @@ export async function POST(req: Request) {
       ? createPrivateOwners((done, total) => (job.progress = `venditori privati: ${done}/${total}`), Boolean(includeNoPhone)).then((r) => ({ ...r }))
       : streetZones
       ? assignZonesFromStreets().then((r) => ({ ...r }))
+      : geocode
+      ? (async () => {
+          // posizione dalla via/civico dell'annuncio per tutti gli immobili di Roma, poi zone OMI (il civico le rende esatte)
+          job.progress = 'posizione dalla via e dal civico';
+          const { geocodeProperties } = await import('@/lib/geocode-run');
+          const g = await geocodeProperties();
+          job.progress = 'zone OMI degli immobili';
+          const o = await assignOmiZones();
+          const r: Record<string, number> = {};
+          for (const [k, v] of Object.entries(g)) r['posizione_' + k] = v;
+          for (const [k, v] of Object.entries(o)) r['omi_' + k] = v;
+          return r;
+        })()
       : omiZones
       ? (async () => {
           job.progress = 'zone OMI degli immobili';

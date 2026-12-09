@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { allDeals, type Deal } from '@/lib/deals';
+import { excludedKeys, loadAdvertiserFlags } from '@/lib/advertisers';
 
 const norm = (s: string | null | undefined) =>
   (s || '')
@@ -23,6 +24,9 @@ export async function GET(req: Request) {
     const verdict = sp.get('verdict') || '';
     const hideBait = sp.get('hideBait') === 'true';
     const sort = sp.get('sort') || 'score';
+    // inserzionisti esclusi dalla pagina Inserzionisti
+    await loadAdvertiserFlags();
+    const excluded = sp.get('withExcluded') === 'true' ? new Set<string>() : excludedKeys();
 
     const base = deals.filter(
       (d) =>
@@ -30,7 +34,8 @@ export async function GET(req: Request) {
         (!maxPrice || d.price <= maxPrice) &&
         (!q || norm(`${d.quartiere || ''} ${d.comune} ${d.title}`).includes(q)) &&
         (!verdict || d.verdict === verdict) &&
-        (!hideBait || d.bait?.level !== 'ALTO')
+        (!hideBait || d.bait?.level !== 'ALTO') &&
+        !(d.advertiser && excluded.has(d.advertiser.key))
     );
     const byKind: Record<string, (d: Deal) => boolean> = {
       tutti: () => true,

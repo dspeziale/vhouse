@@ -893,7 +893,7 @@ const SECTIONS: Section[] = [
         <H>Un immobile non ha foto o ne ha una sola</H>
         <P>Alcuni siti caricano la galleria in modo che non possiamo leggerla. Apri l’annuncio originale dalla sezione Fonti della scheda.</P>
         <H>Perché la posizione sulla mappa non è precisa?</H>
-        <P>Molti annunci non pubblicano l’indirizzo: in quel caso l’immobile è posizionato al centro della sua zona.</P>
+        <P>Quando l’annuncio scrive la via (nel titolo, nell’indirizzo o nella descrizione) l’immobile va sul civico indicato, cercato nell’archivio nazionale dei numeri civici (ANNCSU) e in OpenStreetMap; se manca il civico va sulla via, nel tratto più vicino alla zona dell’annuncio. Se la via non c’è, l’immobile è posizionato al centro della sua zona. Il popup della mappa e la scheda dicono quale dei tre casi è.</P>
         <H>Vedo lo stesso immobile due volte</H>
         <P>Succede quando due portali riportano superfici o prezzi diversi. Segnalalo a un amministratore: è possibile unirli.</P>
         <H>Un annuncio è stato venduto ma risulta ancora attivo</H>

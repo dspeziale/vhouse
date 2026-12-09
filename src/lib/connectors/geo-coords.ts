@@ -127,7 +127,7 @@ export const GEO_COMUNI: Record<string, [number, number]> = {
 
 export const GEO_ZONE: Record<string, [number, number]> = {
   "Acilia": [41.78272, 12.36531],
-  "Africano": [41.75646, 12.28899],
+  "Africano": [41.93205, 12.51415],
   "Alessandrino": [41.87156, 12.57851],
   "Anagnina": [41.84279, 12.58609],
   "Appia Antica": [41.80749, 12.5643],
@@ -136,7 +136,7 @@ export const GEO_ZONE: Record<string, [number, number]> = {
   "Appio Tuscolano": [41.88136, 12.51468],
   "Ardeatino": [41.84943, 12.50364],
   "Aurelia": [41.897, 12.418],
-  "Aurelio": [41.89948, 12.40497],
+  "Aurelio": [41.89755, 12.43855],
   "Aventino": [41.88369, 12.47942],
   "Axa": [41.76774, 12.36991],
   "Baldo degli Ubaldi": [41.89903, 12.43358],
@@ -163,7 +163,7 @@ export const GEO_ZONE: Record<string, [number, number]> = {
   "Cassia": [41.97161, 12.43385],
   "Castel Fusano": [41.73235, 12.34512],
   "Castel Giubileo": [41.97466, 12.52324],
-  "Castel di Leva": [41.78695, 12.51927],
+  "Castel di Leva": [41.74944, 12.54496],
   "Castelverde": [41.90495, 12.69461],
   "Castro Pretorio": [41.90362, 12.49998],
   "Cecchignola": [41.81068, 12.52378],
@@ -184,7 +184,7 @@ export const GEO_ZONE: Record<string, [number, number]> = {
   "Cornelia": [41.90054, 12.42643],
   "Corviale": [41.85286, 12.41262],
   "Decima": [41.81879, 12.44159],
-  "Della Vittoria": [41.94802, 12.43435],
+  "Della Vittoria": [41.91935, 12.46151],
   "Don Bosco": [41.85958, 12.56188],
   "Dragona": [41.78597, 12.32857],
   "Due Ponti": [41.95816, 12.48674],
@@ -261,7 +261,7 @@ export const GEO_ZONE: Record<string, [number, number]> = {
   "Prima Porta": [42.00197, 12.48597],
   "Primavalle": [41.92127, 12.41696],
   "Quadraro": [41.86616, 12.54708],
-  "Quarticciolo": [42.07865, 12.48268],
+  "Quarticciolo": [41.89083, 12.57853],
   "Quarto Miglio": [41.84371, 12.54734],
   "Re di Roma": [41.88188, 12.51407],
   "Rebibbia": [41.92572, 12.57289],
@@ -292,7 +292,7 @@ export const GEO_ZONE: Record<string, [number, number]> = {
   "Tor Pignattara": [41.87998, 12.54267],
   "Tor Sapienza": [41.9059, 12.58792],
   "Tor Tre Teste": [41.8832, 12.58889],
-  "Tor Vergata": [41.82611, 12.66989],
+  "Tor Vergata": [41.85954, 12.61913],
   "Tor de' Cenci": [41.77851, 12.43613],
   "Torpignattara": [41.87779, 12.54232],
   "Torre Angela": [41.86433, 12.62558],
@@ -303,7 +303,7 @@ export const GEO_ZONE: Record<string, [number, number]> = {
   "Trastevere": [41.89116, 12.46685],
   "Trieste": [41.92789, 12.51578],
   "Trigoria": [41.76489, 12.47706],
-  "Trionfale": [41.9355, 12.40021],
+  "Trionfale": [41.90934, 12.44429],
   "Trullo": [41.84256, 12.43604],
   "Tufello": [41.94938, 12.53271],
   "Tuscolana": [41.84204, 12.5926],
@@ -321,4 +321,18 @@ export const GEO_ZONE: Record<string, [number, number]> = {
   "Villa Borghese": [41.91441, 12.48484],
   "Villa Gordiani": [41.89523, 12.55363],
   "Vitinia": [41.79108, 12.40805],
+};
+
+/**
+ * Centroidi sbagliati usati fino al 09/12/2026 (Nominatim aveva trovato luoghi omonimi: Africano vicino a Ostia, Quarticciolo a nord…),
+ * corretti con il centro delle vie del quartiere. Restano qui solo per riconoscere le posizioni approssimative già salvate.
+ */
+export const GEO_ZONE_LEGACY: Record<string, [number, number]> = {
+  "Africano": [41.75646, 12.28899],
+  "Quarticciolo": [42.07865, 12.48268],
+  "Trionfale": [41.9355, 12.40021],
+  "Della Vittoria": [41.94802, 12.43435],
+  "Aurelio": [41.89948, 12.40497],
+  "Castel di Leva": [41.78695, 12.51927],
+  "Tor Vergata": [41.82611, 12.66989],
 };

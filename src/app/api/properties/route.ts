@@ -6,6 +6,7 @@ import { logAudit } from '@/lib/audit';
 import { ingestPropertiesForSource } from '@/lib/connectors/importer';
 import type { Prisma } from '@prisma/client';
 import { buildPropertyWhere } from '@/lib/property-filters';
+import { loadAdvertiserFlags } from '@/lib/advertisers';
 import { strPotentialMany } from '@/lib/str-potential';
 
 const createPropertySchema = z.object({
@@ -60,6 +61,7 @@ const createPropertySchema = z.object({
 export async function GET(req: Request) {
   try {
     const session = await requireAuth();
+    await loadAdvertiserFlags();
     const { searchParams } = new URL(req.url);
 
     const sortBy = searchParams.get('sortBy') || 'recent';
@@ -117,6 +119,30 @@ export async function GET(req: Request) {
           return { ...p, bnb: { verdict: s.verdict, premiumPct: s.premiumPct, netYear: s.netYear, nightly: s.nightly } };
         });
       return NextResponse.json({ properties, total: keep.length });
+    }
+
+    // mappa: solo i campi che servono ai punti, fino a 5000 immobili con posizione
+    if (searchParams.get('fields') === 'map') {
+      const mapWhere: Prisma.PropertyWhereInput = { AND: [where, { latitude: { not: null }, longitude: { not: null } }] };
+      const take = Math.min(Math.max(Number(searchParams.get('limit')) || 3000, 1), 5000);
+      const [rows, total] = await Promise.all([
+        prisma.property.findMany({
+          where: mapWhere,
+          orderBy,
+          take,
+          select: {
+            id: true, title: true, price: true, pricePerSqm: true, surfaceSqm: true, rooms: true, propertyType: true, condition: true,
+            quartiere: true, comune: true, omiZone: true, latitude: true, longitude: true, isDemoData: true, latestScore: true,
+            zoneDeviationPct: true, zoneAvgSqm: true, daysOnMarket: true, publishedAt: true, contractType: true, advertiserType: true,
+            auctionDate: true, auctionReductionPct: true, images: true, geoPrecision: true,
+            aiAnalyses: { orderBy: { analyzedAt: 'desc' }, take: 1, select: { opportunityScore: true } },
+            favorites: { where: { userId: session.userId }, select: { id: true } },
+          },
+        }),
+        prisma.property.count({ where }),
+      ]);
+      const properties = rows.map(({ images, ...p }) => ({ ...p, image: images[0] || null }));
+      return NextResponse.json({ properties, total });
     }
 
     const properties = await prisma.property.findMany({

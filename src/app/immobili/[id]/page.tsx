@@ -78,6 +78,7 @@ interface PropertyDetail {
   energyClass: string | null;
   address: string | null;
   isAddressVerified: boolean;
+  geoPrecision?: string | null;
   comune: string;
   municipio: string | null;
   quartiere: string | null;
@@ -1026,16 +1027,22 @@ function PropertyDetailContent() {
 
             <Card title="Posizione" icon={MapPin}>
               {property.latitude && property.longitude ? (
-                <RomeMap properties={[property]} fitToResults maxZoom={13} className="h-56" />
+                <RomeMap properties={[property]} fitToResults maxZoom={property.geoPrecision === 'CIVICO' || property.geoPrecision === 'CIVICO_VICINO' ? 17 : property.geoPrecision === 'VIA' ? 15 : 13} className="h-56" />
               ) : (
                 <div className="grid h-24 place-items-center rounded-xl bg-slate-50 text-xs text-slate-400">Posizione non disponibile</div>
               )}
               <p className="mt-2 text-[11px] text-slate-500">
                 {property.isAddressVerified && property.address
                   ? property.address
-                  : property.address
-                    ? `${property.address} (via indicata dall’annuncio, non verificata; posizione sulla mappa indicativa)`
-                    : 'Posizione indicativa della zona: l’indirizzo esatto non è pubblico.'}
+                  : property.geoPrecision === 'CIVICO'
+                    ? `${property.address || 'Indirizzo dall’annuncio'}: posizione sul civico indicato dall’inserzionista (non verificato).`
+                    : property.geoPrecision === 'CIVICO_VICINO'
+                      ? `${property.address || 'Indirizzo dall’annuncio'}: civico non presente sulla mappa, posizione sul civico più vicino della stessa via.`
+                      : property.geoPrecision === 'VIA'
+                        ? `${property.address || 'Via dall’annuncio'}: posizione sulla via indicata (senza civico), nel tratto più vicino alla zona.`
+                        : property.address
+                          ? `${property.address} (via indicata dall’annuncio, non trovata sulla mappa: posizione indicativa della zona)`
+                          : 'Posizione indicativa della zona: l’annuncio non indica la via.'}
               </p>
             </Card>
 

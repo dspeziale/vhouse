@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { BARE_OWNERSHIP_WHERE } from './bare-ownership';
+import { excludedAdvertisersWhere } from './advertisers';
 
 /**
  * Costruisce il filtro Prisma degli immobili a partire dai parametri di ricerca.
@@ -141,6 +142,12 @@ export function buildPropertyWhere(
   if (flag('onlyFavorites') && userId) where.favorites = { some: { userId } };
   if (flag('onlyAiOpportunities')) where.latestScore = { gte: 75 };
   else if (minScore !== undefined) where.latestScore = { gte: minScore };
+
+  // inserzionisti esclusi dalla pagina Inserzionisti (elenco caricato con loadAdvertiserFlags() dalla route)
+  if (!flag('withExcluded')) {
+    const ex = excludedAdvertisersWhere();
+    if (ex) and.push(ex);
+  }
 
   if (and.length) where.AND = and;
   return where;

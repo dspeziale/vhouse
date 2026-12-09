@@ -44,6 +44,7 @@ import {
   Repeat,
   Droplets,
   ShieldCheck,
+  UserRoundSearch,
 } from 'lucide-react';
 import { canSeeIdeas } from '@/lib/ideas';
 import AiAssistantDrawer from './AiAssistantDrawer';
@@ -84,6 +85,7 @@ const NAV_GROUPS: NavGroup[] = [
     tone: 'cyan',
     items: [
       { href: '/affari', label: 'Affari', icon: BadgePercent },
+      { href: '/inserzionisti', label: 'Inserzionisti', icon: UserRoundSearch },
       { href: '/opportunita', label: 'Opportunità', icon: Radar },
       { href: '/eredita', label: 'Eredità giacenti', icon: Scale },
       { href: '/npl', label: 'Crediti NPL', icon: Banknote },
@@ -173,10 +175,13 @@ export default function AppShell({
   children,
   title,
   subtitle,
+  fullBleed = false,
 }: {
   children: React.ReactNode;
   title?: string;
   subtitle?: string;
+  /** contenuto a tutta pagina sotto l'intestazione (es. la mappa): niente margini né piè di pagina */
+  fullBleed?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -424,7 +429,7 @@ export default function AppShell({
       </aside>
 
       {/* Main Content */}
-      <div className={`flex min-h-screen min-w-0 flex-col transition-[padding] duration-200 ${compact ? 'lg:pl-[100px]' : 'lg:pl-[280px]'}`}>
+      <div className={`flex min-w-0 flex-col transition-[padding] duration-200 ${fullBleed ? 'h-[100dvh]' : 'min-h-screen'} ${compact ? 'lg:pl-[100px]' : 'lg:pl-[280px]'}`}>
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[0.07] bg-[#060d1b]/75 backdrop-blur-xl px-4 py-3.5 lg:px-8 before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gradient-to-r before:from-teal-400 before:via-teal-300 before:to-amber-300">
           <div className="flex items-center gap-3">
             <button
@@ -473,10 +478,16 @@ export default function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-8 max-w-[1600px] w-full mx-auto">
-          {children}
-        </main>
-        <AppFooter />
+        {fullBleed ? (
+          <main className="relative min-h-0 w-full flex-1">{children}</main>
+        ) : (
+          <>
+            <main className="flex-1 p-4 lg:p-8 max-w-[1600px] w-full mx-auto">
+              {children}
+            </main>
+            <AppFooter />
+          </>
+        )}
       </div>
 
       <AiAssistantDrawer open={aiOpen} onClose={() => setAiOpen(false)} />

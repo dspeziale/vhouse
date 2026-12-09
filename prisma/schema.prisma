@@ -280,6 +280,8 @@ model Property {
   omiZone        String?  @map("omi_zone")
   // COORDINATE (posizione verificata nel perimetro OMI), STRADA (via → zona OMI)
   omiZoneSource  String?  @map("omi_zone_source")
+  // precisione della posizione sulla mappa: CIVICO / CIVICO_VICINO / VIA (dalla via dell'annuncio, geocode.ts), MANUALE; null = centro della zona
+  geoPrecision   String?  @map("geo_precision")
   ownerContact   Contact? @relation("PropertyOwner", fields: [ownerContactId], references: [id], onDelete: SetNull)
   favorites     Favorite[]
   opportunities Opportunity[]
@@ -988,4 +990,21 @@ model MarketSnapshot {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("market_snapshots")
+}
+
+/// Inserzionisti segnati a mano (pagina Inserzionisti): ESCLUSO = i suoi annunci spariscono da ricerche, mappa e affari
+model AdvertiserFlag {
+  /// chiave dell'inserzionista (t:<cifre del telefono> oppure n:<nome normalizzato>), come in bait.ts
+  key       String   @id
+  label     String
+  status    String   // ESCLUSO | AFFIDABILE
+  /// telefoni e nomi così come scritti negli annunci (per riconoscerne anche i nuovi)
+  phones    String[] @default([])
+  names     String[] @default([])
+  note      String?
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("advertiser_flags")
 }

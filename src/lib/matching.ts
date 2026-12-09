@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { buildPropertyWhere } from '@/lib/property-filters';
+import { loadAdvertiserFlags } from '@/lib/advertisers';
 import { strPotentialMany } from '@/lib/str-potential';
 
 const norm = (s: string) =>
@@ -98,6 +99,7 @@ export async function matchNewProperties(propertyIds: string[]): Promise<MatchSu
 
   // 2. Ricerche salvate con alert attivo
   const searches = await prisma.savedSearch.findMany({ where: { alertEnabled: true } });
+  await loadAdvertiserFlags();
   for (const s of searches) {
     const filters = (s.filters && typeof s.filters === 'object' ? s.filters : {}) as Record<string, unknown>;
     const found = await prisma.property.findMany({

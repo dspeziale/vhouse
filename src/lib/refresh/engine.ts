@@ -403,6 +403,19 @@ async function executeRefreshSteps(
     console.error('[refresh] pulizia registro attività:', err);
   }
 
+  // 3a-bis. Posizione dalla via/civico dell'annuncio (anche per gli annunci aggiornati con un testo nuovo), poi zone OMI
+  await progress('posizione dalla via');
+  try {
+    const { geocodeProperties } = await import('@/lib/geocode-run');
+    const g = await geocodeProperties();
+    if (g.moved) {
+      const { assignOmiZones } = await import('@/lib/omi-zones');
+      await assignOmiZones();
+    }
+  } catch (err) {
+    console.error('[refresh] posizione dalla via:', err);
+  }
+
   // 3b. Esito dei ritirati (venduto / non venduto): cambia con nuovi atti, ribassi e liquidità delle zone
   await progress('esito dei ritirati');
   try {

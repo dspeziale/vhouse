@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { buildPropertyWhere } from '@/lib/property-filters';
+import { loadAdvertiserFlags } from '@/lib/advertisers';
 import { paginateInMemory, parsePaging } from '@/lib/paging';
 
 const STACK_SORTS = ['stack', 'title', 'price', 'deviation', 'days', 'score'] as const;
@@ -9,6 +10,7 @@ const STACK_SORTS = ['stack', 'title', 'price', 'deviation', 'days', 'score'] as
 export async function GET(req: Request) {
   try {
     const session = await requireAuth();
+    await loadAdvertiserFlags();
     // stessi filtri della ricerca; gli annunci ritirati restano visibili (sono un segnale)
     const params = new URL(req.url).searchParams;
     const section = params.get('section'); // 'stacking' | 'dialer' | null (entrambi)

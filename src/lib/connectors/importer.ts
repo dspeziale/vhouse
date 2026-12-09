@@ -1,5 +1,6 @@
 import { assignZonesFromStreets } from '@/lib/street-zones';
 import { assignOmiZones } from '@/lib/omi-zones';
+import { geocodeProperties } from '@/lib/geocode-run';
 import { createPrivateOwners } from '@/lib/owner-contacts';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
@@ -451,6 +452,8 @@ export async function ingestPropertiesForSource(
           zona: item.zona,
           latitude: coords?.latitude ?? null,
           longitude: coords?.longitude ?? null,
+          // coordinate date dalla fonte (inserimento a mano): non si ricalcolano dalla via
+          geoPrecision: item.latitude != null && item.longitude != null ? 'MANUALE' : null,
           description: item.description,
           images: item.images ?? [],
           publishedAt: item.publishedAt ?? new Date(),
@@ -505,6 +508,8 @@ export async function ingestPropertiesForSource(
   // Immobili nuovi senza quartiere: si prova dalla via; privati con telefono → contatto in Clienti → Venditori
   if (createdIds.length) {
     await assignZonesFromStreets(createdIds).catch((err) => console.error('Quartiere dalla via fallito:', err));
+    // posizione sulla mappa dalla via e dal civico scritti nell'annuncio (prima della zona OMI: il civico la rende esatta)
+    await geocodeProperties(createdIds).catch((err) => console.error('Posizione dalla via fallita:', err));
     await assignOmiZones(createdIds).catch((err) => console.error('Zona OMI fallita:', err));
     await createPrivateOwners(undefined, true).catch((err) => console.error('Contatti venditori privati falliti:', err));
   }

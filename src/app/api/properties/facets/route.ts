@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { buildPropertyWhere } from '@/lib/property-filters';
+import { loadAdvertiserFlags } from '@/lib/advertisers';
 
 // Flag delle "viste rapide": esclusivi tra loro, si contano a parità degli altri filtri
 const VIEW_FLAGS = ['onlyAuctions', 'onlyPreAuctions', 'onlyBareOwnership', 'excludeAuctions', 'priceReduced', 'onlyNew', 'onlyFavorites'] as const;
@@ -10,6 +11,7 @@ const VIEW_FLAGS = ['onlyAuctions', 'onlyPreAuctions', 'onlyBareOwnership', 'exc
 export async function GET(req: Request) {
   try {
     const session = await requireAuth();
+    await loadAdvertiserFlags();
     const base = new URL(req.url).searchParams;
     for (const f of VIEW_FLAGS) base.delete(f);
 

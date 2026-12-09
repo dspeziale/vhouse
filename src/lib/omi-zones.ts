@@ -3,7 +3,7 @@ import path from 'node:path';
 import { prisma } from './prisma';
 import { streetFromText } from './street-zones';
 import { normText } from './deeds/normalize';
-import { GEO_COMUNI, GEO_ZONE } from './connectors/geo-coords';
+import { GEO_COMUNI, GEO_ZONE, GEO_ZONE_LEGACY } from './connectors/geo-coords';
 
 /**
  * Zone OMI di Roma (Agenzia delle Entrate, consultazione pubblica GEOPOI, semestre in `semester`):
@@ -229,8 +229,8 @@ function localityZonesIn(text: string | null | undefined): string[] {
  * Coordinate messe dal sistema per la mappa (centroide di zona o comune con un piccolo scostamento, vedi geo-fallback):
  * non sono la posizione dell'immobile. Si riconoscono perché cadono a ridosso di un centroide.
  */
-function isApproximatePosition(lat: number, lon: number): boolean {
-  for (const [la, lo] of Object.values(GEO_ZONE)) if (Math.abs(lat - la) <= 0.0041 && Math.abs(lon - lo) <= 0.0053) return true;
+export function isApproximatePosition(lat: number, lon: number): boolean {
+  for (const [la, lo] of [...Object.values(GEO_ZONE), ...Object.values(GEO_ZONE_LEGACY)]) if (Math.abs(lat - la) <= 0.0041 && Math.abs(lon - lo) <= 0.0053) return true;
   // Roma senza quartiere: scostamento ampio attorno al centro (si perdono anche alcune posizioni vere del centro storico, che però hanno quasi sempre la via)
   const [rla, rlo] = GEO_COMUNI['Roma'];
   if (Math.abs(lat - rla) <= 0.0301 && Math.abs(lon - rlo) <= 0.0391) return true;
@@ -242,6 +242,8 @@ export function guessOmiZone(p: {
   latitude: number | null;
   longitude: number | null;
   isAddressVerified: boolean;
+  /** posizione dal civico dell'annuncio (geocode.ts): affidabile come una verificata */
+  geoPrecision?: string | null;
   address: string | null;
   title: string;
   description?: string | null;
@@ -251,7 +253,7 @@ export function guessOmiZone(p: {
   if (p.comune !== 'Roma') return null;
   const hasPoint = p.latitude != null && p.longitude != null;
   // 1) posizione verificata
-  if (hasPoint && p.isAddressVerified) {
+  if (hasPoint && (p.isAddressVerified || p.geoPrecision === 'CIVICO' || p.geoPrecision === 'CIVICO_VICINO' || p.geoPrecision === 'MANUALE')) {
     const code = omiZoneAt(p.latitude!, p.longitude!);
     if (code) return { code, source: 'COORDINATE' };
   }
@@ -289,6 +291,7 @@ export async function assignOmiZones(onlyIds?: string[]): Promise<{ checked: num
       latitude: true,
       longitude: true,
       isAddressVerified: true,
+      geoPrecision: true,
       address: true,
       title: true,
       description: true,

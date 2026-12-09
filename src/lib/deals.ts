@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { valueProperty, type Valuation } from './valuation';
 import { isBareOwnership } from './bare-ownership';
-import { assessBait, buildBaitContext, type BaitContext, type BaitRisk } from './bait';
+import { advertiserKey, assessBait, buildBaitContext, type BaitContext, type BaitRisk } from './bait';
 
 /**
  * Pagina Affari: immobili in vendita con un prezzo sotto il loro valore, con uno score spiegato.
@@ -62,6 +62,8 @@ export interface Deal {
   priceDropPct: number | null;
   /** rischio che sia uno specchietto per le allodole (annuncio fasullo o prezzo non reale) */
   bait: BaitRisk | null;
+  /** chiave dell'inserzionista (pagina Inserzionisti), null per i privati */
+  advertiser: { key: string; name: string | null } | null;
   verdict: DealVerdict;
   score: number;
   parts: DealPart[];
@@ -405,6 +407,10 @@ function evaluate(p: Row, v: Valuation | null, rot: Rotation, baitCtx: BaitConte
     rotation,
     priceDropPct: dropPct,
     bait,
+    advertiser: (() => {
+      const k = isPrivate ? null : advertiserKey(p);
+      return k ? { key: k, name: p.advertiserName || null } : null;
+    })(),
     verdict,
     score,
     parts,
