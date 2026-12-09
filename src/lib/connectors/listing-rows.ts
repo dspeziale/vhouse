@@ -1,3 +1,4 @@
+import { cleanAdvertiserName } from './advertiser-name';
 import crypto from 'node:crypto';
 import type { PropertyCondition } from '@prisma/client';
 import type { NormalizedPropertyInput } from './types';
@@ -92,7 +93,7 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
   const agency = withdrawnAt && !row.advertiserType ? true : /profession|agenzi|agency|impresa|costrutt/i.test(String(row.advertiserType || ''));
 
   const contacts = [
-    ...(mainPhone || row.advertiserName ? [{ role: agency ? 'Agenzia' : 'Privato', name: cleanText(String(row.advertiserName || '')) || undefined, mobile: mainPhone }] : []),
+    ...(mainPhone || row.advertiserName ? [{ role: agency ? 'Agenzia' : 'Privato', name: cleanAdvertiserName(cleanText(String(row.advertiserName || ''))), mobile: mainPhone }] : []),
     // altri numeri: "+390652456994 (A), +39333… (P)" (A = agenzia, P = privato)
     ...others
       .split(/[,;]\s*/)
@@ -126,7 +127,7 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
       isDemoData: false,
       contractType,
       advertiserType: agency ? 'AGENZIA' : 'PRIVATO',
-      advertiserName: cleanText(String(row.advertiserName || '')) || undefined,
+      advertiserName: cleanAdvertiserName(cleanText(String(row.advertiserName || ''))),
       advertiserPhone: mainPhone,
       otherPhones: others || undefined,
       portal,

@@ -1,6 +1,7 @@
 import { assignZonesFromStreets } from '@/lib/street-zones';
 import { assignOmiZones } from '@/lib/omi-zones';
 import { geocodeProperties } from '@/lib/geocode-run';
+import { cleanAdvertiserName } from './advertiser-name';
 import { createPrivateOwners } from '@/lib/owner-contacts';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
@@ -255,7 +256,7 @@ export async function ingestPropertiesForSource(
             ...(item.images?.length ? { images: item.images } : {}),
             // via mancante (immobili importati prima che si conservassero le vie non verificate)
             ...(!existingListing.property.address && streetOnly(item.address) ? { address: streetOnly(item.address) } : {}),
-            ...(item.advertiserPhone ? { advertiserPhone: item.advertiserPhone, advertiserName: item.advertiserName, otherPhones: item.otherPhones } : {}),
+            ...(item.advertiserPhone ? { advertiserPhone: item.advertiserPhone, advertiserName: cleanAdvertiserName(item.advertiserName) ?? null, otherPhones: item.otherPhones } : {}),
             ...(item.extras ? { listingExtras: item.extras as unknown as Prisma.InputJsonValue } : {}),
             ...(wasRemoved ? { relistCount: { increment: 1 }, lastRelistedAt: new Date() } : {}),
             status,
@@ -429,7 +430,7 @@ export async function ingestPropertiesForSource(
           // dall'elenco dei ritirati: entra già uscito dal mercato
           ...(withdrawn ? { status: 'REMOVED' as const, removedAt: withdrawn, lastVerifiedAt: withdrawn } : {}),
           advertiserType: item.advertiserType ?? 'AGENZIA',
-          advertiserName: item.advertiserName,
+          advertiserName: cleanAdvertiserName(item.advertiserName),
           advertiserPhone: item.advertiserPhone,
           otherPhones: item.otherPhones,
           portal: item.portal,

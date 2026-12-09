@@ -1,4 +1,5 @@
 import { prisma } from './prisma';
+import { isJunkAdvertiserName } from './connectors/advertiser-name';
 
 /**
  * Annunci "specchietto per le allodole": prezzi troppo belli per essere veri, messi per far chiamare
@@ -51,6 +52,7 @@ const CLICKBAIT = /\b(occasion(e|issima)|affar(e|one)|imperdibil[ei]|prezzo\s+(s
 export function advertiserKey(p: Pick<BaitInput, 'advertiserPhone' | 'advertiserName'>): string | null {
   const digits = (p.advertiserPhone || '').replace(/\D/g, '').replace(/^(0039|39)(?=3|0)/, '');
   if (digits.length >= 8) return `t:${digits}`;
+  if (isJunkAdvertiserName(p.advertiserName)) return null;
   const name = (p.advertiserName || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   return name.length >= 4 ? `n:${name}` : null;
 }

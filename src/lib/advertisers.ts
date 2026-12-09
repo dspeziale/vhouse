@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { advertiserKey } from './bait';
+import { isJunkAdvertiserName } from './connectors/advertiser-name';
 
 /**
  * Inserzionisti (agenzie) con i loro annunci in vendita: quanti e quanti molto sotto il mercato della zona.
@@ -101,7 +102,7 @@ export async function advertiserStats(force = false): Promise<AdvertiserRow[]> {
     const phones = new Map<string, number>();
     const zones = new Map<string, number>();
     for (const p of list) {
-      if (p.advertiserName) names.set(p.advertiserName, (names.get(p.advertiserName) || 0) + 1);
+      if (p.advertiserName && !isJunkAdvertiserName(p.advertiserName)) names.set(p.advertiserName, (names.get(p.advertiserName) || 0) + 1);
       if (p.advertiserPhone) phones.set(p.advertiserPhone, (phones.get(p.advertiserPhone) || 0) + 1);
       const z = p.quartiere || p.comune;
       zones.set(z, (zones.get(z) || 0) + 1);

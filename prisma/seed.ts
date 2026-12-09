@@ -1,3 +1,4 @@
+import { JUNK_ADVERTISER_NAMES } from '../src/lib/connectors/advertiser-name';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { CONNECTOR_DEFINITIONS } from '../src/lib/connectors/registry';
@@ -143,6 +144,13 @@ async function main() {
       create: { pipelineType: 'ACQUIRENTI', ...st },
     });
   }
+
+  // nomi dell'inserzionista che non sono nomi ("Informazioni utente", "Agenzia"…): si tolgono
+  const junk = await prisma.property.updateMany({
+    where: { advertiserName: { in: JUNK_ADVERTISER_NAMES, mode: 'insensitive' } },
+    data: { advertiserName: null },
+  });
+  if (junk.count) console.log(`Nomi inserzionista finti tolti: ${junk.count}`);
 
   // Immobili importati senza coordinate: centroide approssimativo di zona/comune per la mappa
   const missingCoords = await prisma.property.findMany({
