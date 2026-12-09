@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { classifyExits } from '@/lib/exit-outcome';
+import { getOmiZone } from '@/lib/omi-zones';
 
 const SELECT = {
   id: true,
@@ -42,7 +43,7 @@ const TABS = {
   venduti: { exitOutcome: { in: ['VENDUTO', 'PROBABILE_VENDUTO'] } },
   incerti: { exitOutcome: 'INCERTO' },
 } satisfies Record<string, Prisma.PropertyWhereInput>;
-type Tab = keyof typeof TABS | 'ripubblicati' | 'tutti';
+type Tab = keyof typeof TABS | 'ripubblicati' | 'tutti' | 'zone';
 
 /**
  * Immobili ritirati dal mercato, divisi per esito: NON venduti (proprietari che non sono riusciti a vendere,
@@ -57,7 +58,7 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const sp = url.searchParams;
     const days = Math.min(Math.max(Number(sp.get('days')) || 365, 1), 1095);
-    const tab = (['invenduti', 'venduti', 'incerti', 'ripubblicati', 'tutti'].includes(sp.get('tab') || '') ? sp.get('tab') : 'invenduti') as Tab;
+    const tab = (['invenduti', 'venduti', 'incerti', 'ripubblicati', 'tutti', 'zone'].includes(sp.get('tab') || '') ? sp.get('tab') : 'invenduti') as Tab;
     const onlyPrivate = sp.get('privati') === 'true';
     const contract = sp.get('contratto') === 'AFFITTO' ? 'AFFITTO' : sp.get('contratto') === 'TUTTI' ? undefined : 'VENDITA';
     const q = (sp.get('q') || '').trim();
@@ -86,7 +87,7 @@ export async function GET(req: Request) {
     const removedWhere: Prisma.PropertyWhereInput = { ...common, status: 'REMOVED', removedAt: { gte: since } };
     const relistWhere: Prisma.PropertyWhereInput = { ...common, relistCount: { gt: 0 }, lastRelistedAt: { gte: since } };
     const where: Prisma.PropertyWhereInput =
-      tab === 'ripubblicati' ? relistWhere : tab === 'tutti' ? removedWhere : { ...removedWhere, ...TABS[tab] };
+      tab === 'ripubblicati' ? relistWhere : tab === 'tutti' || tab === 'zone' ? removedWhere : { ...removedWhere, ...TABS[tab] };
 
     const orderBy: Prisma.PropertyOrderByWithRelationInput[] =
       tab === 'ripubblicati'
@@ -99,12 +100,49 @@ export async function GET(req: Request) {
               ? [{ exitScore: tab === 'venduti' ? 'desc' : 'asc' }, { removedAt: 'desc' }]
               : [{ removedAt: 'desc' }];
 
-    const [items, total, groups, relisted] = await Promise.all([
-      prisma.property.findMany({ where, select: SELECT, orderBy, skip: (page - 1) * PAGE, take: PAGE }),
-      prisma.property.count({ where }),
+    const [items, total, groups, relisted, zoneGroups] = await Promise.all([
+      tab === 'zone' ? Promise.resolve([]) : prisma.property.findMany({ where, select: SELECT, orderBy, skip: (page - 1) * PAGE, take: PAGE }),
+      tab === 'zone' ? Promise.resolve(0) : prisma.property.count({ where }),
       prisma.property.groupBy({ by: ['exitOutcome'], where: removedWhere, _count: { _all: true }, _avg: { pricePerSqm: true, daysOnMarket: true } }),
       prisma.property.count({ where: relistWhere }),
+      // per zona OMI: quanti venduti e non venduti, e a che prezzo e in quanto tempo
+      tab === 'zone'
+        ? prisma.property.groupBy({
+            by: ['omiZone', 'exitOutcome'],
+            where: { ...removedWhere, omiZone: { not: null }, exitOutcome: { not: null } },
+            _count: { _all: true },
+            _avg: { pricePerSqm: true, daysOnMarket: true },
+          })
+        : Promise.resolve([]),
     ]);
+    const zones = new Map<string, { zone: string; name: string | null; venduti: number; certi: number; invenduti: number; incerti: number; sqmV: number | null; sqmI: number | null; daysV: number | null; daysI: number | null }>();
+    const acc = new Map<string, { sv: number; nv: number; dv: number; si: number; ni: number; di: number }>();
+    for (const r of zoneGroups) {
+      const k = r.omiZone!;
+      const z = zones.get(k) ?? { zone: k, name: getOmiZone(k)?.quartiere || getOmiZone(k)?.name || null, venduti: 0, certi: 0, invenduti: 0, incerti: 0, sqmV: null, sqmI: null, daysV: null, daysI: null };
+      const a = acc.get(k) ?? { sv: 0, nv: 0, dv: 0, si: 0, ni: 0, di: 0 };
+      const cnt = r._count._all;
+      if (r.exitOutcome === 'VENDUTO' || r.exitOutcome === 'PROBABILE_VENDUTO') {
+        z.venduti += cnt;
+        if (r.exitOutcome === 'VENDUTO') z.certi += cnt;
+        a.sv += (r._avg.pricePerSqm ?? 0) * cnt;
+        a.dv += (r._avg.daysOnMarket ?? 0) * cnt;
+        a.nv += cnt;
+      } else if (r.exitOutcome === 'PROBABILE_INVENDUTO') {
+        z.invenduti += cnt;
+        a.si += (r._avg.pricePerSqm ?? 0) * cnt;
+        a.di += (r._avg.daysOnMarket ?? 0) * cnt;
+        a.ni += cnt;
+      } else z.incerti += cnt;
+      zones.set(k, z);
+      acc.set(k, a);
+    }
+    for (const [k, z] of zones) {
+      const a = acc.get(k)!;
+      if (a.nv) [z.sqmV, z.daysV] = [Math.round(a.sv / a.nv), Math.round(a.dv / a.nv)];
+      if (a.ni) [z.sqmI, z.daysI] = [Math.round(a.si / a.ni), Math.round(a.di / a.ni)];
+    }
+    const zoneList = [...zones.values()].sort((a, b) => b.invenduti - a.invenduti || b.venduti - a.venduti);
     const g = (o: string | null) => groups.find((x) => x.exitOutcome === o);
     const sum = (os: (string | null)[]) => os.reduce((a, o) => a + (g(o)?._count._all ?? 0), 0);
     const avg = (os: string[], k: 'pricePerSqm' | 'daysOnMarket') => {
@@ -125,7 +163,8 @@ export async function GET(req: Request) {
       days,
       page,
       pageSize: PAGE,
-      total,
+      total: tab === 'zone' ? zoneList.length : total,
+      ...(tab === 'zone' ? { zones: zoneList } : {}),
       counts: {
         invenduti: sum(['PROBABILE_INVENDUTO']),
         venduti: sum(['VENDUTO', 'PROBABILE_VENDUTO']),
