@@ -42,6 +42,7 @@ interface DashboardData {
     pendingTasksCount: number;
     auctionsCount: number;
     removedCount: number;
+    unsoldCount?: number;
     recallsDue: number;
     privatePhones: number;
   };
@@ -289,7 +290,14 @@ export default function DashboardPage() {
             <StatTile href="/ricerca?view=auctions" icon={Gavel} label="Aste giudiziarie" value={k.auctionsCount} hint="con perizia e avviso" tone="amber" />
             <StatTile href="/ricerca?view=reduced" icon={TrendingDown} label="Ribassati" value={k.priceReducedCount} hint="prezzo sceso" tone="rose" />
             <StatTile href="/ricerca?view=new" icon={Sparkles} label="Nuovi oggi" value={k.newToday} hint="importati da stanotte" tone="sky" />
-            <StatTile href="/prospecting" icon={Undo2} label="Ritirati" value={k.removedCount} hint="tolti dal mercato" tone="violet" />
+            <StatTile
+              href="/ritirati"
+              icon={Undo2}
+              label="Ritirati"
+              value={k.removedCount}
+              hint={k.unsoldCount ? `${k.unsoldCount.toLocaleString('it-IT')} probabilmente non venduti` : 'tolti dal mercato'}
+              tone="violet"
+            />
           </div>
         </section>
 

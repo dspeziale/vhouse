@@ -25,7 +25,8 @@ export async function GET() {
       dealsByPipeline,
     ] = await Promise.all([
       prisma.property.count({ where: { status: { notIn: ['ARCHIVED', 'REMOVED'] } } }),
-      prisma.property.count({ where: { createdAt: { gte: todayStart } } }),
+      // nuovi in vendita/affitto: non i ritirati degli elenchi, che entrano oggi ma sono usciti dal mercato mesi fa
+      prisma.property.count({ where: { createdAt: { gte: todayStart }, status: { notIn: ['ARCHIVED', 'REMOVED'] } } }),
       prisma.property.count({ where: { status: 'PRICE_REDUCED' } }),
       prisma.favorite.count({ where: { userId: session.userId } }),
       prisma.property.count({ where: { status: { notIn: ['ARCHIVED', 'REMOVED'] }, latestScore: { gte: 75 } } }),
@@ -72,9 +73,10 @@ export async function GET() {
     const ACTIVE = { status: { notIn: ['ARCHIVED', 'REMOVED'] as ('ARCHIVED' | 'REMOVED')[] } };
     const endOfToday = new Date();
     endOfToday.setHours(23, 59, 59, 999);
-    const [auctionsCount, removedCount, scored, lastRefresh, recallsDue, splitRows, privatePhones] = await Promise.all([
+    const [auctionsCount, removedCount, unsoldCount, scored, lastRefresh, recallsDue, splitRows, privatePhones] = await Promise.all([
       prisma.property.count({ where: { ...ACTIVE, title: { startsWith: '[ASTA]' } } }),
       prisma.property.count({ where: { status: 'REMOVED' } }),
+      prisma.property.count({ where: { status: 'REMOVED', exitOutcome: 'PROBABILE_INVENDUTO' } }),
       prisma.property.findMany({ where: { ...ACTIVE, latestScore: { not: null } }, select: { latestScore: true } }),
       prisma.refreshRun.findFirst({ where: { status: { in: ['DONE', 'RUNNING'] } }, orderBy: { startedAt: 'desc' } }),
       prisma.contact.count({ where: { nextActivityAt: { lte: endOfToday } } }),
@@ -122,6 +124,7 @@ export async function GET() {
         pendingTasksCount,
         auctionsCount,
         removedCount,
+        unsoldCount,
         recallsDue,
         privatePhones,
       },
