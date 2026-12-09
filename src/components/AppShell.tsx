@@ -58,6 +58,8 @@ const TONES = {
   violet: { dot: 'bg-emerald-400', icon: 'text-emerald-300', active: 'from-emerald-400 to-teal-500 shadow-emerald-500/40', bar: 'bg-emerald-400', soft: 'bg-emerald-400/15 text-emerald-200' },
   amber: { dot: 'bg-amber-400', icon: 'text-amber-300', active: 'from-amber-400 to-orange-500 shadow-amber-500/40', bar: 'bg-amber-400', soft: 'bg-amber-400/15 text-amber-200' },
   rose: { dot: 'bg-rose-400', icon: 'text-rose-300', active: 'from-rose-500 to-pink-500 shadow-rose-500/40', bar: 'bg-rose-400', soft: 'bg-rose-400/15 text-rose-200' },
+  cyan: { dot: 'bg-cyan-400', icon: 'text-cyan-300', active: 'from-cyan-400 to-sky-500 shadow-cyan-500/40', bar: 'bg-cyan-400', soft: 'bg-cyan-400/15 text-cyan-200' },
+  orange: { dot: 'bg-orange-400', icon: 'text-orange-300', active: 'from-orange-400 to-rose-500 shadow-orange-500/40', bar: 'bg-orange-400', soft: 'bg-orange-400/15 text-orange-200' },
   slate: { dot: 'bg-slate-300', icon: 'text-slate-300', active: 'from-slate-500 to-slate-700 shadow-slate-500/40', bar: 'bg-slate-300', soft: 'bg-white/10 text-slate-200' },
 } as const;
 
@@ -70,15 +72,31 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/ricerca', label: 'Ricerca immobili', icon: Search },
       { href: '/cerca', label: 'Cerca a parole', icon: MessageSquareText },
+      { href: '/mappa', label: 'Mappa', icon: MapIcon },
+      { href: '/immobili/da-assegnare', label: 'Da assegnare a zona', icon: MapPinned },
+    ],
+  },
+  {
+    key: 'occasioni',
+    label: 'Occasioni',
+    icon: BadgePercent,
+    tone: 'cyan',
+    items: [
       { href: '/affari', label: 'Affari', icon: BadgePercent },
+      { href: '/opportunita', label: 'Opportunità', icon: Radar },
       { href: '/eredita', label: 'Eredità giacenti', icon: Scale },
       { href: '/npl', label: 'Crediti NPL', icon: Banknote },
-      { href: '/ritirati', label: 'Ritirati: venduti e non', icon: Undo2 },
-      { href: '/ripubblicati', label: 'Ripubblicati', icon: Repeat },
-      { href: '/opportunita', label: 'Opportunità', icon: Radar },
-      { href: '/mappa', label: 'Mappa', icon: MapIcon },
       { href: '/prospecting', label: 'Prospecting', icon: Layers },
-      { href: '/immobili/da-assegnare', label: 'Da assegnare a zona', icon: MapPinned },
+    ],
+  },
+  {
+    key: 'ritirati',
+    label: 'Ritirati',
+    icon: Undo2,
+    tone: 'orange',
+    items: [
+      { href: '/ritirati', label: 'Venduti e non venduti', icon: Undo2 },
+      { href: '/ripubblicati', label: 'Ripubblicati', icon: Repeat },
     ],
   },
   {
