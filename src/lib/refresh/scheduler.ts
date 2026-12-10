@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { getRefreshConfig, markInterruptedRuns, startPropertyRefresh } from './engine';
+import { getRefreshConfig, markInterruptedRuns, startPropertyRefresh, type RefreshResume } from './engine';
 
 /**
  * Pianificazione dell'aggiornamento immobili (ora di Roma, configurabile con REFRESH_TIME / REFRESH_DAYS).
@@ -61,11 +61,28 @@ export function startPropertyRefreshScheduler() {
   if (started) return;
   started = true;
 
-  void markInterruptedRuns().catch((e) => console.error('[PropertyRefresh] cleanup:', e));
+  // un giro interrotto dal riavvio (es. un deploy) riprende dalla fonte a cui era arrivato
+  let pendingResume: RefreshResume | null = null;
+  const cleanup = markInterruptedRuns()
+    .then((r) => {
+      pendingResume = r;
+    })
+    .catch((e) => console.error('[PropertyRefresh] cleanup:', e));
 
   const tick = async () => {
     try {
+      await cleanup;
       const config = getRefreshConfig();
+      if (pendingResume) {
+        const resume: RefreshResume = pendingResume;
+        pendingResume = null;
+        const res = await startPropertyRefresh(resume.trigger, undefined, resume);
+        if (res.started) {
+          console.log(`[PropertyRefresh] giro ripreso dopo il riavvio (${resume.summary.sites.length} fonti già fatte, ${res.runId})`);
+          return;
+        }
+        console.log(`[PropertyRefresh] ripresa non avviata: ${res.reason}`);
+      }
       if (!config.enabled) return;
       const now = new Date();
       const { previous } = getRefreshSchedule(now);

@@ -147,6 +147,22 @@ export interface RefreshSummary {
   hiddenAuctions?: AuctionMatchResult;
 }
 
+/** Punto da cui riprendere un aggiornamento interrotto da un riavvio del server. */
+export interface RefreshResume {
+  /** esecuzione interrotta */
+  fromRunId: string;
+  trigger: 'SCHEDULED' | 'MANUAL';
+  /** inizio del giro originale (serve per la verifica degli annunci non incontrati) */
+  startedAt: string;
+  /** riepilogo parziale: le fonti già scansionate vengono saltate */
+  summary: RefreshSummary;
+  /** riprese già fatte dello stesso giro */
+  resumes: number;
+}
+
+/** Riprese massime dello stesso giro (evita un giro che non finisce mai se il server si riavvia sempre lì). */
+const MAX_RESUMES = 6;
+
 export function isRefreshRunning() {
   return jobs.current?.kind === 'refresh';
 }
@@ -154,7 +170,8 @@ export function isRefreshRunning() {
 /** Avvia l'aggiornamento in background. Restituisce l'id dell'esecuzione o il motivo per cui non è partito. */
 export async function startPropertyRefresh(
   trigger: 'SCHEDULED' | 'MANUAL',
-  userId?: string
+  userId?: string,
+  resume?: RefreshResume
 ): Promise<{ started: true; runId: string } | { started: false; reason: string }> {
   if (jobs.current) {
     return {
@@ -169,9 +186,14 @@ export async function startPropertyRefresh(
 
   const job: CrawlJob = { url: 'aggiornamento periodico', kind: 'refresh', status: 'RUNNING', startedAt: new Date().toISOString() };
   jobs.current = job; // blocca i crawl manuali finché l'aggiornamento è in corso
-  const run = await prisma.refreshRun.create({ data: { trigger, status: 'RUNNING', progress: 'avvio' } });
+  const run = await prisma.refreshRun.create({ data: { trigger, status: 'RUNNING', progress: resume ? 'ripresa dopo il riavvio' : 'avvio' } });
+  if (resume) {
+    await prisma.refreshRun
+      .update({ where: { id: resume.fromRunId }, data: { error: `Server riavviato durante l’esecuzione: ripreso dal punto in cui era` } })
+      .catch(() => undefined);
+  }
 
-  void executeRefresh(run.id, job, config, userId)
+  void executeRefresh(run.id, job, config, userId, resume)
     .then(async (summary) => {
       job.status = 'DONE';
       job.message = `Aggiornamento: ${summary.created} nuovi, ${summary.updated} aggiornati, ${summary.removed} ritirati`;
@@ -208,10 +230,11 @@ async function executeRefresh(
   runId: string,
   job: CrawlJob,
   config: ReturnType<typeof getRefreshConfig>,
-  userId?: string
+  userId?: string,
+  resume?: RefreshResume
 ): Promise<RefreshSummary> {
-  const startedAt = new Date();
-  const summary: RefreshSummary = {
+  const startedAt = resume ? new Date(resume.startedAt) : new Date();
+  const summary: RefreshSummary = resume ? { ...resume.summary, sites: [...(resume.summary.sites || [])] } : {
     sites: [],
     created: 0,
     updated: 0,
@@ -224,6 +247,14 @@ async function executeRefresh(
   };
   const progress = (text: string) =>
     prisma.refreshRun.update({ where: { id: runId }, data: { progress: text } }).catch(() => undefined);
+  // dopo ogni fonte si salva il riepilogo parziale: se il server si riavvia, il giro riprende da lì
+  const checkpoint = () =>
+    prisma.refreshRun
+      .update({
+        where: { id: runId },
+        data: { summary: { ...summary, resume: { startedAt: startedAt.toISOString(), resumes: resume?.resumes ?? 0 } } as unknown as Prisma.InputJsonValue },
+      })
+      .catch(() => undefined);
 
   // destinatario delle notifiche di ribasso: chi l'ha avviato, altrimenti il primo amministratore
   const notifyUserId =
@@ -231,7 +262,7 @@ async function executeRefresh(
   // i ribassi di tutto l'aggiornamento partono in un'unica notifica alla fine
   if (notifyUserId) openDropDigest(notifyUserId);
   try {
-    return await executeRefreshSteps(runId, job, config, summary, progress, startedAt, notifyUserId);
+    return await executeRefreshSteps(runId, job, config, summary, progress, startedAt, notifyUserId, checkpoint);
   } finally {
     if (notifyUserId) await closeDropDigest(notifyUserId).catch((e) => console.error('[refresh] riepilogo ribassi', e));
   }
@@ -244,11 +275,15 @@ async function executeRefreshSteps(
   summary: RefreshSummary,
   progress: (text: string) => Promise<unknown>,
   startedAt: Date,
-  notifyUserId: string | undefined
+  notifyUserId: string | undefined,
+  checkpoint: () => Promise<unknown>
 ): Promise<RefreshSummary> {
+  // fonti già scansionate prima di un riavvio
+  const done = new Set(summary.sites.map((x) => x.url));
 
   // 1. Ri-scansione delle fonti
   for (const [i, seed] of config.seeds.entries()) {
+    if (done.has(seed)) continue;
     job.url = seed;
     await progress(`fonte ${i + 1}/${config.seeds.length}: ${new URL(seed).hostname}`);
     try {
@@ -268,10 +303,12 @@ async function executeRefreshSteps(
     } catch (err) {
       summary.sites.push({ url: seed, created: 0, updated: 0, merged: 0, pages: 0, error: String(err).slice(0, 200) });
     }
+    await checkpoint();
   }
 
   // 1b. Giro dedicato ai terreni
   for (const [i, seed] of config.landSeeds.entries()) {
+    if (done.has(`${seed} (terreni)`)) continue;
     job.url = seed;
     await progress(`terreni ${i + 1}/${config.landSeeds.length}: ${new URL(seed).hostname}`);
     try {
@@ -284,6 +321,7 @@ async function executeRefreshSteps(
     } catch (err) {
       summary.sites.push({ url: `${seed} (terreni)`, created: 0, updated: 0, merged: 0, pages: 0, error: String(err).slice(0, 200) });
     }
+    await checkpoint();
   }
 
   // 1c. Eredità giacenti dalla Gazzetta Ufficiale (numeri nuovi, poi lo storico a blocchi)
@@ -450,10 +488,26 @@ async function executeRefreshSteps(
   return summary;
 }
 
-/** Al riavvio del server le esecuzioni rimaste "RUNNING" sono state interrotte. */
-export async function markInterruptedRuns() {
+/**
+ * Al riavvio del server le esecuzioni rimaste "RUNNING" sono state interrotte.
+ * Restituisce il punto da cui riprendere l'ultima (se iniziata da meno di 24 ore e con almeno una fonte completata).
+ */
+export async function markInterruptedRuns(): Promise<RefreshResume | null> {
+  const last = await prisma.refreshRun.findFirst({ where: { status: 'RUNNING' }, orderBy: { startedAt: 'desc' } });
+  let resume: RefreshResume | null = null;
+  const saved = last?.summary as (RefreshSummary & { resume?: { startedAt: string; resumes?: number } }) | null | undefined;
+  if (last && saved?.resume && Array.isArray(saved.sites)) {
+    const resumes = (saved.resume.resumes ?? 0) + 1;
+    const age = Date.now() - new Date(saved.resume.startedAt).getTime();
+    if (resumes <= MAX_RESUMES && age < 24 * 3600 * 1000) {
+      const { resume: _r, ...summary } = saved;
+      void _r;
+      resume = { fromRunId: last.id, trigger: last.trigger === 'SCHEDULED' ? 'SCHEDULED' : 'MANUAL', startedAt: saved.resume.startedAt, summary, resumes };
+    }
+  }
   await prisma.refreshRun.updateMany({
     where: { status: 'RUNNING' },
     data: { status: 'INTERRUPTED', finishedAt: new Date(), progress: null, error: 'Server riavviato durante l’esecuzione' },
   });
+  return resume;
 }
