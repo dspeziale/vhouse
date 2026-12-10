@@ -49,9 +49,9 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#060D1A]">
+    <div className="flex min-h-screen bg-[var(--page)]">
       {/* Left Hero */}
-      <div className="dark-island relative hidden lg:flex lg:w-[54%] flex-col justify-between p-12 text-white overflow-hidden">
+      <div className="vh-hero relative hidden overflow-hidden text-white lg:m-4 lg:flex lg:w-[54%] lg:flex-col lg:justify-between lg:rounded-[28px] lg:p-12">
         <div className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-teal-500/20 blur-3xl" />
         <div className="pointer-events-none absolute bottom-10 right-10 h-80 w-80 rounded-full bg-sky-500/10 blur-3xl" />
 
@@ -103,7 +103,7 @@ export default function LoginPage() {
       </div>
 
       {/* Right Login Form */}
-      <div className="relative flex-1 flex items-center justify-center p-6 pb-16 bg-[radial-gradient(700px_400px_at_70%_30%,rgba(227,194,122,0.08),transparent)]">
+      <div className="relative flex-1 flex items-center justify-center p-6 pb-16 ">
         <div className="absolute inset-x-0 bottom-0">
           <AppFooter />
         </div>

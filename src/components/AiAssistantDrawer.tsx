@@ -77,7 +77,7 @@ export default function AiAssistantDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-xs" onClick={onClose}>
       <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="relative flex items-center justify-between overflow-hidden bg-[#0B192C] px-5 py-5 text-white">
+        <div className="vh-hero relative flex items-center justify-between overflow-hidden bg-[#0B192C] px-5 py-5 text-white">
           <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-teal-500/30 blur-3xl" />
           <div className="relative flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500 shadow-lg shadow-teal-500/30">

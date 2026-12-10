@@ -20,13 +20,21 @@ export const metadata: Metadata = {
     "Piattaforma privata di intelligence immobiliare, Opportunity Radar, Market Intelligence e CRM per agenti immobiliari a Roma e provincia.",
 };
 
+/** Tema scelto dall'utente (chiaro di default): applicato prima del disegno della pagina, senza lampi. */
+const THEME_SCRIPT = `try{if(localStorage.getItem('vh-theme')==='dark'){var c=document.documentElement.classList;c.remove('theme-light');c.add('theme-dark')}}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="it"
-      className={`theme-dark ${jakarta.variable} ${jetbrains.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`theme-light ${jakarta.variable} ${jetbrains.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#060d1b] text-slate-900">
+      <head>
+        <meta name="theme-color" content="#f4f6f9" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="min-h-full flex flex-col text-slate-900">
         {children}
       </body>
     </html>

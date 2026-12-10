@@ -365,7 +365,7 @@ export function SearchHero({
   natural?: { value: string; onSubmit: (text: string) => void };
 }) {
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 shadow-lg sm:p-6">
+    <div className="vh-hero relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 shadow-lg sm:p-6">
       <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-teal-500/25 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl" />
 

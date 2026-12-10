@@ -319,7 +319,7 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
     >
       <div className="space-y-5">
         {relistMode && (
-          <section className="dark-island relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 text-slate-200 shadow-lg sm:p-6">
+          <section className="vh-hero dark-island relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 text-slate-200 shadow-lg sm:p-6">
             <h2 className="flex items-center gap-2 text-lg font-bold text-white">
               <Repeat className="h-5 w-5 text-amber-300" /> {n(c?.ripubblicati)} immobili ripubblicati
             </h2>
@@ -329,7 +329,7 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
             </p>
           </section>
         )}
-        <section hidden={relistMode} className="dark-island relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 text-slate-200 shadow-lg sm:p-6">
+        <section hidden={relistMode} className="vh-hero dark-island relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 text-slate-200 shadow-lg sm:p-6">
           <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-rose-500/20 blur-3xl" />
           <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div>

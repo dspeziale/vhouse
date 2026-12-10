@@ -70,7 +70,7 @@ export function PageHero({
   children?: ReactNode;
 }) {
   return (
-    <section className="dark-island relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#0f2240] via-[#0a1830] to-[#07101f] p-5 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)] sm:p-6">
+    <section className="vh-hero dark-island relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#0f2240] via-[#0a1830] to-[#07101f] p-5 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)] sm:p-6">
       <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-teal-400/20 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-amber-300/10 blur-3xl" />
       <div className="gold-line pointer-events-none absolute inset-x-10 top-0 h-px opacity-70" />

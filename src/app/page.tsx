@@ -207,7 +207,7 @@ export default function DashboardPage() {
     <AppShell title="Dashboard" subtitle="Panoramica del mercato e delle attività">
       <div className="space-y-8">
         {/* Hero */}
-        <section className="relative overflow-hidden rounded-3xl bg-[#0B192C] p-6 shadow-lg sm:p-8">
+        <section className="vh-hero relative overflow-hidden rounded-3xl bg-[#0B192C] p-6 shadow-lg sm:p-8">
           <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-teal-500/25 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-32 left-1/4 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl" />
           <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">

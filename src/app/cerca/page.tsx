@@ -84,7 +84,7 @@ export default function CercaPage() {
   return (
     <AppShell title="Cerca a parole" subtitle="Scrivi cosa cerchi come lo diresti a un collega">
       <div className="mx-auto max-w-6xl space-y-4">
-        <section className="rounded-3xl bg-[#0B192C] p-5 text-slate-200 shadow-lg">
+        <section className="vh-hero rounded-3xl bg-[#0B192C] p-5 text-slate-200 shadow-lg">
           <h2 className="flex items-center gap-2 text-lg font-bold text-white">
             <MessageSquareText className="h-5 w-5 text-teal-300" /> Cosa stai cercando?
           </h2>

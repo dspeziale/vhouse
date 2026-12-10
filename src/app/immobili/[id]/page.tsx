@@ -416,7 +416,7 @@ function PropertyDetailContent() {
     <AppShell title={title} subtitle={`${place} · ${TYPE_LABEL[property.propertyType] || property.propertyType} · ${property.surfaceSqm} mq`}>
       <div className="space-y-6">
         {/* Hero */}
-        <section className="relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 shadow-lg sm:p-7">
+        <section className="vh-hero relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 shadow-lg sm:p-7">
           <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-teal-500/25 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl" />
 

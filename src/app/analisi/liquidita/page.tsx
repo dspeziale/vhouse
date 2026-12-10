@@ -109,7 +109,7 @@ export default function LiquiditaPage() {
   return (
     <AppShell title="Liquidità delle zone" subtitle="Quanto si vende rispetto a quanto è in vendita, zona per zona">
       <div className="space-y-5">
-        <section className="relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 text-slate-200 shadow-lg sm:p-6">
+        <section className="vh-hero relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 text-slate-200 shadow-lg sm:p-6">
           <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-sky-500/25 blur-3xl" />
           <h2 className="relative flex items-center gap-2 text-lg font-bold text-white">
             <Droplets className="h-5 w-5 text-sky-300" /> Come si legge

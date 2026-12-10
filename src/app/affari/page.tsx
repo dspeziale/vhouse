@@ -95,7 +95,7 @@ export default function AffariPage() {
     <AppShell title="Affari" subtitle="Immobili in vendita sotto il loro valore, con il perché">
       <div className="space-y-5">
         {/* testata: come si decide se è un affare */}
-        <section className="relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 text-slate-200 shadow-lg sm:p-6">
+        <section className="vh-hero relative overflow-hidden rounded-3xl bg-[#0B192C] p-5 text-slate-200 shadow-lg sm:p-6">
           <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-emerald-500/25 blur-3xl" />
           <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div>

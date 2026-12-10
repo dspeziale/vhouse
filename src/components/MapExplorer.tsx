@@ -236,7 +236,9 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
   const [hex, setHex] = useState(() => localStorage.getItem('vhouse.map.hex') === '1');
   const [base, setBase] = useState<Base>(() => {
     const b = localStorage.getItem('vhouse.map.base') as Base;
-    return b && b in BASES ? b : 'scuro';
+    if (b && b in BASES) return b;
+    // senza una scelta salvata: mappa chiara con il tema chiaro, notte con il tema scuro
+    return document.documentElement.classList.contains('theme-dark') ? 'scuro' : 'chiaro';
   });
   const [showOmi, setShowOmi] = useState(() => localStorage.getItem('vhouse.mapOmi') === '1');
   const [omiInfo, setOmiInfo] = useState('');
@@ -530,7 +532,7 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
 
       <div className="dark-island pointer-events-none absolute inset-0 z-[1000] text-slate-100">
         {/* ricerca, viste e filtri attivi */}
-        <div className="absolute left-3 top-3 flex max-w-[min(640px,calc(100%-1.5rem))] flex-col gap-2">
+        <div className="absolute left-3 top-[60px] flex max-w-[min(640px,calc(100%-1.5rem))] flex-col gap-2 xl:top-3">
           <div className={`${glass} p-2`}>
             <div className="flex items-center gap-2">
               <button
@@ -610,7 +612,7 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
         </div>
 
         {/* strumenti in alto a destra */}
-        <div className={`absolute right-3 top-3 flex items-center gap-1 p-1 ${glass}`}>
+        <div className={`vh-scroll absolute left-3 right-3 top-3 flex items-center gap-1 overflow-x-auto p-1 sm:left-auto ${glass}`}>
           <div className="flex rounded-xl bg-white/5 p-0.5">
             {(Object.keys(BASES) as Base[]).map((b) => (
               <button
