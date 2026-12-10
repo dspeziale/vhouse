@@ -196,6 +196,28 @@ export default function AppShell({
     void fetch('/api/audit/view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: pathname }), keepalive: true }).catch(() => undefined);
   }, [pathname]);
   const [user, setUser] = useState<{ name: string; email: string; role: string } | null>(null);
+  // utenti collegati: segnale di presenza ogni minuto, solo con la scheda visibile
+  const [online, setOnline] = useState<{ count: number; users: { name: string; me: boolean }[] } | null>(null);
+  useEffect(() => {
+    let stop = false;
+    const ping = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetch('/api/presence', { method: 'POST' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!stop && d && typeof d.count === 'number') setOnline(d);
+        })
+        .catch(() => undefined);
+    };
+    ping();
+    const t = window.setInterval(ping, 60_000);
+    document.addEventListener('visibilitychange', ping);
+    return () => {
+      stop = true;
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', ping);
+    };
+  }, []);
   // gruppi aperti/chiusi e barra ridotta a icone: ricordati nel browser
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [compact, setCompact] = useState(false);
@@ -422,9 +444,35 @@ export default function AppShell({
           })}
         </nav>
 
-        {/* piede della barra: versione */}
-        <div className={`relative border-t border-white/[0.06] px-4 py-2.5 text-[10px] text-slate-500 ${compact ? 'lg:text-center lg:px-1' : ''}`}>
-          v{process.env.NEXT_PUBLIC_APP_VERSION || ''}
+        {/* piede della barra: versione e utenti collegati */}
+        <div
+          className={`relative flex items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-2.5 text-[10px] text-slate-500 ${
+            compact ? 'lg:flex-col lg:justify-center lg:px-1' : ''
+          }`}
+        >
+          <span>v{process.env.NEXT_PUBLIC_APP_VERSION || ''}</span>
+          {online && (
+            <span
+              className="group relative inline-flex cursor-default items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 font-bold text-emerald-300"
+            >
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              </span>
+              <span className="tabular-nums">{online.count}</span>
+              <span className={compact ? 'lg:hidden' : ''}>{online.count === 1 ? 'collegato' : 'collegati'}</span>
+              <span className="pointer-events-none absolute bottom-full right-0 z-50 mb-2 hidden min-w-40 rounded-xl border border-white/10 bg-[#0a1830] p-2 text-left text-[11px] font-medium text-slate-200 shadow-xl group-hover:block">
+                <span className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-slate-400">Collegati adesso</span>
+                {online.users.map((u, i) => (
+                  <span key={i} className="flex items-center gap-1.5 py-0.5">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                    {u.name}
+                    {u.me && <span className="text-slate-500">(tu)</span>}
+                  </span>
+                ))}
+              </span>
+            </span>
+          )}
         </div>
       </aside>
 
