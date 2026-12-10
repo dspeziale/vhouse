@@ -341,9 +341,9 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, geocode, emailAlerts, days, regions, includeNoPhone, auctionText, emailInbox } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, geocode, emailAlerts, days, regions, includeNoPhone, auctionText, emailInbox, mailbox } = await req.json().catch(() => ({ match: false }));
     // elenco delle email in casella (solo intestazioni e allegati): risposta immediata
-    if (emailInbox) return NextResponse.json({ inbox: await inboxReport(Math.min(Math.max(Number(days) || 14, 1), 90)) });
+    if (emailInbox) return NextResponse.json({ inbox: await inboxReport(Math.min(Math.max(Number(days) || 14, 1), 90), typeof mailbox === 'string' ? mailbox : 'INBOX') });
     if (state.__maintenanceJob?.status === 'RUNNING') {
       return NextResponse.json({ error: 'Manutenzione già in corso', job: state.__maintenanceJob }, { status: 409 });
     }

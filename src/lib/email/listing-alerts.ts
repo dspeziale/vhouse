@@ -249,9 +249,12 @@ export async function importListingAlerts(days = LOOKBACK_DAYS): Promise<AlertsR
   const items = new Map<string, NormalizedPropertyInput>();
   /** email di Immobiliare.it lette con annunci: dopo l'import vanno nel cestino di Gmail */
   const readUids: number[] = [];
+  let box = 'INBOX';
   await client.connect();
   try {
-    const lock = await client.getMailboxLock('INBOX');
+    // tutta la posta, non solo la Posta in arrivo: i filtri di Gmail possono archiviare o etichettare gli avvisi
+    box = await allMailPath(client);
+    const lock = await client.getMailboxLock(box);
     try {
       const since = new Date(Date.now() - days * 86400000);
       for (const portal of PORTALS) {
@@ -315,7 +318,7 @@ export async function importListingAlerts(days = LOOKBACK_DAYS): Promise<AlertsR
   }
   // import riuscito: le email di Immobiliare.it già caricate vengono cancellate dall'account Gmail (cestino)
   if (readUids.length) {
-    out.deleted = await trashEmails(cred, readUids).catch((err) => {
+    out.deleted = await trashEmails(cred, readUids, box).catch((err) => {
       console.error('[Avvisi email] email non cancellate:', err instanceof Error ? err.message : err);
       return 0;
     });
@@ -323,15 +326,21 @@ export async function importListingAlerts(days = LOOKBACK_DAYS): Promise<AlertsR
   return out;
 }
 
+/** Cartella "Tutti i messaggi" di Gmail (special-use \\All); se manca, la Posta in arrivo. */
+async function allMailPath(client: ImapFlow): Promise<string> {
+  const boxes = await client.list();
+  return boxes.find((b) => b.specialUse === '\\All')?.path || 'INBOX';
+}
+
 /** Sposta le email nel cestino di Gmail (cartella con special-use \Trash, es. "[Gmail]/Cestino"). */
-async function trashEmails(cred: { user: string; pass: string }, uids: number[]): Promise<number> {
+async function trashEmails(cred: { user: string; pass: string }, uids: number[], box = 'INBOX'): Promise<number> {
   const client = new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: cred, logger: false });
   await client.connect();
   try {
     const boxes = await client.list();
     const trash = boxes.find((b) => b.specialUse === '\\Trash')?.path;
     if (!trash) throw new Error('cartella Cestino non trovata');
-    const lock = await client.getMailboxLock('INBOX');
+    const lock = await client.getMailboxLock(box);
     try {
       const res = await client.messageMove(uids, trash, { uid: true });
       return res ? (res.uidMap?.size ?? uids.length) : 0;
@@ -374,6 +383,8 @@ export interface InboxEntry {
   attachments: { name: string; size: number; type: string }[];
   /** mittente gestito (avvisi dei portali) */
   handled: boolean;
+  /** etichette Gmail (cartelle) dell'email */
+  labels?: string[];
   /** per le email dei portali: perché vengono lette o no */
   parse?: { html: boolean; blocks: number; listings: number; withId: number; hosts: Record<string, number>; paths: string[] };
 }
@@ -382,18 +393,21 @@ export interface InboxEntry {
  * Elenco delle email nella casella (ultimi giorni), per capire cosa arriva e non viene letto:
  * solo intestazioni e nomi degli allegati, niente testi.
  */
-export async function inboxReport(days = 14): Promise<InboxEntry[]> {
+export async function inboxReport(days = 14, mailbox = 'INBOX'): Promise<InboxEntry[]> {
   const cred = credentials();
   if (!cred) throw new Error('Casella email non configurata (IMAP_USER / IMAP_PASSWORD)');
   const client = new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: cred, logger: false });
   const out: InboxEntry[] = [];
   await client.connect();
   try {
-    const lock = await client.getMailboxLock('INBOX');
+    // 'ALL' = tutta la posta (cartella speciale \\All di Gmail), con le etichette di ogni email
+    let box = mailbox;
+    if (mailbox === 'ALL') box = await allMailPath(client);
+    const lock = await client.getMailboxLock(box);
     try {
       const uids = await client.search({ since: new Date(Date.now() - days * 86400000) }, { uid: true });
       if (uids && uids.length) {
-        for await (const msg of client.fetch(uids.slice(-150), { envelope: true, bodyStructure: true, source: true }, { uid: true })) {
+        for await (const msg of client.fetch(uids.slice(-150), { envelope: true, bodyStructure: true, source: true, labels: true }, { uid: true })) {
           const from = msg.envelope?.from?.[0]?.address || '';
           const attachments: InboxEntry['attachments'] = [];
           const walk = (n: unknown) => {
@@ -429,6 +443,7 @@ export async function inboxReport(days = 14): Promise<InboxEntry[]> {
             attachments,
             handled: Boolean(portal),
             ...(parse ? { parse } : {}),
+            ...(msg.labels?.size ? { labels: [...msg.labels] } : {}),
           });
         }
       }
