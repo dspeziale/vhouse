@@ -366,3 +366,56 @@ export function startListingAlertsScheduler() {
   setTimeout(tick, 60_000);
   setInterval(tick, 15 * 60 * 1000);
 }
+
+export interface InboxEntry {
+  date: string | null;
+  from: string;
+  subject: string;
+  attachments: { name: string; size: number; type: string }[];
+  /** mittente gestito (avvisi dei portali) */
+  handled: boolean;
+}
+
+/**
+ * Elenco delle email nella casella (ultimi giorni), per capire cosa arriva e non viene letto:
+ * solo intestazioni e nomi degli allegati, niente testi.
+ */
+export async function inboxReport(days = 14): Promise<InboxEntry[]> {
+  const cred = credentials();
+  if (!cred) throw new Error('Casella email non configurata (IMAP_USER / IMAP_PASSWORD)');
+  const client = new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: cred, logger: false });
+  const out: InboxEntry[] = [];
+  await client.connect();
+  try {
+    const lock = await client.getMailboxLock('INBOX');
+    try {
+      const uids = await client.search({ since: new Date(Date.now() - days * 86400000) }, { uid: true });
+      if (uids && uids.length) {
+        for await (const msg of client.fetch(uids.slice(-300), { envelope: true, bodyStructure: true }, { uid: true })) {
+          const from = msg.envelope?.from?.[0]?.address || '';
+          const attachments: InboxEntry['attachments'] = [];
+          const walk = (n: unknown) => {
+            const node = n as { disposition?: string; dispositionParameters?: { filename?: string }; parameters?: { name?: string }; size?: number; type?: string; childNodes?: unknown[] } | undefined;
+            if (!node) return;
+            const name = node.dispositionParameters?.filename || node.parameters?.name;
+            if (name && (node.disposition === 'attachment' || node.disposition === 'inline' || !node.childNodes)) attachments.push({ name, size: node.size || 0, type: node.type || '' });
+            for (const c of node.childNodes || []) walk(c);
+          };
+          walk(msg.bodyStructure);
+          out.push({
+            date: msg.envelope?.date ? new Date(msg.envelope.date).toISOString() : null,
+            from,
+            subject: msg.envelope?.subject || '',
+            attachments,
+            handled: PORTALS.some((p) => from.toLowerCase().endsWith(p.from)),
+          });
+        }
+      }
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await client.logout().catch(() => undefined);
+  }
+  return out.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+}

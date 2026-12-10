@@ -7,6 +7,7 @@ import { italiaOmiBand } from '@/lib/geo/omi-italia';
 import { statusFromLabels, type ListingExtras } from '@/lib/connectors/listing-extras';
 import type { ExitOutcome, ExitReason } from '@/lib/exit-labels';
 import { rentIndex, rentSqmFor, type RentIndex } from '@/lib/str-potential';
+import { concordatoBand, omiRentBand } from '@/lib/rent-reference';
 
 /**
  * Esito degli immobili in vendita usciti dal mercato (idea di Vito, 09/12/2026):
@@ -94,27 +95,65 @@ export function classifyRentExit(p: Row, c: Ctx): { outcome: ExitOutcome; score:
   const dropPct = first > p.price ? ((first - p.price) / first) * 100 : 0;
   const labels = (p.listingExtras as ListingExtras | null)?.labels;
   const labelStatus = statusFromLabels(labels);
-  const ref = RESIDENTIAL.has(p.propertyType) && p.surfaceSqm >= 15 ? rentSqmFor(p, c.rent) : null;
+  const resid = RESIDENTIAL.has(p.propertyType) && p.surfaceSqm >= 15;
   const sqm = p.surfaceSqm > 0 ? p.price / p.surfaceSqm : 0;
-  const gap = ref && sqm > 0 ? (sqm / ref.sqm - 1) * 100 : null;
   const eur1 = (n: number) => `€${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })}`;
+  const roma = p.comune.trim().toLowerCase() === 'roma';
+  // riferimenti in ordine d'importanza: OMI per tipo, media degli annunci della zona, canone concordato
+  const omi = resid && roma ? omiRentBand(p.omiZone, p.propertyType, p.condition) : null;
+  const zoneAsk = resid && roma && p.omiZone ? c.rent.byZone.get(p.omiZone) : undefined;
+  const market = zoneAsk ? { sqm: zoneAsk.sqm, source: `${zoneAsk.n} annunci in affitto della zona OMI ${p.omiZone}` } : resid && !roma ? rentSqmFor(p, c.rent) : null;
+  const conc = resid && roma ? concordatoBand(p.omiZone) : null;
 
   let score = 50;
-  // 1. canone contro gli affitti della zona
-  if (gap === null) add(0, 'Manca un affitto di riferimento per la zona o per questo tipo di immobile: il canone non si può giudicare.');
-  else if (gap < -40) add(0, `Canone molto sotto la zona (${pct(gap)}): spesso è una stanza, un posto letto o metri quadri sbagliati, quindi non dice se si è affittato.`);
-  else if (gap <= 0) {
-    score += 25;
-    add(1, `Canone in linea o sotto la zona: ${eur1(sqm)}/m² al mese contro ${eur1(ref!.sqm)}/m² (${pct(gap)}), da ${ref!.source}.`);
-  } else if (gap <= 12) {
-    score += 10;
-    add(1, `Canone poco sopra la zona (${pct(gap)}): si affitta comunque.`);
-  } else if (gap <= 30) {
-    score -= 15;
-    add(-1, `Canone sopra il mercato: ${eur1(sqm)}/m² contro ${eur1(ref!.sqm)}/m² (${pct(gap)}).`);
-  } else {
-    score -= 30;
-    add(-1, `Canone fuori mercato: ${eur1(sqm)}/m² contro ${eur1(ref!.sqm)}/m² (${pct(gap)}). Difficile che si sia affittato a questa cifra.`);
+  if (!sqm || (!omi && !market)) add(0, 'Manca un affitto di riferimento per la zona o per questo tipo di immobile: il canone non si può giudicare.');
+  else if ((omi && sqm < omi.min * 0.55) || (!omi && market && sqm < market.sqm * 0.6))
+    add(0, `Canone molto basso per la zona (${eur1(sqm)}/m² al mese): spesso è una stanza, un posto letto o metri quadri sbagliati, quindi non dice se si è affittato.`);
+  else {
+    // 1. forchetta OMI di locazione: il riferimento principale
+    if (omi) {
+      const over = (sqm / omi.max - 1) * 100;
+      const where = `${eur1(sqm)}/m² al mese, forchetta OMI ${omi.tipo ? `${omi.tipo.toLowerCase()} ` : ''}${eur1(omi.min)}–${eur1(omi.max)}`;
+      if (sqm <= omi.min) {
+        score += 22;
+        add(1, `Canone al minimo della quotazione OMI o sotto: ${where}.`);
+      } else if (sqm <= omi.max) {
+        score += 18;
+        add(1, `Canone dentro la quotazione OMI della zona: ${where}.`);
+      } else if (over <= 15) {
+        add(0, `Canone poco sopra il massimo OMI (${pct(over)}): ${where}.`);
+      } else if (over <= 35) {
+        score -= 15;
+        add(-1, `Canone sopra il massimo OMI (${pct(over)}): ${where}.`);
+      } else {
+        score -= 28;
+        add(-1, `Canone fuori mercato, ${pct(over)} sopra il massimo OMI: ${where}. Difficile che si sia affittato a questa cifra.`);
+      }
+    }
+    // 2. media dei canoni richiesti nella zona
+    if (market) {
+      const gap = (sqm / market.sqm - 1) * 100;
+      const w = omi ? 1 : 2; // senza OMI pesa il doppio
+      if (gap <= 0) {
+        score += 6 * w;
+        add(1, `Sotto o in linea con i canoni richiesti in zona: ${eur1(market.sqm)}/m² di media (${pct(gap)}), da ${market.source}.`);
+      } else if (gap <= 12) add(0, `Poco sopra i canoni richiesti in zona (${pct(gap)} su ${eur1(market.sqm)}/m²).`);
+      else if (gap <= 30) {
+        score -= 6 * w;
+        add(-1, `Sopra i canoni richiesti in zona: ${pct(gap)} su ${eur1(market.sqm)}/m² di media.`);
+      } else {
+        score -= 10 * w;
+        add(-1, `Molto sopra i canoni richiesti in zona: ${pct(gap)} su ${eur1(market.sqm)}/m² di media.`);
+      }
+    }
+    // 3. canone concordato (accordo territoriale di Roma, maggiorato)
+    if (conc) {
+      const range = `${eur1(conc.min)}–${eur1(conc.max)}/m²${conc.maggiorazionePct ? ` con la maggiorazione del ${String(conc.maggiorazionePct).replace('.', ',')}%` : ''}`;
+      if (sqm <= conc.max) {
+        score += 5;
+        add(1, `Rientra nel canone concordato della zona (${range}): con la cedolare al 10% conviene al proprietario e si affitta più facilmente.`);
+      } else add(0, `Sopra il canone concordato della zona (${range}): niente cedolare al 10%.`);
+    }
   }
   // 2. tempo online: gli affitti si chiudono in fretta
   if (days < 5) add(0, `Ritirato dopo ${days} giorni: può essere affittato subito come una ripubblicazione.`);
@@ -130,8 +169,9 @@ export function classifyRentExit(p: Row, c: Ctx): { outcome: ExitOutcome; score:
     add(-1, `Rimasto online più di 6 mesi (${days} giorni): a quel canone non lo voleva nessuno.`);
   }
   // 3. ribassi
+  const fair = omi ? sqm <= omi.max * 1.05 : market ? sqm <= market.sqm * 1.05 : false;
   if (dropPct >= 5) {
-    if (gap !== null && gap <= 5) {
+    if (fair) {
       score += 5;
       add(1, `Canone ribassato del ${Math.round(dropPct)}% (da ${eur(first)}) fino a un livello giusto.`);
     } else {
