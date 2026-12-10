@@ -24,13 +24,24 @@ interface Portal {
   from: string;
   /** link a un annuncio, anche dentro un link di tracciamento già decodificato */
   listing: RegExp;
-  url: (id: string) => string;
+  /** indirizzo dell'annuncio dal codice (match = link trovato nell'email) */
+  url: (id: string, match?: string) => string;
+  /** email che riportano annunci di altri portali (es. RadarCase): si cercano anche i loro link */
+  alsoPortals?: boolean;
 }
 
 const PORTALS: Portal[] = [
   { name: 'immobiliare', from: 'immobiliare.it', listing: /immobiliare\.it\/annunci\/(\d{5,})/, url: (id) => `https://www.immobiliare.it/annunci/${id}/` },
   { name: 'idealista', from: 'idealista.it', listing: /idealista\.it\/immobile\/(\d{5,})/, url: (id) => `https://www.idealista.it/immobile/${id}/` },
   { name: 'casa.it', from: 'casa.it', listing: /casa\.it\/immobili\/(\d{5,})/, url: (id) => `https://www.casa.it/immobili/${id}/` },
+  // avvisi di RadarCase (aggregatore): link a una sua scheda con un codice numerico o esadecimale nel percorso
+  {
+    name: 'radarcase',
+    from: 'radarcase.it',
+    listing: /radarcase\.it\/(?!(?:portale\/?(?=[\s"'<>?#]|$)|login|account|profilo|unsubscribe|disiscriviti|privacy|termini)\b)[^\s"'<>?#]*?\/(?:[\w-]*?-)??([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|\d{4,}|[a-f0-9]{20,})(?=[\/\s"'<>?#]|$)/i,
+    url: (id, match) => (match ? `https://${match.replace(/^https?:\/\//, '')}` : `https://www.radarcase.it/`),
+    alsoPortals: true,
+  },
 ];
 
 /** Giorni di posta riletti a ogni giro: gli annunci già importati vengono solo aggiornati. */
@@ -124,22 +135,22 @@ export function listingsFromEmail(html: string, portal: Portal): AlertListing[] 
       .filter((a) => a.href && /€/.test(a.text));
   }
   const anchors = [...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["']/gi)];
-  const firsts: { id: string; index: number }[] = [];
+  const firsts: { id: string; url: string; index: number }[] = [];
   const seen = new Set<string>();
   for (const a of anchors) {
     const m = portal.listing.exec(unwrap(a[1]));
     if (!m || seen.has(m[1])) continue;
     seen.add(m[1]);
-    firsts.push({ id: m[1], index: a.index ?? 0 });
+    firsts.push({ id: m[1], url: portal.url(m[1], m[0]), index: a.index ?? 0 });
   }
   return firsts.map((f, i) => {
     const block = html.slice(f.index, firsts[i + 1]?.index ?? Math.min(html.length, f.index + 6000));
-    return { portal: portal.name, id: f.id, url: portal.url(f.id), text: blockText(block) };
+    return { portal: portal.name, id: f.id, url: f.url, text: blockText(block) };
   });
 }
 
 /** Domini dei redirect di tracciamento delle email dei portali (si legge solo la destinazione, senza aprirla). */
-const TRACKING_HOSTS = /^https:\/\/(clicks\.immobiliare\.it|[\w.-]*go\.link|links?\.[\w-]+\.(it|com))\//i;
+const TRACKING_HOSTS = /^https:\/\/(clicks\.immobiliare\.it|[\w.-]*\.ct\.sendgrid\.net|[\w.-]*list-manage\.com|[\w.-]*\.r\.(?:sendibt\d|brevo)\.\w+|[\w.-]*mailgun\.\w+|click\.[\w.-]+|[\w.-]*go\.link|links?\.[\w-]+\.(it|com))\//i;
 
 /**
  * Come cliccare "Vedi dettagli": si segue il solo redirect di tracciamento e si legge l'indirizzo dell'annuncio
@@ -163,7 +174,7 @@ export async function resolveListingIds(list: AlertListing[], portal: Portal): P
     const m = portal.listing.exec(unwrap(url));
     if (m) {
       a.id = m[1];
-      a.url = portal.url(m[1]);
+      a.url = portal.url(m[1], m[0]);
     }
   }
 }
@@ -264,9 +275,19 @@ export async function importListingAlerts(days = LOOKBACK_DAYS): Promise<AlertsR
           if (!msg.source) continue;
           const mail = await simpleParser(msg.source);
           if (!mail.html) continue;
-          const found = listingsFromEmail(mail.html, portal);
+          let found = listingsFromEmail(mail.html, portal);
+          // RadarCase: se l'email porta i link agli annunci dei portali, si usano quelli (stesso codice degli altri avvisi)
+          if (!found.length && portal.alsoPortals) {
+            for (const other of PORTALS.filter((x) => !x.alsoPortals)) {
+              const f = listingsFromEmail(mail.html, other);
+              if (f.length) {
+                found = f;
+                break;
+              }
+            }
+          }
           if (!found.length) continue;
-          await resolveListingIds(found, portal);
+          await resolveListingIds(found, PORTALS.find((x) => x.name === found[0].portal) || portal);
           out.emails++;
           if (portal.name === 'immobiliare') readUids.push(msg.uid);
           for (const a of found) {
