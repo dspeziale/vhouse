@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 
-export const dynamic = 'force-dynamic';
-
 /**
  * Utenti collegati: ogni scheda aperta segnala la presenza ogni minuto; è "collegato" chi si è fatto
  * sentire negli ultimi 2 minuti. Tenuto in memoria (un solo container): dopo un riavvio si ripopola
