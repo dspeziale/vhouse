@@ -5,6 +5,7 @@ import { valueProperty } from '@/lib/valuation';
 import { assessBait, baitContextFor } from '@/lib/bait';
 import { zoneLiquidity } from '@/lib/liquidity';
 import { strPotential } from '@/lib/str-potential';
+import { rentReference } from '@/lib/rent-reference';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
@@ -72,7 +73,9 @@ export async function GET(
     const liquidity = property.omiZone ? ((await zoneLiquidity().catch(() => null))?.get(property.omiZone) ?? null) : null;
     // adatto a B&B / affitto breve? (stima a regole)
     const str = await strPotential(property).catch(() => null);
-    return NextResponse.json({ property, comparables, valuation, bait, liquidity, str });
+    // canone di riferimento (concordato, OMI di locazione, annunci della zona)
+    const rent = await rentReference(property).catch(() => null);
+    return NextResponse.json({ property, comparables, valuation, bait, liquidity, str, rent });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

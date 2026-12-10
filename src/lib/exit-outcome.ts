@@ -99,41 +99,51 @@ export function classifyRentExit(p: Row, c: Ctx): { outcome: ExitOutcome; score:
   const sqm = p.surfaceSqm > 0 ? p.price / p.surfaceSqm : 0;
   const eur1 = (n: number) => `€${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })}`;
   const roma = p.comune.trim().toLowerCase() === 'roma';
-  // riferimenti in ordine d'importanza: OMI per tipo, media degli annunci della zona, canone concordato
+  // riferimenti in ordine d'importanza: canone concordato, OMI per tipo, media degli annunci della zona
   const omi = resid && roma ? omiRentBand(p.omiZone, p.propertyType, p.condition) : null;
   const zoneAsk = resid && roma && p.omiZone ? c.rent.byZone.get(p.omiZone) : undefined;
   const market = zoneAsk ? { sqm: zoneAsk.sqm, source: `${zoneAsk.n} annunci in affitto della zona OMI ${p.omiZone}` } : resid && !roma ? rentSqmFor(p, c.rent) : null;
   const conc = resid && roma ? concordatoBand(p.omiZone) : null;
 
   let score = 50;
-  if (!sqm || (!omi && !market)) add(0, 'Manca un affitto di riferimento per la zona o per questo tipo di immobile: il canone non si può giudicare.');
-  else if ((omi && sqm < omi.min * 0.55) || (!omi && market && sqm < market.sqm * 0.6))
+  if (!sqm || (!conc && !omi && !market)) add(0, 'Manca un affitto di riferimento per la zona o per questo tipo di immobile: il canone non si può giudicare.');
+  else if ((conc && sqm < conc.min * 0.6) || (!conc && omi && sqm < omi.min * 0.55) || (!conc && !omi && market && sqm < market.sqm * 0.6))
     add(0, `Canone molto basso per la zona (${eur1(sqm)}/m² al mese): spesso è una stanza, un posto letto o metri quadri sbagliati, quindi non dice se si è affittato.`);
   else {
-    // 1. forchetta OMI di locazione: il riferimento principale
-    if (omi) {
-      const over = (sqm / omi.max - 1) * 100;
-      const where = `${eur1(sqm)}/m² al mese, forchetta OMI ${omi.tipo ? `${omi.tipo.toLowerCase()} ` : ''}${eur1(omi.min)}–${eur1(omi.max)}`;
-      if (sqm <= omi.min) {
+    // 1. canone concordato (accordo territoriale di Roma, maggiorato): il riferimento principale, cedolare al 10%
+    if (conc) {
+      const over = (sqm / conc.max - 1) * 100;
+      const range = `${eur1(conc.min)}–${eur1(conc.max)}/m² al mese${conc.adiacente ? ` (zona attigua ${conc.zone})` : ''}${conc.maggiorazionePct ? `, con il +${String(conc.maggiorazionePct).replace('.', ',')}%` : ''}`;
+      if (sqm <= conc.max) {
         score += 22;
-        add(1, `Canone al minimo della quotazione OMI o sotto: ${where}.`);
-      } else if (sqm <= omi.max) {
-        score += 18;
-        add(1, `Canone dentro la quotazione OMI della zona: ${where}.`);
-      } else if (over <= 15) {
-        add(0, `Canone poco sopra il massimo OMI (${pct(over)}): ${where}.`);
-      } else if (over <= 35) {
-        score -= 15;
-        add(-1, `Canone sopra il massimo OMI (${pct(over)}): ${where}.`);
-      } else {
-        score -= 28;
-        add(-1, `Canone fuori mercato, ${pct(over)} sopra il massimo OMI: ${where}. Difficile che si sia affittato a questa cifra.`);
+        add(1, sqm < conc.min ? `Canone sotto il minimo del concordato della zona (${eur1(sqm)}/m²; ${range}): conveniente, si affitta in fretta.` : `Canone dentro il concordato della zona (${eur1(sqm)}/m²; ${range}): con la cedolare al 10% conviene al proprietario e si affitta.`);
+      } else if (over <= 15) add(0, `Canone poco sopra il massimo del concordato (${pct(over)}; ${range}): niente cedolare al 10%.`);
+      else {
+        score -= over <= 35 ? 12 : 20;
+        add(-1, `Canone sopra il massimo del concordato (${pct(over)}; ${range}): fuori dalla cedolare al 10%.`);
       }
     }
-    // 2. media dei canoni richiesti nella zona
+    // 2. quotazione OMI di locazione per il tipo di abitazione
+    if (omi) {
+      const over = (sqm / omi.max - 1) * 100;
+      const where = `forchetta OMI ${omi.tipo ? `${omi.tipo.toLowerCase()} ` : ''}${eur1(omi.min)}–${eur1(omi.max)}/m²`;
+      const w = conc ? 1 : 1.5;
+      if (sqm <= omi.max) {
+        score += Math.round(12 * w);
+        add(1, `Dentro la quotazione OMI di locazione: ${eur1(sqm)}/m², ${where}.`);
+      } else if (over <= 15) add(0, `Poco sopra il massimo OMI (${pct(over)}): ${where}.`);
+      else if (over <= 35) {
+        score -= Math.round(10 * w);
+        add(-1, `Sopra il massimo OMI (${pct(over)}): ${where}.`);
+      } else {
+        score -= Math.round(18 * w);
+        add(-1, `Fuori mercato, ${pct(over)} sopra il massimo OMI: ${where}. Difficile che si sia affittato a questa cifra.`);
+      }
+    }
+    // 3. media dei canoni richiesti nella zona
     if (market) {
       const gap = (sqm / market.sqm - 1) * 100;
-      const w = omi ? 1 : 2; // senza OMI pesa il doppio
+      const w = conc || omi ? 1 : 2;
       if (gap <= 0) {
         score += 6 * w;
         add(1, `Sotto o in linea con i canoni richiesti in zona: ${eur1(market.sqm)}/m² di media (${pct(gap)}), da ${market.source}.`);
@@ -145,14 +155,6 @@ export function classifyRentExit(p: Row, c: Ctx): { outcome: ExitOutcome; score:
         score -= 10 * w;
         add(-1, `Molto sopra i canoni richiesti in zona: ${pct(gap)} su ${eur1(market.sqm)}/m² di media.`);
       }
-    }
-    // 3. canone concordato (accordo territoriale di Roma, maggiorato)
-    if (conc) {
-      const range = `${eur1(conc.min)}–${eur1(conc.max)}/m²${conc.maggiorazionePct ? ` con la maggiorazione del ${String(conc.maggiorazionePct).replace('.', ',')}%` : ''}`;
-      if (sqm <= conc.max) {
-        score += 5;
-        add(1, `Rientra nel canone concordato della zona (${range}): con la cedolare al 10% conviene al proprietario e si affitta più facilmente.`);
-      } else add(0, `Sopra il canone concordato della zona (${range}): niente cedolare al 10%.`);
     }
   }
   // 2. tempo online: gli affitti si chiudono in fretta
@@ -169,7 +171,7 @@ export function classifyRentExit(p: Row, c: Ctx): { outcome: ExitOutcome; score:
     add(-1, `Rimasto online più di 6 mesi (${days} giorni): a quel canone non lo voleva nessuno.`);
   }
   // 3. ribassi
-  const fair = omi ? sqm <= omi.max * 1.05 : market ? sqm <= market.sqm * 1.05 : false;
+  const fair = conc ? sqm <= conc.max * 1.05 : omi ? sqm <= omi.max * 1.05 : market ? sqm <= market.sqm * 1.05 : false;
   if (dropPct >= 5) {
     if (fair) {
       score += 5;

@@ -12,6 +12,8 @@ import PropertyNav from '@/components/PropertyNav';
 import ValuationStrip from '@/components/ValuationStrip';
 import StrCard from '@/components/StrCard';
 import ExitOutcomeCard from '@/components/ExitOutcomeCard';
+import RentReferenceCard from '@/components/RentReferenceCard';
+import type { RentReference } from '@/lib/rent-reference';
 import type { ExitOutcome, ExitReason } from '@/lib/exit-labels';
 import { STR_VERDICT, type StrPotential } from '@/lib/str-labels';
 import SendPropertyEmail from '@/components/SendPropertyEmail';
@@ -299,6 +301,7 @@ function PropertyDetailContent() {
   const [bait, setBait] = useState<BaitRisk | null>(null);
   const [liquidity, setLiquidity] = useState<ZoneLiquidity | null>(null);
   const [str, setStr] = useState<StrPotential | null>(null);
+  const [rent, setRent] = useState<RentReference | null>(null);
   const [zoneOpen, setZoneOpen] = useState(false);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
@@ -319,6 +322,7 @@ function PropertyDetailContent() {
           setBait(data.bait || null);
           setLiquidity(data.liquidity || null);
           setStr(data.str || null);
+          setRent(data.rent || null);
           setNotes(data.property?.privateNotes || '');
         }
         setLoading(false);
@@ -714,6 +718,8 @@ function PropertyDetailContent() {
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Colonna principale */}
           <div className="min-w-0 space-y-6">
+            {/* affitti: il canone di riferimento prima di tutto (concordato, OMI, annunci) */}
+            {rent && property.contractType === 'AFFITTO' && <RentReferenceCard rent={rent} contractType={property.contractType} />}
             {property.status === 'REMOVED' && property.exitOutcome && (
               <ExitOutcomeCard
                 outcome={property.exitOutcome}
@@ -724,6 +730,7 @@ function PropertyDetailContent() {
               />
             )}
             {str && <StrCard str={str} contractType={property.contractType} />}
+            {rent && property.contractType !== 'AFFITTO' && <RentReferenceCard rent={rent} contractType={property.contractType} />}
             {auction && (
               <Card title="Dati dell’asta" icon={Gavel}>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

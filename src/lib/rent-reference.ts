@@ -55,11 +55,69 @@ function concordatoData(): ConcordatoData | null {
   return concordato;
 }
 
-/** 3. Forchetta del canone concordato della zona OMI, già maggiorata. */
-export function concordatoBand(omiZone: string | null | undefined): (RentBand & { maggiorazionePct: number }) | null {
+const center = (z: { bbox: [number, number, number, number] }) => [(z.bbox[0] + z.bbox[2]) / 2, (z.bbox[1] + z.bbox[3]) / 2];
+
+/**
+ * 3. Forchetta del canone concordato della zona OMI, già maggiorata (minimo e massimo dell'Allegato 1).
+ * Zone senza valori (agro, zone nuove): come dice l'accordo, quelli della zona attigua (la più vicina che li ha).
+ */
+export function concordatoBand(omiZone: string | null | undefined): (RentBand & { maggiorazionePct: number; zone: string; adiacente: boolean }) | null {
   const d = concordatoData();
-  const b = omiZone && d?.zones[omiZone];
-  if (!d || !b) return null;
+  if (!d || !omiZone) return null;
+  let code = omiZone;
+  let b = d.zones[omiZone];
+  if (!b) {
+    const z = getOmiZone(omiZone);
+    if (!z) return null;
+    const [x, y] = center(z);
+    let best = Infinity;
+    for (const k of Object.keys(d.zones)) {
+      const o = getOmiZone(k);
+      if (!o) continue;
+      const [ox, oy] = center(o);
+      const dist = (ox - x) ** 2 * 0.55 + (oy - y) ** 2;
+      if (dist < best) {
+        best = dist;
+        code = k;
+      }
+    }
+    b = d.zones[code];
+    if (!b || code === omiZone) return null;
+  }
   const k = 1 + (d.maggiorazionePct || 0) / 100;
-  return { min: Math.round(b[0] * k * 100) / 100, max: Math.round(b[1] * k * 100) / 100, maggiorazionePct: d.maggiorazionePct || 0 };
+  return { min: Math.round(b[0] * k * 100) / 100, max: Math.round(b[1] * k * 100) / 100, maggiorazionePct: d.maggiorazionePct || 0, zone: code, adiacente: code !== omiZone };
+}
+
+export interface RentReference {
+  /** canone richiesto al m² al mese, se l'immobile è in affitto */
+  canoneSqm: number | null;
+  surfaceSqm: number;
+  concordato: (RentBand & { maggiorazionePct: number; zone: string; adiacente: boolean }) | null;
+  omi: RentBand | null;
+  market: { sqm: number; n: number } | null;
+}
+
+/** I tre riferimenti per il canone di un immobile residenziale a Roma, nell'ordine d'importanza. */
+export async function rentReference(p: {
+  comune: string;
+  omiZone: string | null;
+  propertyType: string;
+  condition?: string | null;
+  surfaceSqm: number;
+  price: number;
+  contractType: string;
+}): Promise<RentReference | null> {
+  if (p.comune.trim().toLowerCase() !== 'roma' || !p.omiZone || !p.surfaceSqm) return null;
+  if (!['APPARTAMENTO', 'ATTICO', 'VILLA', 'VILLINO', 'LOFT'].includes(p.propertyType)) return null;
+  const { rentIndex } = await import('@/lib/str-potential');
+  const idx = await rentIndex().catch(() => null);
+  const m = idx?.byZone.get(p.omiZone);
+  const ref: RentReference = {
+    canoneSqm: p.contractType === 'AFFITTO' && p.price > 0 ? Math.round((p.price / p.surfaceSqm) * 100) / 100 : null,
+    surfaceSqm: p.surfaceSqm,
+    concordato: concordatoBand(p.omiZone),
+    omi: omiRentBand(p.omiZone, p.propertyType, p.condition),
+    market: m ? { sqm: m.sqm, n: m.n } : null,
+  };
+  return ref.concordato || ref.omi || ref.market ? ref : null;
 }

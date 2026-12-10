@@ -374,6 +374,8 @@ export interface InboxEntry {
   attachments: { name: string; size: number; type: string }[];
   /** mittente gestito (avvisi dei portali) */
   handled: boolean;
+  /** per le email dei portali: perché vengono lette o no */
+  parse?: { html: boolean; blocks: number; listings: number; withId: number; hosts: Record<string, number>; paths: string[] };
 }
 
 /**
@@ -391,7 +393,7 @@ export async function inboxReport(days = 14): Promise<InboxEntry[]> {
     try {
       const uids = await client.search({ since: new Date(Date.now() - days * 86400000) }, { uid: true });
       if (uids && uids.length) {
-        for await (const msg of client.fetch(uids.slice(-300), { envelope: true, bodyStructure: true }, { uid: true })) {
+        for await (const msg of client.fetch(uids.slice(-150), { envelope: true, bodyStructure: true, source: true }, { uid: true })) {
           const from = msg.envelope?.from?.[0]?.address || '';
           const attachments: InboxEntry['attachments'] = [];
           const walk = (n: unknown) => {
@@ -402,12 +404,31 @@ export async function inboxReport(days = 14): Promise<InboxEntry[]> {
             for (const c of node.childNodes || []) walk(c);
           };
           walk(msg.bodyStructure);
+          const portal = PORTALS.find((p) => from.toLowerCase().endsWith(p.from));
+          let parse: InboxEntry['parse'];
+          if (portal && msg.source) {
+            const mail = await simpleParser(msg.source);
+            const html = typeof mail.html === 'string' ? mail.html : '';
+            const found = html ? listingsFromEmail(html, portal) : [];
+            const hosts: Record<string, number> = {};
+            const paths = new Set<string>();
+            for (const a of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["']/gi)) {
+              try {
+                const u = new URL(unwrap(a[1]));
+                hosts[u.hostname] = (hosts[u.hostname] || 0) + 1;
+                // solo il tipo di percorso (numeri e codici sostituiti), mai parametri o token
+                if (paths.size < 12) paths.add(u.hostname + u.pathname.replace(/[0-9a-f]{8,}|\d+/gi, '#').slice(0, 60));
+              } catch {}
+            }
+            parse = { html: Boolean(html), blocks: html.split(/class=["']realEstateBlock["']/i).length - 1, listings: found.length, withId: found.filter((f) => f.id).length, hosts, paths: [...paths] };
+          }
           out.push({
             date: msg.envelope?.date ? new Date(msg.envelope.date).toISOString() : null,
             from,
             subject: msg.envelope?.subject || '',
             attachments,
-            handled: PORTALS.some((p) => from.toLowerCase().endsWith(p.from)),
+            handled: Boolean(portal),
+            ...(parse ? { parse } : {}),
           });
         }
       }
