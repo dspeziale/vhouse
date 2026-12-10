@@ -14,3 +14,11 @@ export const EXIT_LABEL: Record<ExitOutcome, { label: string; short: string; ton
   INCERTO: { label: 'Esito incerto', short: 'Incerto', tone: 'bg-slate-200 text-slate-700' },
   PROBABILE_INVENDUTO: { label: 'Probabilmente NON venduto', short: 'Non venduto', tone: 'bg-rose-600 text-white' },
 };
+
+/** Etichetta dell'esito secondo il contratto: per gli affitti "affittato" al posto di "venduto". */
+export function exitLabel(outcome: ExitOutcome, contract?: string | null): { label: string; short: string; tone: string } {
+  const l = EXIT_LABEL[outcome];
+  if (contract !== 'AFFITTO') return l;
+  const sw = (t: string) => t.replace(/Venduto/g, 'Affittato').replace(/venduto/g, 'affittato');
+  return { ...l, label: sw(l.label), short: sw(l.short) };
+}

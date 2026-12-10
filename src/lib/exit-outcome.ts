@@ -6,6 +6,7 @@ import { getOmiZone } from '@/lib/omi-zones';
 import { italiaOmiBand } from '@/lib/geo/omi-italia';
 import { statusFromLabels, type ListingExtras } from '@/lib/connectors/listing-extras';
 import type { ExitOutcome, ExitReason } from '@/lib/exit-labels';
+import { rentIndex, rentSqmFor, type RentIndex } from '@/lib/str-potential';
 
 /**
  * Esito degli immobili in vendita usciti dal mercato (idea di Vito, 09/12/2026):
@@ -28,6 +29,7 @@ const eur = (n: number) => `€${Math.round(n).toLocaleString('it-IT')}`;
 
 interface Row {
   id: string;
+  contractType: string;
   price: number;
   pricePerSqm: number;
   surfaceSqm: number;
@@ -53,6 +55,7 @@ interface Row {
 interface Ctx {
   liq: Awaited<ReturnType<typeof zoneLiquidity>>;
   ask: Awaited<ReturnType<typeof askingQuotes>>;
+  rent: RentIndex;
 }
 
 /** Valore reale al m² della zona: atti dell'ultimo anno, poi OMI (metà forchetta), poi richieste degli annunci scontate. */
@@ -77,7 +80,80 @@ const liqText = (z: { sold12m: number; forSale: number; indexPct: number | null 
   `nell'ultimo anno ${z.sold12m.toLocaleString('it-IT')} compravendite contro ${z.forSale.toLocaleString('it-IT')} immobili in vendita oggi` +
   (z.indexPct != null && z.indexPct > 100 ? ' (si vende più di quanto è in vendita)' : z.indexPct != null ? ` (${Math.round(z.indexPct)}%)` : '');
 
+/**
+ * Affitti ritirati: affittato o no? Un affitto a canone giusto si chiude in poche settimane;
+ * resta online mesi e viene tolto quando il canone è fuori mercato. Stesse classi delle vendite
+ * (VENDUTO = affittato certo, PROBABILE_VENDUTO = probabilmente affittato, …).
+ */
+export function classifyRentExit(p: Row, c: Ctx): { outcome: ExitOutcome; score: number; reasons: ExitReason[] } {
+  const reasons: ExitReason[] = [];
+  const add = (sign: 1 | -1 | 0, text: string) => reasons.push({ sign, text });
+  const removed = p.removedAt ?? p.createdAt;
+  const days = Math.max(0, Math.round((removed.getTime() - Math.min(p.publishedAt.getTime(), removed.getTime())) / DAY));
+  const first = p.priceHistory[0]?.price ?? p.price;
+  const dropPct = first > p.price ? ((first - p.price) / first) * 100 : 0;
+  const labels = (p.listingExtras as ListingExtras | null)?.labels;
+  const labelStatus = statusFromLabels(labels);
+  const ref = RESIDENTIAL.has(p.propertyType) && p.surfaceSqm >= 15 ? rentSqmFor(p, c.rent) : null;
+  const sqm = p.surfaceSqm > 0 ? p.price / p.surfaceSqm : 0;
+  const gap = ref && sqm > 0 ? (sqm / ref.sqm - 1) * 100 : null;
+  const eur1 = (n: number) => `€${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })}`;
+
+  let score = 50;
+  // 1. canone contro gli affitti della zona
+  if (gap === null) add(0, 'Manca un affitto di riferimento per la zona o per questo tipo di immobile: il canone non si può giudicare.');
+  else if (gap < -40) add(0, `Canone molto sotto la zona (${pct(gap)}): spesso è una stanza, un posto letto o metri quadri sbagliati, quindi non dice se si è affittato.`);
+  else if (gap <= 0) {
+    score += 25;
+    add(1, `Canone in linea o sotto la zona: ${eur1(sqm)}/m² al mese contro ${eur1(ref!.sqm)}/m² (${pct(gap)}), da ${ref!.source}.`);
+  } else if (gap <= 12) {
+    score += 10;
+    add(1, `Canone poco sopra la zona (${pct(gap)}): si affitta comunque.`);
+  } else if (gap <= 30) {
+    score -= 15;
+    add(-1, `Canone sopra il mercato: ${eur1(sqm)}/m² contro ${eur1(ref!.sqm)}/m² (${pct(gap)}).`);
+  } else {
+    score -= 30;
+    add(-1, `Canone fuori mercato: ${eur1(sqm)}/m² contro ${eur1(ref!.sqm)}/m² (${pct(gap)}). Difficile che si sia affittato a questa cifra.`);
+  }
+  // 2. tempo online: gli affitti si chiudono in fretta
+  if (days < 5) add(0, `Ritirato dopo ${days} giorni: può essere affittato subito come una ripubblicazione.`);
+  else if (days <= 45) {
+    score += 15;
+    add(1, `Rimasto online ${days} giorni: il tempo normale per affittare.`);
+  } else if (days <= 90) add(0, `Rimasto online ${days} giorni.`);
+  else if (days <= 180) {
+    score -= 10;
+    add(-1, `Rimasto online a lungo per un affitto (${days} giorni) senza trovare un inquilino.`);
+  } else {
+    score -= 20;
+    add(-1, `Rimasto online più di 6 mesi (${days} giorni): a quel canone non lo voleva nessuno.`);
+  }
+  // 3. ribassi
+  if (dropPct >= 5) {
+    if (gap !== null && gap <= 5) {
+      score += 5;
+      add(1, `Canone ribassato del ${Math.round(dropPct)}% (da ${eur(first)}) fino a un livello giusto.`);
+    } else {
+      score -= 5;
+      add(-1, `Canone ribassato del ${Math.round(dropPct)}% (da ${eur(first)}) ma ancora sopra il mercato.`);
+    }
+  }
+  if (labelStatus === 'UNDER_OFFER') {
+    score += 25;
+    add(1, 'Sull’annuncio c’era scritto "in trattativa" prima del ritiro.');
+  }
+  score = Math.max(0, Math.min(100, score));
+  if (labelStatus === 'RENTED' || labelStatus === 'SOLD') {
+    reasons.unshift({ sign: 1, text: 'Affittato: sull’annuncio c’era la scritta "affittato" o "locato".' });
+    return { outcome: 'VENDUTO', score: 100, reasons };
+  }
+  const outcome: ExitOutcome = score >= 65 ? 'PROBABILE_VENDUTO' : score <= 35 ? 'PROBABILE_INVENDUTO' : 'INCERTO';
+  return { outcome, score, reasons };
+}
+
 export function classifyExit(p: Row, c: Ctx): { outcome: ExitOutcome; score: number; reasons: ExitReason[] } {
+  if (p.contractType === 'AFFITTO') return classifyRentExit(p, c);
   const reasons: ExitReason[] = [];
   const add = (sign: 1 | -1 | 0, text: string) => reasons.push({ sign, text });
   const removed = p.removedAt ?? p.createdAt;
@@ -205,15 +281,16 @@ export function classifyExits(): Promise<{ checked: number; changed: number }> {
 async function classifyAll(): Promise<{ checked: number; changed: number }> {
   // tornati in vendita: niente esito
   await prisma.property.updateMany({ where: { exitOutcome: { not: null }, status: { not: 'REMOVED' } }, data: { exitOutcome: null, exitScore: null, exitReasons: Prisma.DbNull } });
-  const ctx: Ctx = { liq: await zoneLiquidity(), ask: await askingQuotes() };
+  const ctx: Ctx = { liq: await zoneLiquidity(), ask: await askingQuotes(), rent: await rentIndex() };
   let checked = 0;
   let changed = 0;
   let cursor: string | undefined;
   for (;;) {
     const rows: Row[] = await prisma.property.findMany({
-      where: { status: 'REMOVED', contractType: 'VENDITA', isDemoData: false },
+      where: { status: 'REMOVED', contractType: { in: ['VENDITA', 'AFFITTO'] }, isDemoData: false },
       select: {
         id: true,
+        contractType: true,
         price: true,
         pricePerSqm: true,
         surfaceSqm: true,

@@ -7,7 +7,7 @@ import AppShell from '@/components/AppShell';
 import Pager from '@/components/Pager';
 import { Badge, KeyFactsInline, ZoneLine, eur as euro } from '@/components/PropertyFacts';
 import { TYPE_LABEL } from '@/components/PropertyFilters';
-import { EXIT_LABEL, type ExitOutcome, type ExitReason } from '@/lib/exit-labels';
+import { exitLabel, type ExitOutcome, type ExitReason } from '@/lib/exit-labels';
 
 interface Item {
   id: string;
@@ -113,7 +113,7 @@ function Reasons({ reasons, outcome }: { reasons: ExitReason[]; outcome: ExitOut
 }
 
 function Row({ p, relist }: { p: Item; relist?: boolean }) {
-  const ex = p.exitOutcome ? EXIT_LABEL[p.exitOutcome] : null;
+  const ex = p.exitOutcome ? exitLabel(p.exitOutcome, p.contractType) : null;
   return (
     <li className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
       {/* foto solo se c'è: gli elenchi dei ritirati non ne hanno, niente riquadro vuoto */}
@@ -181,19 +181,19 @@ function Row({ p, relist }: { p: Item; relist?: boolean }) {
 }
 
 /** Venduti e non venduti per zona OMI: cosa vende davvero (prezzo al m², tempi) e dove ci sono più proprietari da prendere. */
-function ZoneTable({ zones, open }: { zones: ZoneRow[]; open: (zone: string) => void }) {
+function ZoneTable({ zones, open, rent }: { zones: ZoneRow[]; open: (zone: string) => void; rent?: boolean }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
       <table className="w-full text-xs tabular-nums">
         <thead>
           <tr className="border-b border-slate-200 text-left text-[10px] uppercase tracking-wide text-slate-500">
             <th className="px-3 py-2 font-semibold">Zona OMI</th>
-            <th className="px-3 py-2 font-semibold text-rose-600">Non venduti</th>
-            <th className="px-3 py-2 font-semibold text-emerald-700">Venduti</th>
+            <th className="px-3 py-2 font-semibold text-rose-600">{rent ? 'Non affittati' : 'Non venduti'}</th>
+            <th className="px-3 py-2 font-semibold text-emerald-700">{rent ? 'Affittati' : 'Venduti'}</th>
             <th className="px-3 py-2 font-semibold">Incerti</th>
-            <th className="px-3 py-2 font-semibold">€/m² venduti</th>
-            <th className="px-3 py-2 font-semibold">€/m² non venduti</th>
-            <th className="px-3 py-2 font-semibold">Giorni online (venduti / non)</th>
+            <th className="px-3 py-2 font-semibold">{rent ? '€/m² affittati' : '€/m² venduti'}</th>
+            <th className="px-3 py-2 font-semibold">{rent ? '€/m² non affittati' : '€/m² non venduti'}</th>
+            <th className="px-3 py-2 font-semibold">Giorni online ({rent ? 'affittati' : 'venduti'} / non)</th>
           </tr>
         </thead>
         <tbody>
@@ -227,7 +227,7 @@ function ZoneTable({ zones, open }: { zones: ZoneRow[]; open: (zone: string) => 
         </tbody>
       </table>
       <p className="px-3 py-2 text-[10px] text-slate-400">
-        Clic sulla zona per vedere i suoi non venduti. Il confronto €/m² mostra quanto chiedevano in più i proprietari che non hanno venduto.
+        {rent ? 'Clic sulla zona per vedere i suoi non affittati. Il confronto €/m² mostra quanto chiedevano in più i proprietari che non hanno affittato.' : 'Clic sulla zona per vedere i suoi non venduti. Il confronto €/m² mostra quanto chiedevano in più i proprietari che non hanno venduto.'}
       </p>
     </div>
   );
@@ -296,12 +296,26 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
 
   const c = data?.counts;
   const cmp = data?.compare;
+  // parole della pagina secondo il contratto: per gli affitti "affittati" al posto di "venduti"
+  const rent = contratto === 'AFFITTO';
+  const W = rent
+    ? { v: 'affittati', nv: 'non affittati', V: 'Affittati', NV: 'Non affittati', vendere: 'affittare', prezzo: 'canone' }
+    : contratto === 'TUTTI'
+      ? { v: 'venduti / affittati', nv: 'non venduti / non affittati', V: 'Venduti o affittati', NV: 'Non venduti o non affittati', vendere: 'vendere o affittare', prezzo: 'prezzo' }
+      : { v: 'venduti', nv: 'non venduti', V: 'Venduti', NV: 'Non venduti', vendere: 'vendere', prezzo: 'prezzo' };
+  const tabLabel = (t: Tab) => (t === 'venduti' ? W.V : t === 'invenduti' ? W.NV : TAB_LABEL[t]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
     <AppShell
-      title={relistMode ? 'Ripubblicati' : 'Ritirati: venduti e non venduti'}
-      subtitle={relistMode ? 'Annunci tolti e rimessi online (i “furbetti” che risalgono nelle liste)' : 'Chi non è riuscito a vendere (facile da prendere) e cosa ha venduto, zona per zona'}
+      title={relistMode ? 'Ripubblicati' : rent ? 'Ritirati: affittati e non affittati' : 'Ritirati: venduti e non venduti'}
+      subtitle={
+        relistMode
+          ? 'Annunci tolti e rimessi online (i “furbetti” che risalgono nelle liste)'
+          : rent
+            ? 'Chi non è riuscito ad affittare (facile da prendere) e cosa si è affittato, zona per zona'
+            : 'Chi non è riuscito a vendere (facile da prendere) e cosa ha venduto, zona per zona'
+      }
     >
       <div className="space-y-5">
         {relistMode && (
@@ -322,16 +336,25 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
               <h2 className="flex items-center gap-2 text-lg font-bold text-white">
                 <Undo2 className="h-5 w-5 text-rose-300" /> Perché servono
               </h2>
+              {rent ? (
+              <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-slate-300">
+                Un immobile <strong className="text-white">ritirato e non affittato</strong> è un proprietario che non ha trovato l’inquilino: con un canone giusto e
+                inquilini verificati ti affida la gestione. Gli <strong className="text-white">affittati</strong> mostrano il canone e i tempi giusti della zona.
+                Affittato è <strong className="text-white">certo</strong> se sull’annuncio c’era la scritta “affittato”; altrimenti è una stima dai segnali: canone al m²
+                contro gli affitti della zona, giorni online (un affitto giusto si chiude in poche settimane), ribassi, trattative.
+              </p>
+              ) : (
               <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-slate-300">
                 Un immobile <strong className="text-white">ritirato e non venduto</strong> è un proprietario che non ci è riuscito: con un prezzo giusto e un
                 approccio professionale ti affida l’incarico. I <strong className="text-white">venduti</strong> mostrano cosa funziona nella zona (prezzo, tempi),
                 da usare come argomento con lui. Venduto è <strong className="text-white">certo</strong> se c’è l’atto di vendita o la scritta “venduto”; altrimenti è
                 una stima dai segnali: prezzo al m² contro le vendite reali della zona, giorni online, ribassi, trattative, liquidità della zona.
               </p>
+              )}
               {cmp && cmp.venduti.sqm && cmp.invenduti.sqm && (
                 <p className="mt-2 max-w-3xl rounded-xl bg-white/5 px-3 py-2 text-[12px] text-slate-300">
-                  Con questi filtri i venduti chiedevano in media <b className="text-emerald-300">{euro(cmp.venduti.sqm)}/m²</b> e sono rimasti online{' '}
-                  <b className="text-emerald-300">{n(cmp.venduti.days)} giorni</b>; i non venduti <b className="text-rose-300">{euro(cmp.invenduti.sqm)}/m²</b> per{' '}
+                  Con questi filtri {rent ? 'gli affittati' : contratto === 'TUTTI' ? 'i venduti o affittati' : 'i venduti'} chiedevano in media <b className="text-emerald-300">{euro(cmp.venduti.sqm)}/m²</b> e sono rimasti online{' '}
+                  <b className="text-emerald-300">{n(cmp.venduti.days)} giorni</b>; i {W.nv} <b className="text-rose-300">{euro(cmp.invenduti.sqm)}/m²</b> per{' '}
                   <b className="text-rose-300">{n(cmp.invenduti.days)} giorni</b>.
                 </p>
               )}
@@ -339,11 +362,13 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
             <div className="grid grid-cols-2 gap-2 text-center">
               <div className="rounded-2xl bg-rose-500/15 px-4 py-3">
                 <div className="text-2xl font-bold text-white">{n(c?.invenduti)}</div>
-                <div className="text-[11px] text-rose-200">non venduti</div>
+                <div className="text-[11px] text-rose-200">{W.nv}</div>
               </div>
               <div className="rounded-2xl bg-emerald-500/15 px-4 py-3">
                 <div className="text-2xl font-bold text-white">{n(c?.venduti)}</div>
-                <div className="text-[11px] text-emerald-200">venduti ({n(c?.vendutiCerti)} certi)</div>
+                <div className="text-[11px] text-emerald-200">
+                  {W.v} ({n(c?.vendutiCerti)} certi)
+                </div>
               </div>
               <div className="rounded-2xl bg-white/5 px-4 py-3">
                 <div className="text-2xl font-bold text-white">{n(c?.incerti)}</div>
@@ -358,14 +383,36 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
         </section>
 
         <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-          <div className="flex flex-wrap gap-1.5" hidden={relistMode}>
-            {(['invenduti', 'venduti', 'incerti', 'zone', 'tutti'] as const).map((t) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* vendita o affitto: cambia tutta la pagina */}
+            <div className="mr-2 inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold" role="tablist" aria-label="Contratto">
+              {(
+                [
+                  ['VENDITA', 'Vendita'],
+                  ['AFFITTO', 'Affitto'],
+                  ['TUTTI', 'Entrambi'],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  role="tab"
+                  aria-selected={contratto === v}
+                  onClick={() => setContratto(v)}
+                  className={`rounded-lg px-3.5 py-1.5 transition active:scale-95 ${
+                    contratto === v ? (v === 'AFFITTO' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-teal-700 shadow-sm') : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {!relistMode && (['invenduti', 'venduti', 'incerti', 'zone', 'tutti'] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
                 className={`rounded-full px-3 py-1 text-xs font-semibold ${tab === t ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}
               >
-                {TAB_LABEL[t]}
+                {tabLabel(t)}
                 {c && t !== 'zone' ? ` (${n(c[t])})` : ''}
               </button>
             ))}
@@ -378,15 +425,10 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
                 </option>
               ))}
             </select>
-            <select value={contratto} onChange={(e) => setContratto(e.target.value)} className="rounded-xl border border-slate-200 px-2 py-1 text-xs">
-              <option value="VENDITA">vendita</option>
-              <option value="AFFITTO">affitto</option>
-              <option value="TUTTI">vendita e affitto</option>
-            </select>
             {tab !== 'ripubblicati' && tab !== 'zone' && (
               <select value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-xl border border-slate-200 px-2 py-1 text-xs">
                 <option value="recenti">ritirati più di recente</option>
-                <option value="esito">{tab === 'venduti' ? 'più sicuri prima' : 'più sicuramente invenduti prima'}</option>
+                <option value="esito">{tab === 'venduti' ? 'più sicuri prima' : rent ? 'più sicuramente non affittati prima' : 'più sicuramente invenduti prima'}</option>
                 <option value="giorni">più giorni online</option>
                 <option value="prezzo">prezzo crescente</option>
               </select>
@@ -401,9 +443,6 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
               <input value={qLive} onChange={(e) => setQLive(e.target.value)} placeholder="Zona, comune, zona OMI, titolo" className="w-52 text-xs outline-none" />
             </div>
           </div>
-          {contratto === 'AFFITTO' && tab !== 'ripubblicati' && tab !== 'tutti' && (
-            <p className="text-[11px] text-slate-500">L’esito venduto / non venduto si calcola solo per le vendite: per gli affitti usa “Tutti i ritirati”.</p>
-          )}
         </section>
 
         {loading && !data ? (
@@ -414,6 +453,7 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
           data?.zones?.length ? (
             <div className={loading ? 'opacity-60' : ''}>
               <ZoneTable
+                rent={rent}
                 zones={data.zones}
                 open={(zone) => {
                   setQLive(zone);

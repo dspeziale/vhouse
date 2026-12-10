@@ -120,7 +120,7 @@ interface RentIndex {
 }
 let rentCache: RentIndex | null = null;
 let rentLoading: Promise<RentIndex> | null = null;
-async function rentIndex(): Promise<RentIndex> {
+export async function rentIndex(): Promise<RentIndex> {
   if (rentCache && Date.now() - rentCache.at < 3600_000) return rentCache;
   rentLoading ||= (async () => {
     const rows = await prisma.property
@@ -155,6 +155,16 @@ async function rentIndex(): Promise<RentIndex> {
 }
 
 /** Affitto lungo €/m² al mese: annunci in affitto della zona (o del comune), altrimenti quotazione OMI di locazione. */
+export type { RentIndex };
+
+/** Affitto €/m² al mese della zona per un immobile (comune, zona OMI, quartiere, posizione). */
+export function rentSqmFor(
+  p: Pick<StrInput, 'comune' | 'omiZone' | 'quartiere' | 'latitude' | 'longitude'> & { provincia?: string | null },
+  idx: RentIndex
+): { sqm: number; source: string } | null {
+  return longTermRentSqm(p as StrInput, idx);
+}
+
 function longTermRentSqm(p: StrInput, idx: RentIndex): { sqm: number; source: string } | null {
   const roma = norm(p.comune) === 'roma';
   if (roma && p.omiZone) {

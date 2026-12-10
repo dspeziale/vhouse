@@ -720,7 +720,7 @@ function PropertyDetailContent() {
                 score={property.exitScore ?? null}
                 reasons={property.exitReasons ?? []}
                 removedAt={property.removedAt}
-                days={property.daysOnMarket}
+                days={property.daysOnMarket} contract={property.contractType}
               />
             )}
             {str && <StrCard str={str} contractType={property.contractType} />}
