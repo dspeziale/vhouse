@@ -24,6 +24,7 @@ export function buildPropertyWhere(
   const municipio = get('municipio');
   const quartiere = get('quartiere');
   const zona = get('zona');
+  const omiZone = get('omiZone');
   const propertyType = get('propertyType');
   const condition = get('condition');
   const energyClass = get('energyClass');
@@ -70,6 +71,7 @@ export function buildPropertyWhere(
   if (municipio) where.municipio = { equals: municipio, mode: 'insensitive' };
   if (quartiere) where.quartiere = { equals: quartiere, mode: 'insensitive' };
   if (zona) where.zona = { contains: zona, mode: 'insensitive' };
+  if (omiZone) where.omiZone = omiZone.toUpperCase();
   // tipologia e stato accettano più valori separati da virgola
   const list = (v?: string) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : []);
   const types = list(propertyType);

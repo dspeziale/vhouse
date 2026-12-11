@@ -271,24 +271,24 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Vendite / affitti × agenzie / privati */}
+        {/* Vendite / locazioni × agenzie / privati, aste a parte */}
         <section>
-          <SectionTitle title="Vendite e affitti" href="/ricerca?advertiser=PRIVATO" cta="Privati con telefono" />
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <StatTile href="/ricerca?contract=VENDITA&advertiser=AGENZIA" icon={Building2} label="Vendite · agenzie" value={data.split?.VENDITA_AGENZIA || 0} hint="siti di agenzie e aste" tone="slate" />
-            <StatTile href="/ricerca?contract=VENDITA&advertiser=PRIVATO" icon={Phone} label="Vendite · privati" value={data.split?.VENDITA_PRIVATO || 0} hint="con telefono del proprietario" tone="violet" />
-            <StatTile href="/ricerca?contract=AFFITTO&advertiser=AGENZIA" icon={KeyRound} label="Affitti · agenzie" value={data.split?.AFFITTO_AGENZIA || 0} hint="canone mensile" tone="sky" />
-            <StatTile href="/ricerca?contract=AFFITTO&advertiser=PRIVATO" icon={Phone} label="Affitti · privati" value={data.split?.AFFITTO_PRIVATO || 0} hint="con telefono del proprietario" tone="violet" />
+          <SectionTitle title="Vendite, aste e locazioni" href="/ricerca?advertiser=PRIVATO" cta="Privati con telefono" />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            <StatTile href="/ricerca?contract=VENDITA&advertiser=AGENZIA&view=market" icon={Building2} label="Vendite · agenzie" value={data.split?.VENDITA_AGENZIA || 0} hint="aste escluse" tone="slate" />
+            <StatTile href="/ricerca?contract=VENDITA&advertiser=PRIVATO&view=market" icon={Phone} label="Vendite · privati" value={data.split?.VENDITA_PRIVATO || 0} hint="con telefono del proprietario" tone="violet" />
+            <StatTile href="/ricerca?view=auctions" icon={Gavel} label="Aste" value={k.auctionsCount} hint="aste giudiziarie, con perizia" tone="amber" />
+            <StatTile href="/ricerca?contract=AFFITTO&advertiser=AGENZIA" icon={KeyRound} label="Locazioni · agenzie" value={data.split?.AFFITTO_AGENZIA || 0} hint="canone mensile" tone="sky" />
+            <StatTile href="/ricerca?contract=AFFITTO&advertiser=PRIVATO" icon={Phone} label="Locazioni · privati" value={data.split?.AFFITTO_PRIVATO || 0} hint="con telefono del proprietario" tone="violet" />
           </div>
         </section>
 
         {/* Mercato */}
         <section>
           <SectionTitle title="Mercato" href="/ricerca" cta="Vai alla ricerca" />
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             <StatTile href="/ricerca" icon={Building2} label="Immobili attivi" value={k.totalProperties} hint="mercato + aste" tone="slate" />
             <StatTile href="/opportunita" icon={Radar} label="Opportunità" value={k.opportunitiesCount} hint="score 75 o più" tone="teal" />
-            <StatTile href="/ricerca?view=auctions" icon={Gavel} label="Aste giudiziarie" value={k.auctionsCount} hint="con perizia e avviso" tone="amber" />
             <StatTile href="/ricerca?view=reduced" icon={TrendingDown} label="Ribassati" value={k.priceReducedCount} hint="prezzo sceso" tone="rose" />
             <StatTile href="/ricerca?view=new" icon={Sparkles} label="Nuovi oggi" value={k.newToday} hint="importati da stanotte" tone="sky" />
             <StatTile

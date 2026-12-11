@@ -180,7 +180,7 @@ export default function PropertyCard({
                 </span>
               )}
               {isRent && (
-                <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">Affitto</span>
+                <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">Locazione</span>
               )}
               {isPrivate && (
                 <span className="rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Privato</span>

@@ -205,7 +205,7 @@ export function parseRequest(text: string, knownZones: string[] = []): ParsedReq
 export function describeRequest(p: Pick<ParsedRequest, 'contract' | 'propertyTypes' | 'minRooms' | 'minBudget' | 'maxBudget' | 'minSqm' | 'maxSqm' | 'zones' | 'mustHave' | 'isInvestor'>): string {
   const eur = (n: number) => `€${n.toLocaleString('it-IT')}`;
   const parts: string[] = [];
-  if (p.contract === 'AFFITTO') parts.push('Affitto');
+  if (p.contract === 'AFFITTO') parts.push('Locazione');
   if (p.propertyTypes.length) parts.push(p.propertyTypes.map((t) => t.charAt(0) + t.slice(1).toLowerCase()).join(' o '));
   if (p.minRooms) parts.push(`≥ ${p.minRooms} locali`);
   if (p.zones.length) parts.push(p.zones.join(', '));

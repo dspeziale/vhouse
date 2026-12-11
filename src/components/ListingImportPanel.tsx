@@ -113,7 +113,7 @@ export default function ListingImportPanel() {
                   disabled={busy}
                   className={`rounded-lg px-4 py-2 ${contract === c ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'}`}
                 >
-                  {c === 'VENDITA' ? 'Vendite' : 'Affitti'}
+                  {c === 'VENDITA' ? 'Vendite' : 'Locazioni'}
                 </button>
               ))}
             </div>

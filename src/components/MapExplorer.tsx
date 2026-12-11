@@ -241,7 +241,7 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
     // senza una scelta salvata: mappa chiara con il tema chiaro, notte con il tema scuro
     return document.documentElement.classList.contains('theme-dark') ? 'scuro' : 'chiaro';
   });
-  const [showOmi, setShowOmi] = useState(() => localStorage.getItem('vhouse.mapOmi') === '1');
+  const [showOmi, setShowOmi] = useState(() => localStorage.getItem('vhouse.mapOmi') !== '0');
   const [omiInfo, setOmiInfo] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1100);
@@ -250,6 +250,16 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
   const [isFull, setIsFull] = useState(false);
 
   const pts = useMemo(() => items.filter((p) => p.latitude && p.longitude), [items]);
+  // clic su una zona OMI: mostra solo gli immobili di quella zona (gli altri filtri restano)
+  const zoneClickRef = useRef<(code: string) => void>(() => undefined);
+  useEffect(() => {
+    zoneClickRef.current = (code: string) => setFilters({ ...filters, omiZone: filters.omiZone === code ? '' : code });
+  }, [filters, setFilters]);
+  const selectedZoneRef = useRef('');
+  useEffect(() => {
+    selectedZoneRef.current = filters.omiZone || '';
+    omiRef.current?.resetStyle();
+  }, [filters.omiZone]);
   const chips = activeChips(filters);
   const fit = chips.length > 0 || filters.view !== 'all';
   const zoomBucket = view.zoom >= 15 ? 2 : view.zoom >= 13 ? 1 : 0;
@@ -375,8 +385,15 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
         fillColor: color,
         fillOpacity: 0.25 + 0.6 * Math.sqrt(n / maxN),
       });
+      // la zona della cella: il quartiere e la zona OMI più frequenti
+      const top = (vals: (string | null)[]) => {
+        const c = new Map<string, number>();
+        for (const v of vals) if (v) c.set(v, (c.get(v) || 0) + 1);
+        return [...c.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] || '';
+      };
+      const cellZone = [top(c.items.map((p) => p.quartiere || p.comune)), top(c.items.map((p) => p.omiZone))].filter(Boolean).join(' · zona OMI ');
       poly.bindTooltip(
-        `<b>${n} immobil${n === 1 ? 'e' : 'i'}</b><br>${sqm ? `mediana ${eur(sqm)}/mq` : ''}${sc != null ? ` · score ${Math.round(sc)}` : ''}${
+        `${cellZone ? `<b>${esc(cellZone)}</b><br>` : ''}<b>${n} immobil${n === 1 ? 'e' : 'i'}</b><br>${sqm ? `mediana ${eur(sqm)}/mq` : ''}${sc != null ? ` · score ${Math.round(sc)}` : ''}${
           best ? `<br><span style="opacity:.75">migliore: ${esc(cleanTitle(best.title)).slice(0, 48)}</span>` : ''
         }<br><span style="opacity:.6">clic per avvicinare</span>`,
         { sticky: true, className: 'vh-tip' }
@@ -435,14 +452,25 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
             style: (f) => {
               const p = f?.properties || {};
               const mid = p.min && p.max ? (p.min + p.max) / 2 : null;
-              return { color: '#5eead4', weight: 1, opacity: 0.7, fillColor: omiColor(mid), fillOpacity: mid ? 0.22 : 0.05 };
+              const sel = p.code && p.code === selectedZoneRef.current;
+              return { color: sel ? '#f59e0b' : '#5eead4', weight: sel ? 3 : 1, opacity: sel ? 1 : 0.7, fillColor: omiColor(mid), fillOpacity: mid ? 0.22 : 0.05 };
             },
             onEachFeature: (f, layer) => {
               const p = f.properties || {};
               const band = p.min && p.max ? `€${p.min.toLocaleString('it-IT')}–€${p.max.toLocaleString('it-IT')}/mq` : 'quotazione non disponibile';
-              layer.bindTooltip(`<b>${esc(String(p.code || ''))}</b> ${esc(String(p.name || ''))}<br>${band}`, { sticky: true, className: 'vh-tip' });
+              const sel = () => p.code && p.code === selectedZoneRef.current;
+              layer.bindTooltip(
+                () =>
+                  `<b>Zona OMI ${esc(String(p.code || ''))}</b> · ${esc(String(p.name || ''))}<br>${band}<br><span style="opacity:.6">${
+                    sel() ? 'clic per vedere di nuovo tutte le zone' : 'clic per vedere solo gli immobili di questa zona'
+                  }</span>`,
+                { sticky: true, className: 'vh-tip' }
+              );
               layer.on('mouseover', () => (layer as L.Path).setStyle({ weight: 3 }));
-              layer.on('mouseout', () => (layer as L.Path).setStyle({ weight: 1 }));
+              layer.on('mouseout', () => (layer as L.Path).setStyle({ weight: sel() ? 3 : 1 }));
+              layer.on('click', () => {
+                if (p.code) zoneClickRef.current(String(p.code));
+              });
             },
           }).addTo(map);
         })
@@ -578,7 +606,7 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
               {(
                 [
                   ['VENDITA', 'Vendita'],
-                  ['AFFITTO', 'Affitto'],
+                  ['AFFITTO', 'Locazione'],
                 ] as const
               ).map(([v, l]) => (
                 <button

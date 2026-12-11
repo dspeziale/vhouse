@@ -20,6 +20,8 @@ export interface FilterState {
   provincia: string;
   quartiere: string;
   municipio: string;
+  /** zona OMI (es. "B14"), scelta cliccando la zona sulla mappa */
+  omiZone?: string;
   propertyTypes: string[];
   conditions: string[];
   features: string[];
@@ -105,6 +107,7 @@ export function filtersToParams(f: FilterState): Record<string, string> {
   set('provincia', f.provincia || '');
   set('quartiere', f.quartiere);
   set('municipio', f.municipio);
+  set('omiZone', f.omiZone || '');
   set('propertyType', f.propertyTypes.join(','));
   set('condition', f.conditions.join(','));
   set('minPrice', f.minPrice);
@@ -226,6 +229,7 @@ export function activeChips(f: FilterState): ActiveChip[] {
   if (f.provincia) chips.push({ key: 'provincia', label: `Provincia ${f.provincia}`, clear: (s) => ({ ...s, provincia: '', comune: '' }) });
   if (f.comune) chips.push({ key: 'comune', label: f.comune, clear: (s) => ({ ...s, comune: '' }) });
   if (f.quartiere) chips.push({ key: 'zona', label: `Zona ${f.quartiere}`, clear: (s) => ({ ...s, quartiere: '' }) });
+  if (f.omiZone) chips.push({ key: 'omi', label: `Zona OMI ${f.omiZone}`, clear: (s) => ({ ...s, omiZone: '' }) });
   if (f.municipio) chips.push({ key: 'mun', label: f.municipio, clear: (s) => ({ ...s, municipio: '' }) });
   for (const t of f.propertyTypes)
     chips.push({ key: `t-${t}`, label: TYPE_LABEL[t] || t, clear: (s) => ({ ...s, propertyTypes: s.propertyTypes.filter((x) => x !== t) }) });
@@ -248,7 +252,7 @@ export function activeChips(f: FilterState): ActiveChip[] {
   for (const c of f.conditions)
     chips.push({ key: `c-${c}`, label: CONDITION_LABEL[c] || c, clear: (s) => ({ ...s, conditions: s.conditions.filter((y) => y !== c) }) });
   if (f.longOnMarket) chips.push({ key: 'long', label: 'Online da 90+ giorni', clear: (s) => ({ ...s, longOnMarket: false }) });
-  if (f.contract && f.contract !== 'VENDITA') chips.push({ key: 'contract', label: f.contract === 'AFFITTO' ? 'Affitti' : 'Vendite e affitti', clear: (s) => ({ ...s, contract: 'VENDITA' }) });
+  if (f.contract && f.contract !== 'VENDITA') chips.push({ key: 'contract', label: f.contract === 'AFFITTO' ? 'Locazioni' : 'Vendite e locazioni', clear: (s) => ({ ...s, contract: 'VENDITA' }) });
   const CALLS: Record<string, string> = { DA_CONTATTARE: 'Da contattare', NON_RISPONDE: 'Non rispondono', INTERESSATO: 'Interessati', DUE: 'Da richiamare oggi' };
   if (f.callStatus) chips.push({ key: 'call', label: CALLS[f.callStatus] || f.callStatus, clear: (s) => ({ ...s, callStatus: '' }) });
   const OCC: Record<string, string> = { LIBERO: 'Asta: libero', OCCUPATO_DEBITORE: 'Occupato dal debitore', OCCUPATO_TERZI: 'Occupato da terzi', OCCUPATO_ANY: 'Occupato' };
@@ -401,7 +405,7 @@ export function SearchHero({
           onChange={(v) => onChange({ ...filters, contract: v })}
           options={[
             ['VENDITA', 'Vendita'],
-            ['AFFITTO', 'Affitto'],
+            ['AFFITTO', 'Locazione'],
             ['ALL', 'Tutti'],
           ]}
         />

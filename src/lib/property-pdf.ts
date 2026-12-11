@@ -400,7 +400,7 @@ export async function buildPropertyPdf(
   const refs: [string, string][] = [
     ['Immobile', p.title],
     ['Tipologia', TYPE[p.propertyType] || p.propertyType],
-    ['Contratto', p.contractType === 'AFFITTO' ? 'Affitto' : 'Vendita'],
+    ['Contratto', p.contractType === 'AFFITTO' ? 'Locazione' : 'Vendita'],
     ['Stato', STATUS[p.status] || p.status],
     ['Zona', place || p.comune],
     ['Zona OMI', p.omiZone ? `${p.omiZone}${zoneName ? ` · ${zoneName}` : ''}` : '—'],

@@ -119,7 +119,7 @@ function ContactCard({ c, now, onRate }: { c: ContactItem; now: number; onRate: 
             <CategoryBadge category={c.category} />
             {c.contractIntent && (
               <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${c.contractIntent === 'LOCAZIONE' ? 'bg-indigo-50 text-indigo-700' : 'bg-teal-50 text-teal-700'}`}>
-                {c.contractIntent === 'LOCAZIONE' ? 'Affitto' : 'Vendita'}
+                {c.contractIntent === 'LOCAZIONE' ? 'Locazione' : 'Vendita'}
               </span>
             )}
             {c.commercialStatus && c.commercialStatus !== 'ATTIVO' && (
@@ -429,7 +429,7 @@ export default function ContattiPage() {
           {(
             [
               ['VENDITA', 'Vendita'],
-              ['LOCAZIONE', 'Affitto'],
+              ['LOCAZIONE', 'Locazione'],
             ] as const
           ).map(([v, label]) => (
             <button

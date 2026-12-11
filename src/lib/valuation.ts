@@ -66,6 +66,21 @@ export interface Valuation {
     /** da dove vengono gli atti: "zona OMI B14" o "quartiere Trastevere" */
     scope?: string;
   };
+  /** locazioni a Roma: accordo territoriale (canone concordato) della zona OMI, già maggiorato */
+  accordo?: {
+    zone: string;
+    adiacente: boolean;
+    maggiorazionePct: number;
+    minSqm: number;
+    maxSqm: number;
+    estimateSqm: number;
+    min: number;
+    max: number;
+    estimate: number;
+    dealPct: number;
+    /** canone richiesto sopra il massimo dell'accordo: % in più (null se dentro) */
+    overMaxPct: number | null;
+  };
   /** perché manca una delle due valutazioni */
   notes: string[];
 }
@@ -354,22 +369,31 @@ export async function valueRental(p: PropertyForValuation & { comune?: string | 
     };
   } else v.notes.push(`Nessuna quotazione OMI di locazione per la zona ${p.omiZone}.`);
 
+  // accordo territoriale di Roma: stessa scaletta dell'OMI dentro la forchetta del canone concordato
+  const { concordatoBand } = await import('./rent-reference');
+  const acc = concordatoBand(p.omiZone);
+  if (acc && acc.max >= acc.min) {
+    const position = v.omi?.position ?? Math.max(0, Math.min(100, omiFactors(p).reduce((s, f) => s + f.delta, 0)));
+    const estimateSqm = Math.round((acc.min + ((acc.max - acc.min) * position) / 100) * 100) / 100;
+    const estimate = round(estimateSqm * p.surfaceSqm, 10);
+    const priceSqm = p.price / p.surfaceSqm;
+    v.accordo = {
+      zone: acc.zone,
+      adiacente: acc.adiacente,
+      maggiorazionePct: acc.maggiorazionePct,
+      minSqm: acc.min,
+      maxSqm: acc.max,
+      estimateSqm,
+      min: round(acc.min * p.surfaceSqm, 10),
+      max: round(acc.max * p.surfaceSqm, 10),
+      estimate,
+      dealPct: pct(p.price, estimate),
+      overMaxPct: priceSqm > acc.max ? Math.round((priceSqm / acc.max - 1) * 100) : null,
+    };
+  } else v.notes.push(`Nessun valore dell’accordo territoriale per la zona ${p.omiZone}.`);
+
   const perSqm = (rows: { price: number; surfaceSqm: number | null }[]) =>
     rows.map((r) => r.price / (r.surfaceSqm || 0)).filter((x) => x > 2 && x < 60);
-  const since = new Date(Date.now() - 24 * 31 * 86400000);
-  // prezzi reali: annunci in affitto della zona usciti dal mercato come affittati
-  const rented = perSqm(
-    await prisma.property.findMany({
-      where: { contractType: 'AFFITTO', omiZone: p.omiZone, isDemoData: false, exitOutcome: { in: ['VENDUTO', 'PROBABILE_VENDUTO'] }, removedAt: { gte: since }, surfaceSqm: { gte: 20, lte: 250 } },
-      select: { price: true, surfaceSqm: true },
-      take: 5000,
-    })
-  );
-  if (rented.length >= 3) {
-    const medianSqm = r1(quantileF(rented, 0.5));
-    const estimate = round(medianSqm * p.surfaceSqm, 10);
-    v.sold = { medianSqm, p25Sqm: r1(quantileF(rented, 0.25)), p75Sqm: r1(quantileF(rented, 0.75)), count: rented.length, months: 24, estimate, dealPct: pct(p.price, estimate), scope: `zona OMI ${p.omiZone}` };
-  } else v.notes.push(`${rented.length ? `Solo ${rented.length} affitti conclusi` : 'Nessun affitto concluso'} nella zona ${p.omiZone} negli ultimi 24 mesi: ne servono almeno 3 per i prezzi reali.`);
   // da affitti: canoni richiesti dagli annunci attivi della zona
   const asking = perSqm(
     await prisma.property.findMany({
@@ -394,7 +418,7 @@ export async function valueRental(p: PropertyForValuation & { comune?: string | 
       dealPct: pct(p.price, estimate),
     };
   }
-  return v.omi || v.sold || v.asking || v.notes.length ? v : null;
+  return v.omi || v.accordo || v.asking || v.notes.length ? v : null;
 }
 
 /** percentile con decimali (canoni al m²) */

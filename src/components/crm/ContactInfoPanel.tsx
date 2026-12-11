@@ -138,7 +138,7 @@ export default function ContactInfoPanel({ contact, onSaved }: { contact: Contac
             <select value={form.contractIntent || ''} onChange={(e) => setForm({ ...form, contractIntent: e.target.value })} className={`${inputCls} mt-0.5 py-2`}>
               <option value="">Non indicato</option>
               <option value="VENDITA">Vendita</option>
-              <option value="LOCAZIONE">Affitto</option>
+              <option value="LOCAZIONE">Locazione</option>
             </select>
           </label>
           <div className="flex justify-end gap-2 pt-1">

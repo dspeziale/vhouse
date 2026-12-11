@@ -6,6 +6,7 @@ import { assessBait, baitContextFor } from '@/lib/bait';
 import { zoneLiquidity } from '@/lib/liquidity';
 import { strPotential } from '@/lib/str-potential';
 import { rentReference } from '@/lib/rent-reference';
+import { getOmiZone } from '@/lib/omi-zones';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
@@ -76,7 +77,9 @@ export async function GET(
     const str = await strPotential(property).catch(() => null);
     // canone di riferimento (concordato, OMI di locazione, annunci della zona)
     const rent = await rentReference(property).catch(() => null);
-    return NextResponse.json({ property, comparables, valuation, bait, liquidity, str, rent });
+    // nome della zona OMI (es. "Garbatella") accanto al codice
+    const omiZoneName = property.omiZone ? (getOmiZone(property.omiZone)?.name ?? null) : null;
+    return NextResponse.json({ property, comparables, valuation, bait, liquidity, str, rent, omiZoneName });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

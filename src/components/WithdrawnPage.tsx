@@ -9,6 +9,8 @@ import { Badge, KeyFactsInline, ZoneLine, eur as euro } from '@/components/Prope
 import { TYPE_LABEL } from '@/components/PropertyFilters';
 import { exitLabel, type ExitOutcome, type ExitReason } from '@/lib/exit-labels';
 import PropertyTitle from '@/components/PropertyTitle';
+import { ValuationBars } from '@/components/ValuationStrip';
+import type { Valuation } from '@/lib/valuation';
 
 interface Item {
   id: string;
@@ -41,6 +43,7 @@ interface Item {
   exitReasons: ExitReason[] | null;
   firstPrice: number;
   dropPct: number;
+  valuation?: Valuation | null;
 }
 
 type Tab = 'invenduti' | 'venduti' | 'incerti' | 'zone' | 'ripubblicati' | 'tutti';
@@ -134,7 +137,7 @@ function Row({ p, relist }: { p: Item; relist?: boolean }) {
             </span>
           )}
           {p.propertyType && <Badge>{TYPE_LABEL[p.propertyType] || p.propertyType}</Badge>}
-          {p.contractType === 'AFFITTO' && <Badge tone="indigo">Affitto</Badge>}
+          {p.contractType === 'AFFITTO' && <Badge tone="indigo">Locazione</Badge>}
           {p.advertiserType === 'PRIVATO' && <Badge tone="violet">Privato</Badge>}
           {p.dropPct > 0 && <Badge tone="rose">−{p.dropPct}% da {euro(p.firstPrice)}</Badge>}
         </div>
@@ -175,6 +178,7 @@ function Row({ p, relist }: { p: Item; relist?: boolean }) {
             </Link>
           )}
         </div>
+        {p.valuation && <ValuationBars valuation={p.valuation} />}
         {!relist && p.exitReasons && p.exitReasons.length > 0 && <Reasons reasons={p.exitReasons} outcome={p.exitOutcome} />}
       </div>
     </li>
@@ -390,7 +394,7 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
               {(
                 [
                   ['VENDITA', 'Vendita'],
-                  ['AFFITTO', 'Affitto'],
+                  ['AFFITTO', 'Locazione'],
                   ['TUTTI', 'Entrambi'],
                 ] as const
               ).map(([v, label]) => (

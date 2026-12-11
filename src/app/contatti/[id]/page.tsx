@@ -416,7 +416,7 @@ function ContactDetailContent() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold text-[#0B192C]"><PropertyTitle title={p.title} /></p>
                         <p className="truncate text-[11px] text-slate-500">
-                          {p.contractType === 'AFFITTO' ? 'Affitto' : 'Vendita'} · €{p.price.toLocaleString('it-IT')} · {p.surfaceSqm} mq · {p.quartiere || p.comune}
+                          {p.contractType === 'AFFITTO' ? 'Locazione' : 'Vendita'} · €{p.price.toLocaleString('it-IT')} · {p.surfaceSqm} mq · {p.quartiere || p.comune}
                           {p.status === 'REMOVED' ? ' · ritirato' : ''}
                         </p>
                       </div>

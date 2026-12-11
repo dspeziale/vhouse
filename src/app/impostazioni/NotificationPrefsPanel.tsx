@@ -127,7 +127,7 @@ export default function NotificationPrefsPanel() {
               <div className="flex flex-wrap gap-1.5">
                 {(['VENDITA', 'AFFITTO', 'TUTTI'] as const).map((c) => (
                   <button key={c} type="button" className={chip(nl.contract === c)} onClick={() => setNl({ contract: c })}>
-                    {c === 'VENDITA' ? 'Vendita' : c === 'AFFITTO' ? 'Affitto' : 'Tutti'}
+                    {c === 'VENDITA' ? 'Vendita' : c === 'AFFITTO' ? 'Locazione' : 'Tutti'}
                   </button>
                 ))}
               </div>

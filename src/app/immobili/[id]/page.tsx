@@ -273,18 +273,31 @@ function Card({ title, icon: Icon, action, children, tone = 'default' }: { title
   );
 }
 
-function Fact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
+function HeroFact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-teal-700">
-        <Icon className="h-4 w-4" />
-      </span>
+    <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5">
+      <Icon className="h-4 w-4 shrink-0 text-teal-300" />
       <span className="min-w-0">
-        <span className="block text-[11px] text-slate-500">{label}</span>
-        <span className="block truncate text-sm font-bold text-[#0B192C]">{value}</span>
+        <span className="block text-[10px] leading-tight text-slate-400">{label}</span>
+        <span className="block truncate text-[13px] font-bold text-white">{value}</span>
       </span>
     </div>
   );
+}
+
+/** €/mq: vendite in euro interi, locazioni con un decimale */
+function sqmText(n: number, rent: boolean) {
+  return rent ? `€${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })}/mq` : `€${Math.round(n).toLocaleString('it-IT')}/mq`;
+}
+
+/** I €/mq dei tre riquadri di valutazione, da mettere accanto al €/mq richiesto. */
+function sqmRefs(v: Valuation) {
+  const out: { label: string; sqm: number; tone: string; title: string }[] = [];
+  if (v.omi) out.push({ label: v.omi.source === 'ANNUNCI' ? 'Stima annunci' : 'OMI', sqm: v.omi.estimateSqm, tone: 'text-teal-300', title: 'Stima OMI al mq per le caratteristiche dell’immobile' });
+  if (v.accordo) out.push({ label: 'Accordo', sqm: v.accordo.estimateSqm, tone: 'text-amber-300', title: 'Canone concordato al mq (accordo territoriale)' });
+  if (v.sold) out.push({ label: 'Prezzi reali', sqm: v.sold.medianSqm, tone: 'text-amber-300', title: 'Mediana al mq degli atti della zona' });
+  if (v.asking) out.push({ label: 'Annunci', sqm: v.asking.realSqm, tone: 'text-sky-300', title: 'Quotazione da annunci al mq' });
+  return out;
 }
 
 export default function PropertyDetailPage() {
@@ -305,6 +318,8 @@ function PropertyDetailContent() {
   const [str, setStr] = useState<StrPotential | null>(null);
   const [rent, setRent] = useState<RentReference | null>(null);
   const [zoneOpen, setZoneOpen] = useState(false);
+  const [omiZoneName, setOmiZoneName] = useState<string | null>(null);
+  const [baitOpen, setBaitOpen] = useState(false);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
@@ -325,6 +340,7 @@ function PropertyDetailContent() {
           setLiquidity(data.liquidity || null);
           setStr(data.str || null);
           setRent(data.rent || null);
+          setOmiZoneName(data.omiZoneName || null);
           setNotes(data.property?.privateNotes || '');
         }
         setLoading(false);
@@ -437,7 +453,7 @@ function PropertyDetailContent() {
                     <TypeIcon className="h-3 w-3" /> {TYPE_LABEL[property.propertyType] || property.propertyType}
                   </span>
                   {property.contractType === 'AFFITTO' && (
-                    <span className="rounded-md bg-indigo-400/25 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-indigo-100">Affitto</span>
+                    <span className="rounded-md bg-indigo-400/25 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-indigo-100">Locazione</span>
                   )}
                   {property.advertiserType === 'PRIVATO' && (
                     <span className="rounded-md bg-violet-500 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
@@ -459,6 +475,26 @@ function PropertyDetailContent() {
                     <AuctionBadge kind="ASTA" className="mr-0 px-2 py-1" />
                   )}
                   <span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${status.tone}`}>{status.label}</span>
+                  {/* possibile specchietto per le allodole: etichetta piccola, il dettaglio si apre al clic */}
+                  {bait && bait.level !== 'BASSO' && (
+                    <button
+                      type="button"
+                      onClick={() => setBaitOpen((o) => !o)}
+                      className={`vh-keep inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${bait.level === 'ALTO' ? 'bg-rose-500 text-white' : 'bg-rose-100 text-rose-700'}`}
+                      title="Clicca per vedere i segnali trovati"
+                    >
+                      <AlertTriangle className="h-3 w-3" /> {bait.level === 'ALTO' ? 'Possibile specchietto' : 'Da verificare'} · {bait.points}/100
+                    </button>
+                  )}
+                  {/* locazioni: canone sopra il massimo dell'accordo territoriale */}
+                  {valuation?.accordo?.overMaxPct != null && (
+                    <span
+                      className="vh-keep inline-flex items-center gap-1 rounded-md bg-orange-500 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white"
+                      title={`Il canone richiesto supera del ${valuation.accordo.overMaxPct}% il massimo dell’accordo territoriale (zona ${valuation.accordo.zone})`}
+                    >
+                      <AlertTriangle className="h-3 w-3" /> Sopra l’accordo +{valuation.accordo.overMaxPct}%
+                    </span>
+                  )}
                   {oppStatus && (
                     <span className="rounded-md bg-teal-400/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-teal-100">
                       {OPPORTUNITY_LABEL[oppStatus] || oppStatus}
@@ -490,6 +526,7 @@ function PropertyDetailContent() {
                       }
                     >
                       Zona OMI {property.omiZone}
+                      {omiZoneName ? ` · ${omiZoneName}` : ''}
                     </span>
                   )}
                   {property.comune === 'Roma' && (
@@ -534,7 +571,7 @@ function PropertyDetailContent() {
                     </div>
                   )}
                   <div className="pb-1">
-                    <p className="text-sm font-bold tabular-nums text-slate-200">{eur(property.pricePerSqm)}/mq{property.contractType === 'AFFITTO' ? ' al mese' : ''}</p>
+                    <p className="text-sm font-bold tabular-nums text-slate-200">{sqmText(property.price / property.surfaceSqm, property.contractType === 'AFFITTO')}{property.contractType === 'AFFITTO' ? ' al mese' : ''}</p>
                     {ai && ai.deviationPct !== 0 && (
                       <p className={`text-xs font-bold tabular-nums ${ai.deviationPct < 0 ? 'text-emerald-300' : 'text-slate-400'}`}>
                         {ai.deviationPct > 0 ? '+' : ''}
@@ -542,6 +579,28 @@ function PropertyDetailContent() {
                       </p>
                     )}
                   </div>
+                  {/* €/mq di confronto: OMI, prezzi reali (o accordo per le locazioni), annunci */}
+                  {valuation && (
+                    <div className="flex flex-wrap gap-1.5 pb-1">
+                      {sqmRefs(valuation).map((r) => (
+                        <span key={r.label} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-center" title={r.title}>
+                          <span className={`block text-[9px] font-bold uppercase tracking-wider ${r.tone}`}>{r.label}</span>
+                          <span className="block text-sm font-extrabold tabular-nums text-white">{sqmText(r.sqm, valuation.kind === 'AFFITTO')}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* caratteristiche principali, subito sotto il prezzo */}
+                <div className="mt-4 grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-7">
+                  <HeroFact icon={Ruler} label="Superficie" value={`${property.surfaceSqm} mq`} />
+                  <HeroFact icon={Layers} label="Locali" value={property.rooms ?? '—'} />
+                  <HeroFact icon={BedDouble} label="Camere" value={property.bedrooms ?? '—'} />
+                  <HeroFact icon={Bath} label="Bagni" value={property.bathrooms ?? '—'} />
+                  <HeroFact icon={Building2} label="Piano" value={property.floor ?? '—'} />
+                  <HeroFact icon={Wrench} label="Stato" value={CONDITION_LABEL[property.condition] || property.condition} />
+                  <HeroFact icon={Zap} label="Classe energetica" value={property.energyClass ?? '—'} />
                 </div>
               </div>
 
@@ -585,7 +644,7 @@ function PropertyDetailContent() {
             </div>
 
             {/* possibile specchietto per le allodole: motivi e cosa fare */}
-            {bait && bait.level !== 'BASSO' && (
+            {bait && bait.level !== 'BASSO' && baitOpen && (
               <div className={`mt-4 rounded-2xl border p-4 ${bait.level === 'ALTO' ? 'border-rose-400/40 bg-rose-500/15' : 'border-rose-300/20 bg-rose-500/5'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[11px] font-bold uppercase tracking-widest text-rose-200">
@@ -704,16 +763,6 @@ function PropertyDetailContent() {
 
         <PhotoGallery images={property.images || []} title={title} sourceUrl={property.listings.find((l) => l.originalUrl)?.originalUrl} />
 
-        {/* Dati principali */}
-        <section className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100/80 p-2 sm:grid-cols-4 xl:grid-cols-7">
-          <Fact icon={Ruler} label="Superficie" value={`${property.surfaceSqm} mq`} />
-          <Fact icon={Layers} label="Locali" value={property.rooms ?? '—'} />
-          <Fact icon={BedDouble} label="Camere" value={property.bedrooms ?? '—'} />
-          <Fact icon={Bath} label="Bagni" value={property.bathrooms ?? '—'} />
-          <Fact icon={Building2} label="Piano" value={property.floor ?? '—'} />
-          <Fact icon={Wrench} label="Stato" value={CONDITION_LABEL[property.condition] || property.condition} />
-          <Fact icon={Zap} label="Classe energetica" value={property.energyClass ?? '—'} />
-        </section>
 
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Colonna principale */}

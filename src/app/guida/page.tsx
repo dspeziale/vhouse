@@ -194,7 +194,7 @@ const SECTIONS: Section[] = [
         <List
           items={[
             <>
-              <b>Vendite e affitti</b>: quattro riquadri (vendite da agenzia, vendite da privati, affitti da agenzia, affitti da privati). Il numero dei privati con telefono è
+              <b>Vendite e locazioni</b>: cinque riquadri (vendite da agenzia, vendite da privati, aste, locazioni da agenzia, locazioni da privati). Il numero dei privati con telefono è
               evidenziato: sono i proprietari che puoi chiamare direttamente.
             </>,
             <>
@@ -224,7 +224,7 @@ const SECTIONS: Section[] = [
         <List
           items={[
             <>
-              <b>Vendita / Affitto / Tutti</b>: di default vedi le vendite. In affitto il prezzo è il canone mensile e il €/mq è al mese.
+              <b>Vendita / Locazione / Tutti</b>: di default vedi le vendite. In affitto il prezzo è il canone mensile e il €/mq è al mese.
             </>,
             <>
               <b>Agenzie e privati / Agenzie / Privati con telefono</b>: “Privati con telefono” mostra solo i proprietari diretti, con il numero in evidenza sulla scheda.
@@ -322,7 +322,7 @@ const SECTIONS: Section[] = [
               <b>Foto</b>: galleria a schermo intero. Alcuni siti caricano una sola foto: in quel caso trovi il link all’annuncio originale.
             </>,
             <>
-              <b>Prezzo</b>, €/mq e scostamento dalla media di zona; badge <i>Affitto</i>, <i>Privato</i>, <i>Asta</i>.
+              <b>Prezzo</b>, €/mq e scostamento dalla media di zona; badge <i>Locazione</i>, <i>Privato</i>, <i>Asta</i>.
             </>,
             <>
               <b>Proprietario privato</b>: riquadro viola con nome e telefono, pulsanti <i>Chiama</i> e <i>WhatsApp</i> e gli altri numeri trovati.

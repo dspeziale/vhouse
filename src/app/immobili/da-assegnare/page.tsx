@@ -44,7 +44,7 @@ export default function DaAssegnarePage() {
             <PropertyTitle title={r.title} />
           </Link>
           <p className="truncate text-[11px] text-slate-500">
-            {r.contractType === 'AFFITTO' ? 'Affitto' : 'Vendita'}
+            {r.contractType === 'AFFITTO' ? 'Locazione' : 'Vendita'}
             {r.advertiserType === 'PRIVATO' ? ' · privato' : ''} · {eur(r.price)} · {r.surfaceSqm} mq
           </p>
         </div>

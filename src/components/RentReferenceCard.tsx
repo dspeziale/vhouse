@@ -8,7 +8,7 @@ function Status({ sqm, min, max }: { sqm: number | null; min: number; max: numbe
   if (sqm == null) return null;
   if (sqm > max) {
     const over = Math.round((sqm / max - 1) * 100);
-    return <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">+{over}% sopra il massimo</span>;
+    return <span className="vh-keep rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold text-white">+{over}% sopra il massimo</span>;
   }
   if (sqm < min) return <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-700">sotto il minimo</span>;
   return <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">dentro la forchetta</span>;

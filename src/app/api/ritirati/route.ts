@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { classifyExits } from '@/lib/exit-outcome';
 import { getOmiZone } from '@/lib/omi-zones';
+import { valueProperty, valueRental, type Valuation } from '@/lib/valuation';
 
 const SELECT = {
   id: true,
@@ -35,6 +36,17 @@ const SELECT = {
   exitScore: true,
   exitReasons: true,
   priceHistory: { select: { price: true }, orderBy: { recordedAt: 'asc' as const }, take: 1 },
+  // per la valutazione (tre barre, come sugli immobili attivi)
+  condition: true,
+  floor: true,
+  energyClass: true,
+  locationId: true,
+  latitude: true,
+  longitude: true,
+  description: true,
+  isAddressVerified: true,
+  features: true,
+  location: { select: { omiMinSqm: true, omiMaxSqm: true, omiSemester: true, name: true } },
 } satisfies Prisma.PropertySelect;
 
 const PAGE = 24;
@@ -158,6 +170,14 @@ export async function GET(req: Request) {
       return n ? Math.round(s / n) : null;
     };
 
+    // valutazione di ogni ritirato della pagina: vendite OMI, prezzi reali e annunci attivi; locazioni OMI, accordo e annunci
+    const deedCache = new Map<string, number[]>();
+    const valuations: (Valuation | null)[] = [];
+    for (const p of items) {
+      valuations.push(
+        await (p.contractType === 'AFFITTO' ? valueRental(p) : valueProperty(p, { deedCache })).catch(() => null)
+      );
+    }
     return NextResponse.json({
       tab,
       days,
@@ -178,12 +198,16 @@ export async function GET(req: Request) {
         venduti: { sqm: avg(['VENDUTO', 'PROBABILE_VENDUTO'], 'pricePerSqm'), days: avg(['VENDUTO', 'PROBABILE_VENDUTO'], 'daysOnMarket') },
         invenduti: { sqm: avg(['PROBABILE_INVENDUTO'], 'pricePerSqm'), days: avg(['PROBABILE_INVENDUTO'], 'daysOnMarket') },
       },
-      items: items.map((p) => {
+      items: items.map((p, i) => {
         const first = p.priceHistory[0]?.price ?? p.price;
         return {
           ...p,
           images: p.images.slice(0, 1),
           priceHistory: undefined,
+          description: undefined,
+          features: undefined,
+          location: undefined,
+          valuation: valuations[i],
           firstPrice: first,
           dropPct: first > p.price ? Math.round(((first - p.price) / first) * 1000) / 10 : 0,
         };

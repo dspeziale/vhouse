@@ -81,7 +81,8 @@ export async function GET() {
       prisma.refreshRun.findFirst({ where: { status: { in: ['DONE', 'RUNNING'] } }, orderBy: { startedAt: 'desc' } }),
       prisma.contact.count({ where: { nextActivityAt: { lte: endOfToday } } }),
       // vendite/affitti × agenzie/privati
-      prisma.property.groupBy({ by: ['contractType', 'advertiserType'], where: ACTIVE, _count: { id: true } }),
+      // (le aste giudiziarie a parte: hanno il loro riquadro)
+      prisma.property.groupBy({ by: ['contractType', 'advertiserType'], where: { ...ACTIVE, NOT: { title: { startsWith: '[ASTA]' } } }, _count: { id: true } }),
       prisma.property.count({ where: { ...ACTIVE, advertiserType: 'PRIVATO', advertiserPhone: { not: null } } }),
     ]);
     const split = Object.fromEntries(splitRows.map((r) => [`${r.contractType}_${r.advertiserType}`, r._count.id]));
