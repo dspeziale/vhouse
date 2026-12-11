@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Ban, ChevronDown, Loader2, Phone, Search, ShieldCheck, Undo2, UserRoundSearch } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import Pager from '@/components/Pager';
+import PropertyTitle from '@/components/PropertyTitle';
 
 interface Row {
   key: string;
@@ -279,7 +280,7 @@ function AdvertiserCard({ row, open, onToggle, onMark }: { row: Row; open: boole
                       <img src={p.image} alt="" referrerPolicy="no-referrer" loading="lazy" className="h-16 w-20 shrink-0 rounded-lg object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} />
                     )}
                     <div className="min-w-0 text-xs">
-                      <div className="truncate font-bold text-[#0B192C]">{p.title}</div>
+                      <div className="truncate font-bold text-[#0B192C]"><PropertyTitle title={p.title} /></div>
                       <div className="truncate text-slate-500">
                         {p.quartiere || p.comune}
                         {p.omiZone ? ` · ${p.omiZone}` : ''} · {p.daysOnMarket} gg

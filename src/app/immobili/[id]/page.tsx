@@ -59,6 +59,8 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+import PropertyTitle, { AuctionBadge } from '@/components/PropertyTitle';
+import { plainTitle } from '@/lib/auction-title';
 
 const RomeMap = dynamic(() => import('@/components/RomeMap'), {
   ssr: false,
@@ -446,7 +448,7 @@ function PropertyDetailContent() {
                     <span className="rounded-md bg-rose-500 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white">Venduto</span>
                   )}
                   {isPreAuction && (
-                    <span className="rounded-md bg-orange-400 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-orange-950">Preasta · prima dell’asta</span>
+                    <AuctionBadge kind="PREASTA" className="mr-0 px-2 py-1" />
                   )}
                   {isBareOwnership(property.title, property.description) && (
                     <span className="rounded-md bg-sky-300 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-sky-950" title="C'è un usufrutto: chi compra ottiene la piena proprietà solo alla fine dell'usufrutto. Il prezzo non è confrontabile con il mercato.">
@@ -454,9 +456,7 @@ function PropertyDetailContent() {
                     </span>
                   )}
                   {isAuction && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-950">
-                      <Gavel className="h-3 w-3" /> Asta giudiziaria
-                    </span>
+                    <AuctionBadge kind="ASTA" className="mr-0 px-2 py-1" />
                   )}
                   <span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${status.tone}`}>{status.label}</span>
                   {oppStatus && (
@@ -688,7 +688,7 @@ function PropertyDetailContent() {
               >
                 <FileDown className="h-4 w-4" /> PDF per il cliente
               </a>
-              <SendPropertyEmail propertyId={property.id} title={property.title} url={property.listings.find((l) => l.originalUrl)?.originalUrl} />
+              <SendPropertyEmail propertyId={property.id} title={plainTitle(property.title)} url={property.listings.find((l) => l.originalUrl)?.originalUrl} />
             </div>
           </div>
         </section>
@@ -767,7 +767,7 @@ function PropertyDetailContent() {
                           {m.score >= 80 ? 'Quasi certo' : 'Probabile'} · {m.score}
                         </span>
                         <Link href={`/immobili/${m.id}`} className="text-sm font-semibold text-[#0B192C] hover:underline">
-                          {m.title.slice(0, 90)}
+                          <PropertyTitle title={m.title} max={90} />
                         </Link>
                         <span className="text-sm tabular-nums text-slate-600">{m.price.toLocaleString('it-IT')} €</span>
                         {m.url && (
@@ -993,7 +993,7 @@ function PropertyDetailContent() {
                         href={`/immobili/${c.id}`}
                         className="group rounded-xl border border-slate-100 bg-slate-50 p-3 transition hover:border-teal-500 hover:bg-white"
                       >
-                        <p className="truncate text-xs font-bold text-slate-800 group-hover:text-teal-700">{c.title.replace(/^\[(PRE)?ASTA\]\s*/, '')}</p>
+                        <p className="truncate text-xs font-bold text-slate-800 group-hover:text-teal-700"><PropertyTitle title={c.title} /></p>
                         <div className="mt-1 flex items-baseline justify-between gap-2">
                           <p className="text-sm font-extrabold tabular-nums text-[#0B192C]">{eur(c.price)}</p>
                           <p className="text-[11px] tabular-nums text-slate-500">
@@ -1030,7 +1030,7 @@ function PropertyDetailContent() {
 
             <ListingDocumentsCard listings={property.listings} />
 
-            <ListingContactsCard listings={property.listings} propertyTitle={property.title} propertyId={property.id} />
+            <ListingContactsCard listings={property.listings} propertyTitle={plainTitle(property.title)} propertyId={property.id} />
 
             <Card title="Posizione" icon={MapPin}>
               {property.latitude && property.longitude ? (

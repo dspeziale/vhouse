@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { matchesForBuyer } from '@/lib/buyer-matching-service';
 
+import { plainTitle } from '@/lib/auction-title';
 function fail(err: unknown, where: string) {
   const msg = err instanceof Error ? err.message : '';
   if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
@@ -111,7 +112,7 @@ export async function POST(req: Request, context: { params: Promise<{ buyerId: s
           contactId: buyer.contactId,
           userId: session.userId,
           channel,
-          summary: `Proposti ${props.length} immobili: ${props.map((p) => `${p.title.replace(/^\[(PRE)?ASTA\]\s*/, '')} (€${p.price.toLocaleString('it-IT')})`).join('; ')}`.slice(0, 2000),
+          summary: `Proposti ${props.length} immobili: ${props.map((p) => `${plainTitle(p.title)} (€${p.price.toLocaleString('it-IT')})`).join('; ')}`.slice(0, 2000),
           outcome: 'PROPOSTA_INVIATA',
           propertyId: props.length === 1 ? props[0].id : null,
         },

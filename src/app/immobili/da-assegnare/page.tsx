@@ -7,6 +7,7 @@ import DataTable, { type Column } from '@/components/DataTable';
 import ZonePicker from '@/components/ZonePicker';
 import { PageHero, Panel, heroGhostBtn, inputCls } from '@/components/crm/ui';
 import { ArrowLeft, Info, MapPinOff, Search } from 'lucide-react';
+import PropertyTitle from '@/components/PropertyTitle';
 
 interface Row {
   id: string;
@@ -40,7 +41,7 @@ export default function DaAssegnarePage() {
       render: (r) => (
         <div className="min-w-0 max-w-[340px]">
           <Link href={`/immobili/${r.id}`} target="_blank" className="block truncate text-sm font-bold text-[#0B192C] hover:text-teal-700">
-            {r.title}
+            <PropertyTitle title={r.title} />
           </Link>
           <p className="truncate text-[11px] text-slate-500">
             {r.contractType === 'AFFITTO' ? 'Affitto' : 'Vendita'}

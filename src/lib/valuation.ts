@@ -20,6 +20,8 @@ export interface ValuationFactor {
 }
 
 export interface Valuation {
+  /** VENDITA: valori in euro; AFFITTO: canoni al mese (€/mese, €/m² al mese) */
+  kind?: 'VENDITA' | 'AFFITTO';
   surfaceSqm: number;
   askingPrice: number;
   omi?: {
@@ -54,6 +56,9 @@ export interface Valuation {
   };
   sold?: {
     medianSqm: number;
+    /** metà centrale dei prezzi (25° e 75° percentile), per la barra min–max */
+    p25Sqm: number;
+    p75Sqm: number;
     count: number;
     months: number;
     estimate: number;
@@ -143,6 +148,14 @@ export function omiFactors(p: PropertyForValuation): ValuationFactor[] {
 }
 
 const round = (n: number, step = 1000) => Math.round(n / step) * step;
+/** percentile (0…1) di una lista di valori */
+const quantile = (vals: number[], q: number) => {
+  const s = [...vals].sort((a, b) => a - b);
+  if (!s.length) return 0;
+  const i = (s.length - 1) * q;
+  const lo = Math.floor(i);
+  return Math.round(s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo));
+};
 const pct = (price: number, value: number) => Math.round(((price - value) / value) * 1000) / 10;
 
 // quotazioni OMI della zona e atti di vendita sono valori residenziali: terreni, negozi, uffici e stabili non si confrontano
@@ -160,7 +173,7 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
     const head = p.title.split(/\s+(con|e|più|\+)\s+/i)[0];
     if (NON_RESIDENTIAL_TITLE.test(head) && !/\b(appartament|attico|villa|villino|locali|bilocale|trilocale|quadrilocale|monolocale|casa)\b/i.test(head)) return null;
   }
-  const v: Valuation = { surfaceSqm: p.surfaceSqm, askingPrice: p.price, notes: [] };
+  const v: Valuation = { kind: 'VENDITA', surfaceSqm: p.surfaceSqm, askingPrice: p.price, notes: [] };
 
   // 1) quotazione ufficiale della zona OMI dell'immobile;
   // 2) senza zona OMI: quotazioni ufficiali delle zone OMI del quartiere (mediana dei minimi e dei massimi);
@@ -284,7 +297,7 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
     if (vals.length >= 3) {
       const medianSqm = median(vals);
       const estimate = round(medianSqm * p.surfaceSqm);
-      v.sold = { medianSqm, count: vals.length, months, estimate, dealPct: pct(p.price, estimate), scope };
+      v.sold = { medianSqm, p25Sqm: quantile(vals, 0.25), p75Sqm: quantile(vals, 0.75), count: vals.length, months, estimate, dealPct: pct(p.price, estimate), scope };
     } else {
       v.notes.push(
         vals.length
@@ -302,4 +315,92 @@ export function dealLabel(dealPct: number): { label: string; tone: 'great' | 'go
   if (dealPct <= -5) return { label: 'Buon prezzo', tone: 'good' };
   if (dealPct < 5) return { label: 'In linea con il valore', tone: 'fair' };
   return { label: 'Sopra il valore', tone: 'high' };
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Valutazione del canone di un immobile in affitto a Roma, con gli stessi tre riquadri della vendita:
+ * 1) OMI: forchetta di locazione della zona (€/m² al mese) per il tipo di abitazione, con la stessa scaletta delle caratteristiche;
+ * 2) prezzi reali: canoni degli annunci della zona usciti dal mercato come affittati (certi o probabili, ultimi 24 mesi, almeno 3);
+ * 3) da affitti: canoni richiesti dagli annunci in affitto attivi della zona (almeno 5).
+ */
+export async function valueRental(p: PropertyForValuation & { comune?: string | null }): Promise<Valuation | null> {
+  if (p.contractType !== 'AFFITTO' || !p.surfaceSqm || p.surfaceSqm < 10 || !p.price) return null;
+  if (NON_RESIDENTIAL_TYPES.has(p.propertyType)) return null;
+  if ((p.comune ?? 'Roma').trim().toLowerCase() !== 'roma' || !p.omiZone) return null;
+  const v: Valuation = { kind: 'AFFITTO', surfaceSqm: p.surfaceSqm, askingPrice: p.price, notes: [] };
+  const zone = getOmiZone(p.omiZone);
+  const { omiRentBand } = await import('./rent-reference');
+  const band = omiRentBand(p.omiZone, p.propertyType, p.condition);
+  if (band && band.max >= band.min) {
+    const factors = omiFactors(p);
+    const position = Math.max(0, Math.min(100, factors.reduce((s, f) => s + f.delta, 0)));
+    const estimateSqm = r1(band.min + ((band.max - band.min) * position) / 100);
+    const estimate = round(estimateSqm * p.surfaceSqm, 10);
+    v.omi = {
+      semester: omiSemester(),
+      zone: zone ? { code: zone.code, name: zone.name, tipo: band.tipo || 'Abitazioni civili' } : null,
+      minSqm: band.min,
+      maxSqm: band.max,
+      position,
+      estimateSqm,
+      min: round(band.min * p.surfaceSqm, 10),
+      max: round(band.max * p.surfaceSqm, 10),
+      estimate,
+      dealPct: pct(p.price, estimate),
+      factors,
+      source: 'OMI',
+    };
+  } else v.notes.push(`Nessuna quotazione OMI di locazione per la zona ${p.omiZone}.`);
+
+  const perSqm = (rows: { price: number; surfaceSqm: number | null }[]) =>
+    rows.map((r) => r.price / (r.surfaceSqm || 0)).filter((x) => x > 2 && x < 60);
+  const since = new Date(Date.now() - 24 * 31 * 86400000);
+  // prezzi reali: annunci in affitto della zona usciti dal mercato come affittati
+  const rented = perSqm(
+    await prisma.property.findMany({
+      where: { contractType: 'AFFITTO', omiZone: p.omiZone, isDemoData: false, exitOutcome: { in: ['VENDUTO', 'PROBABILE_VENDUTO'] }, removedAt: { gte: since }, surfaceSqm: { gte: 20, lte: 250 } },
+      select: { price: true, surfaceSqm: true },
+      take: 5000,
+    })
+  );
+  if (rented.length >= 3) {
+    const medianSqm = r1(quantileF(rented, 0.5));
+    const estimate = round(medianSqm * p.surfaceSqm, 10);
+    v.sold = { medianSqm, p25Sqm: r1(quantileF(rented, 0.25)), p75Sqm: r1(quantileF(rented, 0.75)), count: rented.length, months: 24, estimate, dealPct: pct(p.price, estimate), scope: `zona OMI ${p.omiZone}` };
+  } else v.notes.push(`${rented.length ? `Solo ${rented.length} affitti conclusi` : 'Nessun affitto concluso'} nella zona ${p.omiZone} negli ultimi 24 mesi: ne servono almeno 3 per i prezzi reali.`);
+  // da affitti: canoni richiesti dagli annunci attivi della zona
+  const asking = perSqm(
+    await prisma.property.findMany({
+      where: { contractType: 'AFFITTO', omiZone: p.omiZone, isDemoData: false, status: { in: ['ACTIVE', 'PRICE_REDUCED', 'UNDER_OFFER'] }, surfaceSqm: { gte: 20, lte: 250 }, NOT: { title: { startsWith: '[ASTA]' } } },
+      select: { price: true, surfaceSqm: true },
+      take: 5000,
+    })
+  );
+  if (asking.length >= 5) {
+    const medianSqm = r1(quantileF(asking, 0.5));
+    const estimate = round(medianSqm * p.surfaceSqm, 10);
+    v.asking = {
+      medianSqm,
+      realSqm: medianSqm,
+      p25Sqm: r1(quantileF(asking, 0.25)),
+      p75Sqm: r1(quantileF(asking, 0.75)),
+      count: asking.length,
+      scope: `zona OMI ${p.omiZone}`,
+      ratio: 1,
+      reliable: asking.length >= 10,
+      estimate,
+      dealPct: pct(p.price, estimate),
+    };
+  }
+  return v.omi || v.sold || v.asking || v.notes.length ? v : null;
+}
+
+/** percentile con decimali (canoni al m²) */
+function quantileF(vals: number[], q: number) {
+  const s = [...vals].sort((a, b) => a - b);
+  const i = (s.length - 1) * q;
+  const lo = Math.floor(i);
+  return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo);
 }

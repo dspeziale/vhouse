@@ -43,6 +43,7 @@ import {
   BellRing,
   type LucideIcon,
 } from 'lucide-react';
+import PropertyTitle from '@/components/PropertyTitle';
 
 interface ContactDetail {
   id: string;
@@ -413,7 +414,7 @@ function ContactDetailContent() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {p.images?.[0] ? <img src={p.images[0]} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" /> : <div className="h-12 w-16 shrink-0 rounded-lg bg-slate-100" />}
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-[#0B192C]">{p.title}</p>
+                        <p className="truncate text-sm font-bold text-[#0B192C]"><PropertyTitle title={p.title} /></p>
                         <p className="truncate text-[11px] text-slate-500">
                           {p.contractType === 'AFFITTO' ? 'Affitto' : 'Vendita'} · €{p.price.toLocaleString('it-IT')} · {p.surfaceSqm} mq · {p.quartiere || p.comune}
                           {p.status === 'REMOVED' ? ' · ritirato' : ''}
@@ -482,7 +483,7 @@ function ContactDetailContent() {
                             {p.latestScore ?? '—'}
                           </span>
                           <Link href={`/immobili/${p.id}`} className="min-w-0 flex-1">
-                            <span className="block truncate text-xs font-bold text-[#0B192C] hover:text-teal-700">{p.title.replace(/^\[(PRE)?ASTA\]\s*/, '')}</span>
+                            <span className="block truncate text-xs font-bold text-[#0B192C] hover:text-teal-700"><PropertyTitle title={p.title} /></span>
                             <span className="block truncate text-[11px] text-slate-500">
                               {p.quartiere || p.comune} · {p.surfaceSqm} mq · {eur(p.price)}
                             </span>
@@ -515,7 +516,7 @@ function ContactDetailContent() {
                           className="group rounded-xl border border-slate-100 bg-slate-50 p-3 transition hover:border-teal-500 hover:bg-white"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="truncate text-xs font-bold text-slate-800 group-hover:text-teal-700">{pr.property.title.replace(/^\[(PRE)?ASTA\]\s*/, '')}</p>
+                            <p className="truncate text-xs font-bold text-slate-800 group-hover:text-teal-700"><PropertyTitle title={pr.property.title} /></p>
                             <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${PROPOSAL_STATUS[pr.status] || PROPOSAL_STATUS.PROPOSTO}`}>
                               {pr.status.toLowerCase()}
                             </span>
@@ -664,7 +665,7 @@ function ContactDetailContent() {
                 <div className="space-y-1.5">
                   {contact.deals.map((d) => (
                     <div key={d.id} className="rounded-xl bg-slate-50 px-3 py-2">
-                      <p className="truncate text-xs font-bold text-slate-800">{d.title}</p>
+                      <p className="truncate text-xs font-bold text-slate-800"><PropertyTitle title={d.title} /></p>
                       <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
                         <span className="h-2 w-2 rounded-full" style={{ background: d.stage.color }} />
                         {d.stage.name}

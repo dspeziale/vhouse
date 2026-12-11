@@ -17,6 +17,7 @@ import {
   ArrowUpRight,
   ShieldCheck,
 } from 'lucide-react';
+import PropertyTitle from '@/components/PropertyTitle';
 
 interface StackedProperty {
   id: string;
@@ -259,7 +260,7 @@ export default function ProspectingPage() {
                       render: (p) => (
                         <>
                           <Link href={`/immobili/${p.id}`} className="line-clamp-2 font-bold text-[#0B192C] hover:text-teal-700">
-                            {p.title.replace(/^\[(PRE)?ASTA\]\s*/, '')}
+                            <PropertyTitle title={p.title} />
                           </Link>
                           <p className="mt-0.5 text-[11px] text-slate-500">
                             {p.quartiere} · {p.surfaceSqm} mq {p.isDemoData ? '· DEMO' : ''}

@@ -7,6 +7,7 @@ import type { Valuation } from '@/lib/valuation';
 import { POI_KIND, type StrPotential } from '@/lib/str-labels';
 import { getOmiZone } from '@/lib/omi-zones';
 
+import { plainTitle } from '@/lib/auction-title';
 /**
  * Scheda immobile in PDF (A4), con l'impaginazione dei report di riferimento (frontespizio blu con riferimenti
  * e indice, capitoli numerati, riquadri di sintesi, tabelle con intestazione blu, piè di pagina riservato).
@@ -314,7 +315,7 @@ export async function buildPropertyPdf(
   extra: { valuation: Valuation | null; str: StrPotential | null; client: boolean; generatedBy?: string; version?: string }
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Scheda immobile: ${p.title}`);
+  doc.setTitle(`Scheda immobile: ${plainTitle(p.title)}`);
   doc.setAuthor('vHouse');
   doc.setCreator('vHouse');
   // carattere PT Sans Narrow (ParaType, licenza SIL OFL), incorporato; se manca il file, Helvetica
@@ -330,7 +331,7 @@ export async function buildPropertyPdf(
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
   }
   const now = new Date();
-  const w = new Writer(doc, font, bold, `Scheda immobile: ${p.title}`, dateTime(now));
+  const w = new Writer(doc, font, bold, `Scheda immobile: ${plainTitle(p.title)}`, dateTime(now));
   const client = extra.client;
   const v = extra.valuation;
   const s = extra.str;
@@ -371,7 +372,7 @@ export async function buildPropertyPdf(
   const bw = bold.widthOfTextAtSize(badge, 7) + 44;
   w.page.drawRectangle({ x: A4[0] - M - bw, y: top - 50, width: bw, height: 16, color: hex('#0b2d5e') });
   w.text(badge, A4[0] - M - bw + 22, top - 44.5, 7, { f: bold, color: WHITE });
-  const tl = w.wrap(`Scheda immobile: ${p.title}`, 18, W, bold).slice(0, 3);
+  const tl = w.wrap(`Scheda immobile: ${plainTitle(p.title)}`, 18, W, bold).slice(0, 3);
   let ty = top - 108 + (tl.length - 1) * 11;
   for (const l of tl) {
     w.text(l, M, ty, 18, { f: bold, color: WHITE });

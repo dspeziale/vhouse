@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { EMPTY_FILTERS, FilterPanel, activeChips, type QuickView } from '@/components/PropertyFilters';
 import type { PropertySearch } from '@/components/PropertySearchLayout';
+import PropertyTitle from '@/components/PropertyTitle';
 
 export interface MapPoint {
   id: string;
@@ -197,7 +198,7 @@ function popupHtml(p: MapPoint): string {
     ${p.image ? `<div class="vp-img"><img src="${esc(p.image)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.parentNode.remove()"></div>` : ''}
     <div class="vp-body">
       <div class="vp-top">
-        <span class="vp-place">${place}${auction ? ' <span class="vp-tag">ASTA</span>' : ''}${p.isDemoData ? ' <span class="vp-tag">DEMO</span>' : ''}</span>
+        <span class="vp-place">${place}${auction ? ' <span class="vp-tag">ASTA</span>' : p.title.startsWith('[PREASTA]') ? ' <span class="vp-tag vp-tag-pre">PRE-ASTA</span>' : ''}${p.isDemoData ? ' <span class="vp-tag">DEMO</span>' : ''}</span>
         <span class="vp-score" style="--c:${sc}">${score}</span>
       </div>
       <div class="vp-title">${esc(cleanTitle(p.title))}</div>
@@ -705,7 +706,7 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[12px] font-semibold text-white">{cleanTitle(p.title)}</div>
+                      <div className="truncate text-[12px] font-semibold text-white"><PropertyTitle title={p.title} /></div>
                       <div className="truncate text-[11px] text-slate-400">
                         {p.quartiere || p.comune} · {eur(p.price)}
                       </div>

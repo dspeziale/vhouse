@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { TelegramError, appUrl, esc, getBotUsername, sendMessage, telegramToken, tg } from './client';
 import { inQuietHours, readPrefs } from '@/lib/notification-prefs';
 
+import { plainTitle } from '@/lib/auction-title';
 /**
  * Bot Telegram del sistema:
  *  - riceve i comandi con long polling (nessun indirizzo pubblico da configurare)
@@ -99,7 +100,7 @@ async function handleOpportunities(chatId: number) {
   if (!top.length) return sendMessage(chatId, '🎯 Nessuna opportunità con score 75 o più al momento.');
   const lines = top.map(
     (p) =>
-      `<b>${p.latestScore}</b> · <a href="${appUrl(`/immobili/${p.id}`)}">${esc(p.title.replace(/^\[ASTA\]\s*/, '[Asta] ').slice(0, 70))}</a>\n   €${p.price.toLocaleString('it-IT')} · ${p.surfaceSqm} mq · ${esc(p.quartiere || p.comune)}`
+      `<b>${p.latestScore}</b> · <a href="${appUrl(`/immobili/${p.id}`)}">${esc(plainTitle(p.title).slice(0, 70))}</a>\n   €${p.price.toLocaleString('it-IT')} · ${p.surfaceSqm} mq · ${esc(p.quartiere || p.comune)}`
   );
   return sendMessage(chatId, `🎯 <b>Migliori opportunità</b>\n\n${lines.join('\n')}`, { text: 'Tutte le opportunità', url: appUrl('/opportunita') });
 }

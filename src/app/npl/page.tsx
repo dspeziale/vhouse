@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ExternalLink, Landmark, Link2, Loader2, Lock, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import Pager, { usePaged } from '@/components/Pager';
+import PropertyTitle from '@/components/PropertyTitle';
 
 interface Asset {
   id: string;
@@ -220,7 +221,7 @@ export default function NplPage() {
                 <Link href={`/immobili/${a.matched.id}`} className="mt-2 flex items-start gap-1.5 rounded-lg bg-teal-50 p-2 text-xs text-teal-800 hover:bg-teal-100">
                   <Link2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span>
-                    Probabilmente è questo annuncio in vHouse: <strong>{a.matched.title.slice(0, 70)}</strong> · {a.matched.surfaceSqm} mq
+                    Probabilmente è questo annuncio in vHouse: <strong><PropertyTitle title={a.matched.title} max={70} /></strong> · {a.matched.surfaceSqm} mq
                     {a.matched.address ? ` · ${a.matched.address}` : a.matched.quartiere ? ` · ${a.matched.quartiere}` : ''}
                   </span>
                 </Link>

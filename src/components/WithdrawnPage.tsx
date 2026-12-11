@@ -8,6 +8,7 @@ import Pager from '@/components/Pager';
 import { Badge, KeyFactsInline, ZoneLine, eur as euro } from '@/components/PropertyFacts';
 import { TYPE_LABEL } from '@/components/PropertyFilters';
 import { exitLabel, type ExitOutcome, type ExitReason } from '@/lib/exit-labels';
+import PropertyTitle from '@/components/PropertyTitle';
 
 interface Item {
   id: string;
@@ -123,7 +124,7 @@ function Row({ p, relist }: { p: Item; relist?: boolean }) {
       )}
       <div className="min-w-0 flex-1">
         <Link href={`/immobili/${p.id}`} className="line-clamp-1 text-sm font-semibold text-[#0B192C] hover:underline">
-          {p.title}
+          <PropertyTitle title={p.title} />
         </Link>
         <div className="mt-0.5 flex flex-wrap items-center gap-1">
           {ex && !relist && (

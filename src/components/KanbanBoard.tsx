@@ -16,6 +16,8 @@ import {
   secondaryBtn,
 } from '@/components/crm/ui';
 import { AlertTriangle, Building2, Clock, Coins, Handshake, ListChecks, Plus, Search, Target, UsersRound, X, type LucideIcon } from 'lucide-react';
+import PropertyTitle from '@/components/PropertyTitle';
+import { plainTitle } from '@/lib/auction-title';
 
 interface Stage {
   id: string;
@@ -296,7 +298,7 @@ export default function KanbanBoard({ pipelineType }: { pipelineType: 'VENDITORI
                       <div className="flex items-start gap-2.5">
                         <Avatar firstName={deal.contact.firstName} lastName={deal.contact.lastName} category={deal.contact.category} size="sm" />
                         <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-bold leading-snug text-[#0B192C]">{deal.title}</p>
+                          <p className="text-[13px] font-bold leading-snug text-[#0B192C]"><PropertyTitle title={deal.title} /></p>
                           <Link href={`/contatti/${deal.contact.id}`} className="text-[11px] font-semibold text-teal-700 hover:underline">
                             {deal.contact.firstName} {deal.contact.lastName}
                           </Link>
@@ -309,7 +311,7 @@ export default function KanbanBoard({ pipelineType }: { pipelineType: 'VENDITORI
                           className="mt-2 flex items-center gap-1.5 truncate rounded-lg bg-slate-50 px-2 py-1.5 text-[11px] text-slate-600 hover:text-teal-700"
                         >
                           <Building2 className="h-3 w-3 shrink-0" />
-                          <span className="truncate">{deal.property.quartiere || deal.property.title}</span>
+                          <span className="truncate">{deal.property.quartiere || plainTitle(deal.property.title)}</span>
                         </Link>
                       )}
 

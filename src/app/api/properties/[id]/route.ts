@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { sanitizeCustomFields } from '@/lib/custom-fields';
 import { setPropertyZone } from '@/lib/street-zones';
-import { valueProperty } from '@/lib/valuation';
+import { valueProperty, valueRental } from '@/lib/valuation';
 import { assessBait, baitContextFor } from '@/lib/bait';
 import { zoneLiquidity } from '@/lib/liquidity';
 import { strPotential } from '@/lib/str-potential';
@@ -61,7 +61,8 @@ export async function GET(
       take: 6,
     });
 
-    const valuation = await valueProperty(property).catch(() => null);
+    // vendita: valore in euro; affitto: canone al mese (OMI di locazione, affitti conclusi, annunci in affitto)
+    const valuation = await (property.contractType === 'AFFITTO' ? valueRental(property) : valueProperty(property)).catch(() => null);
     // rischio "specchietto per le allodole" (solo vendite: sconto dalla quotazione OMI, altrimenti dagli annunci della zona)
     const bait =
       property.contractType === 'VENDITA'

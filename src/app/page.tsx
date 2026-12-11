@@ -27,6 +27,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import PropertyTitle from '@/components/PropertyTitle';
 
 interface DashboardData {
   kpis: {
@@ -394,7 +395,7 @@ export default function DashboardPage() {
                     {p.latestScore ?? '—'}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[#0B192C]">{p.title.replace(/^\[(PRE)?ASTA\]\s*/, '')}</span>
+                    <span className="block truncate text-sm font-bold text-[#0B192C]"><PropertyTitle title={p.title} /></span>
                     <span className="block truncate text-[11px] text-slate-500">
                       {p.quartiere ? `${p.quartiere}, ${p.comune}` : p.comune} · {p.surfaceSqm} mq · {eur(p.pricePerSqm)}/mq
                     </span>

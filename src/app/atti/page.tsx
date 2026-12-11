@@ -7,6 +7,7 @@ import DataTable, { type Column } from '@/components/DataTable';
 import { Modal, PageHero, Panel, heroGhostBtn, heroPrimaryBtn, inputCls, primaryBtn, secondaryBtn } from '@/components/crm/ui';
 import { guessMapping, parseSheet, type ParsedSheet } from '@/lib/client/deed-sheet';
 import { CheckCircle2, FileSpreadsheet, Info, Link2, MapPinned, RefreshCw, Scale, Search, Trash2, Upload, XCircle } from 'lucide-react';
+import PropertyTitle from '@/components/PropertyTitle';
 
 /* ------------------------------------------------------------------ */
 
@@ -155,7 +156,7 @@ export default function AttiPage() {
             </div>
             {r.property ? (
               <Link href={`/immobili/${r.property.id}`} className="mt-0.5 block truncate text-xs font-semibold text-teal-700 hover:underline">
-                {r.property.title}
+                <PropertyTitle title={r.property.title} />
               </Link>
             ) : null}
             {r.property && (
@@ -743,7 +744,7 @@ function ReviewModal({ id, onClose, onDone }: { id: string; onClose: () => void;
                         </div>
                         {p ? (
                           <Link href={`/immobili/${p.id}`} target="_blank" className="mt-0.5 block truncate text-sm font-bold text-[#0B192C] hover:text-teal-700">
-                            {p.title}
+                            <PropertyTitle title={p.title} />
                           </Link>
                         ) : null}
                         {p && (

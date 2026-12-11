@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Gavel, Home, Info, Loader2, Mail, MapPin, Phone, Scale, Search, UserRound } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import Pager, { usePaged } from '@/components/Pager';
+import PropertyTitle from '@/components/PropertyTitle';
 
 interface Notice {
   id: string;
@@ -267,7 +268,7 @@ export default function EreditaPage() {
                           {n.forSale.map((p) => (
                             <li key={p.id}>
                               <Link href={`/immobili/${p.id}`} className="text-xs text-slate-700 hover:text-violet-700 hover:underline">
-                                {p.title.slice(0, 60)} · {eur(p.price)} · {p.surfaceSqm} mq
+                                <PropertyTitle title={p.title} max={60} /> · {eur(p.price)} · {p.surfaceSqm} mq
                               </Link>
                             </li>
                           ))}

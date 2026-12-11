@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, Loader2, Printer } from 'lucide-react';
 import type { Valuation } from '@/lib/valuation';
 import { LIQUIDITY_LABEL, ROTATION_LABEL, type ZoneLiquidity } from '@/lib/liquidity-labels';
+import PropertyTitle from '@/components/PropertyTitle';
 
 /**
  * Scheda di valutazione stampabile (richiesta di Vito: "un esempio completo di valutazione").
@@ -122,7 +123,7 @@ function ValutazioneContent() {
 
       <header className="pb-3">
         <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500">vHouse · scheda di valutazione</p>
-        <h1 className="mt-1 text-xl font-bold">{p.title}</h1>
+        <h1 className="mt-1 text-xl font-bold"><PropertyTitle title={p.title} /></h1>
         <p className="text-sm text-slate-600">
           {[p.address, p.quartiere, p.comune].filter(Boolean).join(' · ')}
           {p.omiZone ? ` · zona OMI ${p.omiZone}` : ''}
@@ -278,7 +279,7 @@ function ValutazioneContent() {
             <tbody>
               {data.comparables.map((c) => (
                 <tr key={c.id} className="border-b border-slate-100">
-                  <td className="py-1">{c.title}</td>
+                  <td className="py-1"><PropertyTitle title={c.title} /></td>
                   <td className="py-1 text-right tabular-nums">{c.surfaceSqm} m²</td>
                   <td className="py-1 text-right tabular-nums">{eur(c.price)}</td>
                   <td className="py-1 text-right tabular-nums">{sqm(c.pricePerSqm)}</td>

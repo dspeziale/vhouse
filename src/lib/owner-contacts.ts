@@ -1,6 +1,7 @@
 import { prisma } from './prisma';
 import { phoneKey } from './contact-rating';
 
+import { plainTitle } from '@/lib/auction-title';
 /** Esiti di una chiamata al proprietario (diventano lo "stato contatto" in testata alla scheda). */
 export const CALL_OUTCOMES = {
   CONTATTATO: { label: 'Contattato', answered: true },
@@ -139,7 +140,7 @@ export async function createPrivateOwners(
           zoneOfInterest: p.quartiere || p.comune,
           address: p.address,
           callStatus: 'DA_CONTATTARE',
-          ...(phones.length ? {} : { notes: `Nessun telefono nell’annuncio “${p.title.slice(0, 120)}”: aggiungilo quando lo trovi.` }),
+          ...(phones.length ? {} : { notes: `Nessun telefono nell’annuncio “${plainTitle(p.title).slice(0, 120)}”: aggiungilo quando lo trovi.` }),
           sellerProfile: { create: { propertyZone: p.quartiere || p.comune, askingExpectation: p.price || null, propertyAddress: p.address } },
         },
         select: { id: true },

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 
+import { plainTitle } from '@/lib/auction-title';
 /**
  * Riepilogo dei ribassi di prezzo: invece di una notifica per ogni ribasso (centinaia a ogni aggiornamento),
  * i ribassi si accumulano e partono in un'unica notifica per utente.
@@ -54,7 +55,7 @@ export async function flushDropDigest(userId: string) {
         userId,
         type: 'RIBASSO_PREZZO',
         title: `Ribasso di prezzo (${pct(d.changePct)})`,
-        message: `${d.title} (${d.where}) è sceso a ${eur(d.price)}`,
+        message: `${plainTitle(d.title)} (${d.where}) è sceso a ${eur(d.price)}`,
         linkUrl: `/immobili/${d.propertyId}`,
       },
     });

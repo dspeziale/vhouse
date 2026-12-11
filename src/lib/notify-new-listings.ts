@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { matchesNewListing, readPrefs } from '@/lib/notification-prefs';
 
+import { plainTitle } from '@/lib/auction-title';
 const PORTAL_NAME: Record<string, string> = { immobiliare: 'Immobiliare.it', idealista: 'Idealista', 'casa.it': 'Casa.it' };
 
 /**
@@ -53,7 +54,7 @@ export async function notifyNewAlertListings(propertyIds: string[]): Promise<num
       data.push({
         userId: u.id,
         type: 'NUOVO_ANNUNCIO',
-        title: `Nuovo annuncio ${portal}: ${p.title}`.slice(0, 180),
+        title: `Nuovo annuncio ${portal}: ${plainTitle(p.title)}`.slice(0, 180),
         message: parts.join(' · '),
         linkUrl: `/immobili/${p.id}`,
       });

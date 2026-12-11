@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { emailLayout, escapeHtml, explainEmailError, isEmailConfigured, sendEmail } from '@/lib/email/mailer';
 
+import { plainTitle } from '@/lib/auction-title';
 const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/;
 const eur = (n: number) => n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
@@ -61,7 +62,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       .map((u) => `<a href="${escapeHtml(u)}" style="color:#0d9488">${escapeHtml(new URL(u).hostname.replace(/^www\./, ''))}</a>`)
       .join(' · ');
     const html = emailLayout({
-      title: p.title,
+      title: plainTitle(p.title),
       intro: note || undefined,
       bodyHtml: [
         place ? `<div style="color:#64748b">${escapeHtml(place)}</div>` : '',
@@ -73,7 +74,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       button: p.listings[0]?.originalUrl ? { text: 'Apri l’annuncio', url: p.listings[0].originalUrl } : undefined,
       footer: `Inviata da ${sender?.name || 'vHouse'} tramite vHouse.`,
     });
-    await sendEmail({ to: to.join(', '), subject: `Immobile: ${p.title}`.slice(0, 180), html, replyTo: sender?.email || undefined });
+    await sendEmail({ to: to.join(', '), subject: `Immobile: ${plainTitle(p.title)}`.slice(0, 180), html, replyTo: sender?.email || undefined });
     await logAudit({ userId: session.userId, action: 'PROPERTY_EMAIL_SENT', entityType: 'Property', entityId: p.id, details: { to } }).catch(() => {});
     return NextResponse.json({ ok: true, sent: to.length });
   } catch (err) {

@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { Bookmark, Building2, Clock, FileText, Gavel, Phone, Sparkles, TrendingDown } from 'lucide-react';
+import { Bookmark, Building2, Clock, FileText, Phone, Sparkles, TrendingDown } from 'lucide-react';
+import { AuctionBadge } from '@/components/PropertyTitle';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import PropertyPhoto from '@/components/PropertyPhoto';
 import { isBareOwnership } from '@/lib/bare-ownership';
@@ -185,7 +186,7 @@ export default function PropertyCard({
                 <span className="rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Privato</span>
               )}
               {isPreAuction && (
-                <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange-800">Preasta</span>
+                <AuctionBadge kind="PREASTA" className="mr-0" />
               )}
               {isBare && (
                 <span className="rounded-md bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-800" title="Nuda proprietà: c'è un usufrutto, il prezzo non è confrontabile con il mercato">
@@ -193,9 +194,7 @@ export default function PropertyCard({
                 </span>
               )}
               {isAuction && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
-                  <Gavel className="h-3 w-3" /> Asta
-                </span>
+                <AuctionBadge kind="ASTA" className="mr-0" />
               )}
               {isAuction && p.occupancy && (
                 <span

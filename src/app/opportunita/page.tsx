@@ -7,7 +7,8 @@ import PropertySearchLayout, { usePropertySearch } from '@/components/PropertySe
 import { ScoreRing } from '@/components/PropertyCard';
 import { TYPE_LABEL } from '@/components/PropertyFilters';
 import { DeviationBadge, KeyFactsInline, PriceTag, ZoneLine } from '@/components/PropertyFacts';
-import { ArrowUpRight, CheckCircle2, Clock, FileText, Gavel, Phone, ShieldAlert, TrendingDown } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Clock, FileText, Phone, ShieldAlert, TrendingDown } from 'lucide-react';
+import { AuctionBadge } from '@/components/PropertyTitle';
 
 interface RadarProperty {
   id: string;
@@ -88,10 +89,9 @@ export default function OpportunityRadarPage() {
                         <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700">
                           {TYPE_LABEL[p.propertyType] || p.propertyType}
                         </span>
+                        {p.title.startsWith('[PREASTA]') && <AuctionBadge kind="PREASTA" className="mr-0" />}
                         {isAuction && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
-                            <Gavel className="h-3 w-3" /> Asta
-                          </span>
+                          <AuctionBadge kind="ASTA" className="mr-0" />
                         )}
                         {p.status === 'PRICE_REDUCED' && (
                           <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700">
