@@ -78,6 +78,7 @@ export function usePropertySearch<T>(opts: {
   const [zones, setZones] = useState<{ name: string; count?: number }[]>([]);
   const [comuni, setComuni] = useState<{ name: string; count: number; regione?: string; provincia?: string }[]>([]);
   const [regioni, setRegioni] = useState<{ name: string; province: string[] }[]>([]);
+  const [omiZones, setOmiZones] = useState<{ code: string; name: string; count: number }[]>([]);
 
   const query = useMemo(() => new URLSearchParams(filtersToParams(filters)).toString(), [filters]);
 
@@ -140,6 +141,7 @@ export function usePropertySearch<T>(opts: {
         setZones(d.propertyZones || []);
         setComuni(d.propertyComuni || []);
         setRegioni(d.regioni || []);
+        setOmiZones(d.omiZones || []);
       })
       .catch(() => {});
   }, []);
@@ -152,11 +154,12 @@ export function usePropertySearch<T>(opts: {
       zones: [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'it')),
       comuni,
       regioni,
+      omiZones,
       municipi: Array.from(new Set(locations.map((l) => l.municipio).filter(Boolean) as string[])).sort((a, b) =>
         a.localeCompare(b, 'it', { numeric: true })
       ),
     };
-  }, [zones, locations, comuni, regioni]);
+  }, [zones, locations, comuni, regioni, omiZones]);
 
   return {
     filters,

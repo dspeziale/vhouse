@@ -244,7 +244,12 @@ export interface ChatResult {
 }
 
 /** Immobili che rispondono ai criteri, dal più compatibile. */
-export async function searchByCriteria(c: ChatCriteria, limit = 30): Promise<{ total: number; items: ChatResult[]; relaxed: boolean }> {
+export async function searchByCriteria(
+  c: ChatCriteria,
+  limit = 30,
+  /** filtri della pagina di ricerca: agenzie / privati e solo con telefono */
+  page: { advertiser?: 'AGENZIA' | 'PRIVATO' | null; withPhone?: boolean } = {}
+): Promise<{ total: number; items: ChatResult[]; relaxed: boolean }> {
   const municipi = c.areas.flatMap((a) => AREAS[a]?.municipi || []);
   const omiZones = [...new Set(c.streets.flatMap((s) => s.zones))];
   const where: Prisma.PropertyWhereInput = {
@@ -255,6 +260,9 @@ export async function searchByCriteria(c: ChatCriteria, limit = 30): Promise<{ t
   const and: Prisma.PropertyWhereInput[] = [];
   if (!c.auctions) and.push({ NOT: { title: { startsWith: '[ASTA]' } } });
   if (c.onlyPrivate) where.advertiserType = 'PRIVATO';
+  else if (page.advertiser) where.advertiserType = page.advertiser;
+  if (page.withPhone)
+    and.push({ OR: [{ AND: [{ advertiserPhone: { not: null } }, { advertiserPhone: { not: '' } }] }, { AND: [{ otherPhones: { not: null } }, { otherPhones: { not: '' } }] }] });
   if (c.propertyTypes.length) {
     const types = new Set(c.propertyTypes);
     if (types.has('APPARTAMENTO')) ['ALTRO'].forEach((t) => types.add(t));

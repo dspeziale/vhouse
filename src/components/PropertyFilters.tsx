@@ -20,7 +20,7 @@ export interface FilterState {
   provincia: string;
   quartiere: string;
   municipio: string;
-  /** zona OMI (es. "B14"), scelta cliccando la zona sulla mappa */
+  /** zone OMI separate da virgola (es. "B14,C18"): filtro zona e clic sulla mappa */
   omiZone?: string;
   propertyTypes: string[];
   conditions: string[];
@@ -229,7 +229,8 @@ export function activeChips(f: FilterState): ActiveChip[] {
   if (f.provincia) chips.push({ key: 'provincia', label: `Provincia ${f.provincia}`, clear: (s) => ({ ...s, provincia: '', comune: '' }) });
   if (f.comune) chips.push({ key: 'comune', label: f.comune, clear: (s) => ({ ...s, comune: '' }) });
   if (f.quartiere) chips.push({ key: 'zona', label: `Zona ${f.quartiere}`, clear: (s) => ({ ...s, quartiere: '' }) });
-  if (f.omiZone) chips.push({ key: 'omi', label: `Zona OMI ${f.omiZone}`, clear: (s) => ({ ...s, omiZone: '' }) });
+  for (const code of (f.omiZone || '').split(',').filter(Boolean))
+    chips.push({ key: `omi-${code}`, label: `Zona OMI ${code}`, clear: (s) => ({ ...s, omiZone: (s.omiZone || '').split(',').filter((x) => x && x !== code).join(',') }) });
   if (f.municipio) chips.push({ key: 'mun', label: f.municipio, clear: (s) => ({ ...s, municipio: '' }) });
   for (const t of f.propertyTypes)
     chips.push({ key: `t-${t}`, label: TYPE_LABEL[t] || t, clear: (s) => ({ ...s, propertyTypes: s.propertyTypes.filter((x) => x !== t) }) });
@@ -415,7 +416,7 @@ export function SearchHero({
           options={[
             ['', 'Agenzie e privati'],
             ['AGENZIA', 'Agenzie'],
-            ['PRIVATO', 'Privati con telefono'],
+            ['PRIVATO', 'Privati'],
           ]}
         />
         <label className="inline-flex cursor-pointer select-none items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-white/10">
@@ -730,7 +731,86 @@ function ZoneCombobox({
   );
 }
 
+/** Zone OMI di Roma, a scelta multipla con ricerca per codice o nome. */
+function OmiZonePicker({ value, options, onChange }: { value: string; options: OmiZoneOption[]; onChange: (v: string) => void }) {
+  const [text, setText] = useState('');
+  const [open, setOpen] = useState(false);
+  const selected = useMemo(() => (value ? value.split(',').filter(Boolean) : []), [value]);
+  const matches = useMemo(() => {
+    const t = text.trim().toLowerCase();
+    const list = t ? options.filter((o) => o.code.toLowerCase().startsWith(t) || o.name.toLowerCase().includes(t)) : options;
+    return list.filter((o) => !selected.includes(o.code)).slice(0, 60);
+  }, [text, options, selected]);
+  const name = (code: string) => options.find((o) => o.code === code)?.name || '';
+  const toggle = (code: string) => onChange((selected.includes(code) ? selected.filter((x) => x !== code) : [...selected, code]).join(','));
+  return (
+    <div className="space-y-1.5">
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {selected.map((code) => (
+            <span key={code} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-teal-600 bg-teal-50 px-2 py-1 text-[11px] font-bold text-teal-800">
+              <span className="truncate">
+                {code}
+                {name(code) ? ` · ${name(code)}` : ''}
+              </span>
+              <button onClick={() => toggle(code)} title="Togli zona" className="rounded-full p-0.5 hover:bg-teal-100">
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+        <input
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          placeholder={selected.length ? 'Aggiungi un’altra zona OMI…' : 'Zona OMI: codice o nome (B14, Garbatella…)'}
+          className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-sm placeholder:text-slate-400 focus:border-teal-600 focus:bg-white focus:outline-none"
+        />
+        {open && (
+          <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+            {matches.length === 0 ? (
+              <p className="px-3 py-2 text-xs text-slate-500">Nessuna zona OMI trovata</p>
+            ) : (
+              matches.map((o) => (
+                <button
+                  key={o.code}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    toggle(o.code);
+                    setText('');
+                  }}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-teal-50 hover:text-teal-800"
+                >
+                  <span className="min-w-0 truncate">
+                    <b className="tabular-nums">{o.code}</b> · {o.name}
+                  </span>
+                  <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{o.count}</span>
+                </button>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export interface OmiZoneOption {
+  code: string;
+  name: string;
+  count: number;
+}
+
 export interface FilterOptions {
+  /** zone OMI di Roma con il numero di immobili */
+  omiZones?: OmiZoneOption[];
   zones: { name: string; count?: number }[];
   comuni: { name: string; count: number; regione?: string; provincia?: string }[];
   regioni?: { name: string; province: string[] }[];
@@ -778,8 +858,8 @@ export function FilterPanel({
       <Section
         icon={MapPin}
         title="Dove"
-        hint="Regione, provincia, comune e quartiere"
-        active={[filters.regione, filters.provincia, filters.comune, filters.quartiere, filters.municipio].filter(Boolean).length}
+        hint="Regione, provincia, comune e zone OMI"
+        active={[filters.regione, filters.provincia, filters.comune, filters.quartiere, filters.municipio, filters.omiZone].filter(Boolean).length}
       >
         <div className="grid grid-cols-2 gap-1.5">
           <select
@@ -828,7 +908,9 @@ export function FilterPanel({
               </option>
             ))}
         </select>
-        <ZoneCombobox value={filters.quartiere} options={options.zones} onChange={(v) => set({ quartiere: v })} />
+        {/* zone OMI di Roma, anche più di una; il quartiere resta solo se arriva da un link */}
+        <OmiZonePicker value={filters.omiZone || ''} options={options.omiZones || []} onChange={(v) => set({ omiZone: v })} />
+        {filters.quartiere && <ZoneCombobox value={filters.quartiere} options={options.zones} onChange={(v) => set({ quartiere: v })} />}
         <Link href="/immobili/da-assegnare" className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900 hover:bg-amber-100">
           <span>Immobili senza quartiere</span>
           <span className="font-bold">assegnali →</span>

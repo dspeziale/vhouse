@@ -244,7 +244,7 @@ async function runMaintenance(match: boolean, job: MaintenanceJob) {
   // 2. Giorni online
   const updated = await prisma.$executeRaw`
     UPDATE properties
-    SET days_on_market = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - published_at)) / 86400))::int
+    SET days_on_market = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (COALESCE(CASE WHEN status = 'REMOVED' THEN removed_at END, NOW()) - published_at)) / 86400))::int
     WHERE status <> 'ARCHIVED'`;
   result.daysUpdated = Number(updated);
 
@@ -329,6 +329,19 @@ async function runAuctionText(job: MaintenanceJob) {
   return result;
 }
 
+/** Annunci di "privati" con un telefono fisso: diventano di agenzia (Vito li verifica a mano lavorando i contatti). */
+async function runLandlineAgencies(job: MaintenanceJob): Promise<Record<string, number>> {
+  const { hasLandline } = await import('@/lib/phone-type');
+  job.progress = 'privati con telefono fisso';
+  const rows = await prisma.property.findMany({
+    where: { advertiserType: 'PRIVATO', OR: [{ advertiserPhone: { not: null } }, { otherPhones: { not: null } }] },
+    select: { id: true, advertiserPhone: true, otherPhones: true },
+  });
+  const ids = rows.filter((r) => hasLandline(r.advertiserPhone, r.otherPhones)).map((r) => r.id);
+  for (let i = 0; i < ids.length; i += 500) await prisma.property.updateMany({ where: { id: { in: ids.slice(i, i + 500) } }, data: { advertiserType: 'AGENZIA' } });
+  return { privati_controllati: rows.length, diventati_agenzia: ids.length };
+}
+
 export async function GET() {
   try {
     await requireAuth(['ADMIN']);
@@ -341,7 +354,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, geocode, emailAlerts, days, regions, includeNoPhone, auctionText, emailInbox, mailbox } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, geocode, emailAlerts, days, regions, includeNoPhone, auctionText, emailInbox, mailbox, landlineAgencies } = await req.json().catch(() => ({ match: false }));
     // elenco delle email in casella (solo intestazioni e allegati): risposta immediata
     if (emailInbox) return NextResponse.json({ inbox: await inboxReport(Math.min(Math.max(Number(days) || 14, 1), 90), typeof mailbox === 'string' ? mailbox : 'INBOX') });
     if (state.__maintenanceJob?.status === 'RUNNING') {
@@ -349,7 +362,9 @@ export async function POST(req: Request) {
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (auctionText
+    void (landlineAgencies
+      ? runLandlineAgencies(job)
+      : auctionText
       ? runAuctionText(job)
       : regions
       ? runRegions(job)

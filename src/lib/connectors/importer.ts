@@ -1,4 +1,5 @@
 import { assignZonesFromStreets } from '@/lib/street-zones';
+import { hasLandline } from '@/lib/phone-type';
 import { assignOmiZones } from '@/lib/omi-zones';
 import { geocodeProperties } from '@/lib/geocode-run';
 import { cleanAdvertiserName } from './advertiser-name';
@@ -429,7 +430,8 @@ export async function ingestPropertiesForSource(
           ...(statusFromLabels(item.extras?.labels) === 'UNDER_OFFER' ? { status: 'UNDER_OFFER' as const } : {}),
           // dall'elenco dei ritirati: entra già uscito dal mercato
           ...(withdrawn ? { status: 'REMOVED' as const, removedAt: withdrawn, lastVerifiedAt: withdrawn } : {}),
-          advertiserType: item.advertiserType ?? 'AGENZIA',
+          // con un telefono fisso l'annuncio si considera di un'agenzia (i privati lasciano il cellulare)
+          advertiserType: item.advertiserType === 'PRIVATO' && hasLandline(item.advertiserPhone, item.otherPhones) ? 'AGENZIA' : (item.advertiserType ?? 'AGENZIA'),
           advertiserName: cleanAdvertiserName(item.advertiserName),
           advertiserPhone: item.advertiserPhone,
           otherPhones: item.otherPhones,

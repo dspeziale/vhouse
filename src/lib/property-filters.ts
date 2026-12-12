@@ -71,7 +71,11 @@ export function buildPropertyWhere(
   if (municipio) where.municipio = { equals: municipio, mode: 'insensitive' };
   if (quartiere) where.quartiere = { equals: quartiere, mode: 'insensitive' };
   if (zona) where.zona = { contains: zona, mode: 'insensitive' };
-  if (omiZone) where.omiZone = omiZone.toUpperCase();
+  // una o più zone OMI separate da virgola
+  if (omiZone) {
+    const codes = omiZone.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
+    if (codes.length) where.omiZone = { in: codes };
+  }
   // tipologia e stato accettano più valori separati da virgola
   const list = (v?: string) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : []);
   const types = list(propertyType);

@@ -10,7 +10,7 @@ import { portalLinks, startScouting } from '@/lib/scouting';
 export async function POST(req: Request) {
   try {
     const session = await requireAuth();
-    const body = (await req.json().catch(() => ({}))) as { text?: string; previous?: ChatCriteria | null; contract?: string };
+    const body = (await req.json().catch(() => ({}))) as { text?: string; previous?: ChatCriteria | null; contract?: string; advertiser?: string; withPhone?: boolean };
     const text = String(body.text || '').slice(0, 500).trim();
     if (!text) return NextResponse.json({ error: 'Scrivi cosa cerchi' }, { status: 400 });
     // pulsante Vendite / Locazioni / Tutti della pagina di ricerca, se la frase non dice il contratto
@@ -29,7 +29,8 @@ export async function POST(req: Request) {
         relaxed: false,
         hint: 'Non ho capito cosa cerchi. Prova con tipologia, zona e prezzo, per esempio: "trilocale a Monteverde sotto 350k con balcone".',
       });
-    const res = await searchByCriteria(criteria, 100);
+    const advertiser = body.advertiser === 'AGENZIA' || body.advertiser === 'PRIVATO' ? body.advertiser : null;
+    const res = await searchByCriteria(criteria, 100, { advertiser, withPhone: body.withPhone === true });
     // niente in archivio: parte subito lo scouting sui siti autorizzati
     let scouting = null;
     if (!res.total) {

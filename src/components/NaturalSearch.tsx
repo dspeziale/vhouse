@@ -173,10 +173,15 @@ export function Scouting({ id, portals, onDone }: { id: string; portals?: Portal
 export function NaturalSearchPanel({
   text,
   contract,
+  advertiser,
+  withPhone,
   onClear,
   onNotUnderstood,
 }: {
   text: string;
+  /** pulsanti Agenzie / Privati e casella "Con telefono" della ricerca */
+  advertiser?: string;
+  withPhone?: boolean;
   /** pulsante Vendite / Locazioni / Tutti: vale se la frase non dice il contratto */
   contract?: string;
   onClear: () => void;
@@ -195,7 +200,7 @@ export function NaturalSearchPanel({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setBusy(true);
     setError('');
-    fetch('/api/cerca', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, contract }) })
+    fetch('/api/cerca', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, contract, advertiser, withPhone }) })
       .then(async (r) => {
         const j = (await r.json()) as Answer & { error?: string };
         if (!alive) return;
@@ -208,7 +213,7 @@ export function NaturalSearchPanel({
     return () => {
       alive = false;
     };
-  }, [text, contract]);
+  }, [text, contract, advertiser, withPhone]);
 
   const onScoutDone = useCallback((st: ScoutState) => {
     setAnswer((a) => (a ? { ...a, total: st.total ?? 0, items: st.items ?? [], relaxed: !!st.relaxed } : a));

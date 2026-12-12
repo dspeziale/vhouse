@@ -44,6 +44,8 @@ interface Item {
   firstPrice: number;
   dropPct: number;
   valuation?: Valuation | null;
+  /** probabile incarico scaduto: 90, 120 o 180 giorni */
+  expiredMandate?: number | null;
 }
 
 type Tab = 'invenduti' | 'venduti' | 'incerti' | 'zone' | 'ripubblicati' | 'tutti';
@@ -139,6 +141,11 @@ function Row({ p, relist }: { p: Item; relist?: boolean }) {
           {p.propertyType && <Badge>{TYPE_LABEL[p.propertyType] || p.propertyType}</Badge>}
           {p.contractType === 'AFFITTO' && <Badge tone="indigo">Locazione</Badge>}
           {p.advertiserType === 'PRIVATO' && <Badge tone="violet">Privato</Badge>}
+          {p.expiredMandate && !relist && (
+            <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800" title="Annuncio di agenzia sparito dopo circa questi giorni online e non ricomparso">
+              Incarico scaduto? ~{p.expiredMandate} gg
+            </span>
+          )}
           {p.dropPct > 0 && <Badge tone="rose">−{p.dropPct}% da {euro(p.firstPrice)}</Badge>}
         </div>
         <ZoneLine quartiere={p.quartiere} comune={p.comune} omiZone={p.omiZone} className="mt-0.5" />
@@ -244,6 +251,7 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
   const [tab, setTabRaw] = useState<Tab>(relistMode ? 'ripubblicati' : 'invenduti');
   const [days, setDaysRaw] = useState(365);
   const [privati, setPrivatiRaw] = useState(false);
+  const [scaduti, setScadutiRaw] = useState(false);
   const [contratto, setContrattoRaw] = useState('VENDITA');
   const [sort, setSortRaw] = useState('recenti');
   const [min, setMinRaw] = useState('');
@@ -261,6 +269,7 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
   const setTab = reset(setTabRaw);
   const setDays = reset(setDaysRaw);
   const setPrivati = reset(setPrivatiRaw);
+  const setScaduti = reset(setScadutiRaw);
   const setContratto = reset(setContrattoRaw);
   const setSort = reset(setSortRaw);
   const setMin = reset(setMinRaw);
@@ -273,6 +282,7 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
     sort,
     page: String(page),
     ...(privati ? { privati: 'true' } : {}),
+    ...(scaduti ? { scaduti: 'true' } : {}),
     ...(q ? { q } : {}),
     ...(min ? { min } : {}),
     ...(max ? { max } : {}),
@@ -441,7 +451,21 @@ export default function WithdrawnPage({ mode = 'ritirati' }: { mode?: 'ritirati'
             <input value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ''))} placeholder="prezzo da" className="w-24 rounded-xl border border-slate-200 px-2 py-1 text-xs" />
             <input value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ''))} placeholder="prezzo a" className="w-24 rounded-xl border border-slate-200 px-2 py-1 text-xs" />
             <label className="flex items-center gap-1 text-xs text-slate-600">
-              <input type="checkbox" checked={privati} onChange={(e) => setPrivati(e.target.checked)} /> solo privati
+              <input type="checkbox" checked={privati} onChange={(e) => setPrivati(e.target.checked && !scaduti)} /> solo privati
+            </label>
+            <label
+              className="flex items-center gap-1 text-xs text-slate-600"
+              title="Annunci di agenzia spariti, e non ricomparsi, dopo circa 90, 120 o 180 giorni online (fino a 20 giorni in più): probabile incarico scaduto"
+            >
+              <input
+                type="checkbox"
+                checked={scaduti}
+                onChange={(e) => {
+                  setScaduti(e.target.checked);
+                  if (e.target.checked) setPrivati(false);
+                }}
+              />{' '}
+              solo incarichi scaduti
             </label>
             <div className="ml-auto flex items-center gap-1 rounded-xl border border-slate-200 px-2 py-1">
               <Search className="h-3.5 w-3.5 text-slate-400" />

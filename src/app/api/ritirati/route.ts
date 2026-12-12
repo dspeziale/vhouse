@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/auth';
 import { classifyExits } from '@/lib/exit-outcome';
 import { getOmiZone } from '@/lib/omi-zones';
 import { valueProperty, valueRental, type Valuation } from '@/lib/valuation';
+import { EXPIRED_MANDATE_BANDS, expiredMandate } from '@/lib/expired-mandate';
 
 const SELECT = {
   id: true,
@@ -66,12 +67,17 @@ export async function GET(req: Request) {
     await requireAuth();
     // data di ritiro per gli immobili ritirati prima che venisse registrata
     await prisma.$executeRaw`UPDATE properties SET removed_at = COALESCE(last_verified_at, updated_at) WHERE status = 'REMOVED' AND removed_at IS NULL`;
+    // giorni online dei ritirati: dalla pubblicazione al ritiro (non fino a oggi)
+    await prisma.$executeRaw`UPDATE properties SET days_on_market = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (removed_at - published_at)) / 86400))::int
+      WHERE status = 'REMOVED' AND removed_at IS NOT NULL AND days_on_market <> GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (removed_at - published_at)) / 86400))::int`;
 
     const url = new URL(req.url);
     const sp = url.searchParams;
     const days = Math.min(Math.max(Number(sp.get('days')) || 365, 1), 1095);
     const tab = (['invenduti', 'venduti', 'incerti', 'ripubblicati', 'tutti', 'zone'].includes(sp.get('tab') || '') ? sp.get('tab') : 'invenduti') as Tab;
     const onlyPrivate = sp.get('privati') === 'true';
+    // solo incarichi scaduti: agenzie uscite dopo circa 90, 120 o 180 giorni online
+    const onlyExpired = sp.get('scaduti') === 'true';
     const contract = sp.get('contratto') === 'AFFITTO' ? 'AFFITTO' : sp.get('contratto') === 'TUTTI' ? undefined : 'VENDITA';
     const q = (sp.get('q') || '').trim();
     const minPrice = Number(sp.get('min')) || 0;
@@ -83,6 +89,7 @@ export async function GET(req: Request) {
     const common: Prisma.PropertyWhereInput = {
       isDemoData: false,
       ...(onlyPrivate ? { advertiserType: 'PRIVATO' } : {}),
+      ...(onlyExpired ? { advertiserType: 'AGENZIA' as const, AND: [{ OR: EXPIRED_MANDATE_BANDS.map(([, gte, lte]) => ({ daysOnMarket: { gte, lte } })) }] } : {}),
       ...(contract ? { contractType: contract } : {}),
       ...(minPrice || maxPrice ? { price: { ...(minPrice ? { gte: minPrice } : {}), ...(maxPrice ? { lte: maxPrice } : {}) } } : {}),
       ...(q
@@ -208,6 +215,7 @@ export async function GET(req: Request) {
           features: undefined,
           location: undefined,
           valuation: valuations[i],
+          expiredMandate: expiredMandate(p),
           firstPrice: first,
           dropPct: first > p.price ? Math.round(((first - p.price) / first) * 1000) / 10 : 0,
         };

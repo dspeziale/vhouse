@@ -70,7 +70,7 @@ export default function RicercaPage() {
       <PropertySearchLayout
         search={search}
         natural={{ value: nl || filters.q, onSubmit: submitNatural }}
-        override={nl ? <NaturalSearchPanel key={nl} text={nl} contract={filters.contract} onClear={() => setNl('')} onNotUnderstood={asKeyword} /> : undefined}
+        override={nl ? <NaturalSearchPanel key={nl} text={nl} contract={filters.contract} advertiser={filters.advertiser} withPhone={filters.withPhone} onClear={() => setNl('')} onNotUnderstood={asKeyword} /> : undefined}
         heroActions={
           <>
             <button

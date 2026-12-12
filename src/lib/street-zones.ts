@@ -50,16 +50,32 @@ function knownStreetIn(text: string): string | null {
   const known = knownStreets();
   STREET_RE_G.lastIndex = 0;
   let m: RegExpExecArray | null;
-  while ((m = STREET_RE_G.exec(text))) {
+  while ((m = STREET_RE_G.exec(spaceSaints(text)))) {
     const cut = /\.{2,}|…/.exec(m[2]);
     if (cut) continue;
-    const words = m[2].trim().split(/\s+/).slice(0, 7);
-    for (let n = words.length; n >= 1; n--) {
-      const { street } = splitAddress(`${m[1]} ${words.slice(0, n).join(' ')}`);
-      if (street && street.length >= 4 && known.has(street)) return street;
+    for (const words of saintVariants(m[2].trim().split(/\s+/).slice(0, 7))) {
+      for (let n = words.length; n >= 1; n--) {
+        const { street } = splitAddress(`${m[1]} ${words.slice(0, n).join(' ')}`);
+        if (street && street.length >= 4 && known.has(street)) return street;
+      }
     }
   }
   return null;
+}
+
+/** "S.Maria" → "S. Maria": l'abbreviazione staccata dal nome. */
+const spaceSaints = (t: string) => t.replace(/\b(SS?|S\.ta|S\.to)\.?(?=[A-Za-zÀ-ú])/g, (x) => (x.endsWith('.') ? `${x} ` : x));
+
+/**
+ * "Via di S. Pancrazio", "Via di S. Maria Maggiore", "P.zza di S. Andrea della Valle": "S." può essere
+ * San, Santa, Sant', Santo; "SS." Santi. Si provano tutte le letture (la via vera decide).
+ */
+function saintVariants(words: string[]): string[][] {
+  const i = words.findIndex((w) => /^(ss?|s\.ta|s\.to)\.?$/i.test(w));
+  if (i < 0) return [words];
+  const w = words[i].toLowerCase().replace(/\.$/, '');
+  const reads = w === 'ss' ? ['santi', 'santissimo', 'santissima'] : w === 's.ta' ? ['santa'] : w === 's.to' ? ['santo'] : ['san', 'santa', 'sant', 'santo'];
+  return [...reads.map((r) => [...words.slice(0, i), r, ...words.slice(i + 1)]), words];
 }
 
 /**
@@ -78,7 +94,8 @@ export function streetFromText(address?: string | null, title?: string | null, d
     const m = STREET_RE.exec(t);
     if (!m) continue;
     const cut = /\.{2,}|…/.exec(m[2]);
-    const raw = (cut ? m[2].slice(0, cut.index) : m[2]).split(/\.\s/)[0];
+    // "S." (San/Santa…) non chiude il nome della via
+    const raw = (cut ? m[2].slice(0, cut.index) : m[2]).replace(/\b(SS?)\.\s*/g, '$1 ').split(/\.\s/)[0];
     // "Via Mar della Cina a Roma", "Via Tuscolana zona Cinecittà": via senza le parole che la seguono
     const name = raw.replace(/\s+(zona|vicino|presso|nei pressi|angolo|ang\.|altezza|quartiere|in|a)\b.*$/i, '');
     const { street } = splitAddress(`${m[1]} ${name}`);

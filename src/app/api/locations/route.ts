@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { areaOf, EXTRA_REGIONI, PROVINCE_BY_REGIONE } from '@/lib/geo/regioni';
 import { ROMA_PROVINCE_COMUNI } from '@/lib/connectors/listing-extract';
+import { omiZoneLabels } from '@/lib/omi-zones';
 
 const locationSchema = z.object({
   name: z.string().min(2),
@@ -19,7 +20,7 @@ const locationSchema = z.object({
 export async function GET() {
   try {
     await requireAuth();
-    const [locations, zones, comuni] = await Promise.all([
+    const [locations, zones, comuni, omi] = await Promise.all([
       prisma.location.findMany({
         orderBy: [{ type: 'asc' }, { name: 'asc' }],
         include: {
@@ -37,7 +38,15 @@ export async function GET() {
         where: { status: { notIn: ['ARCHIVED', 'REMOVED'] } },
         _count: { id: true },
       }),
+      // zone OMI di Roma presenti negli immobili, per il filtro "zona" a scelta multipla
+      prisma.property.groupBy({
+        by: ['omiZone'],
+        where: { status: { notIn: ['ARCHIVED', 'REMOVED'] }, comune: 'Roma', omiZone: { not: null } },
+        _count: { id: true },
+      }),
     ]);
+    const labels = omiZoneLabels();
+    const titleCase = (n: string) => (n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s(.'’-])\S/g, (c) => c.toUpperCase()) : n);
     return NextResponse.json({
       locations,
       propertyZones: zones
@@ -48,6 +57,10 @@ export async function GET() {
       propertyComuni: comuni
         .map((c) => ({ name: c.comune, count: c._count.id, ...(areaOf(c.comune, ROMA_PROVINCE_COMUNI) ?? {}) }))
         .sort((a, b) => b.count - a.count),
+      omiZones: omi
+        .filter((z) => z.omiZone && labels[z.omiZone])
+        .map((z) => ({ code: z.omiZone as string, name: titleCase(labels[z.omiZone as string]), count: z._count.id }))
+        .sort((a, b) => a.code.localeCompare(b.code, 'it', { numeric: true })),
       regioni: ['Lazio', ...EXTRA_REGIONI].map((r) => ({ name: r, province: PROVINCE_BY_REGIONE[r] || [] })),
     });
   } catch (err) {

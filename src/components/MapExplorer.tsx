@@ -253,7 +253,10 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
   // clic su una zona OMI: mostra solo gli immobili di quella zona (gli altri filtri restano)
   const zoneClickRef = useRef<(code: string) => void>(() => undefined);
   useEffect(() => {
-    zoneClickRef.current = (code: string) => setFilters({ ...filters, omiZone: filters.omiZone === code ? '' : code });
+    zoneClickRef.current = (code: string) => {
+      const sel = (filters.omiZone || '').split(',').filter(Boolean);
+      setFilters({ ...filters, omiZone: (sel.includes(code) ? sel.filter((x) => x !== code) : [...sel, code]).join(',') });
+    };
   }, [filters, setFilters]);
   const selectedZoneRef = useRef('');
   useEffect(() => {
@@ -452,17 +455,17 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
             style: (f) => {
               const p = f?.properties || {};
               const mid = p.min && p.max ? (p.min + p.max) / 2 : null;
-              const sel = p.code && p.code === selectedZoneRef.current;
+              const sel = p.code && selectedZoneRef.current.split(',').includes(p.code);
               return { color: sel ? '#f59e0b' : '#5eead4', weight: sel ? 3 : 1, opacity: sel ? 1 : 0.7, fillColor: omiColor(mid), fillOpacity: mid ? 0.22 : 0.05 };
             },
             onEachFeature: (f, layer) => {
               const p = f.properties || {};
               const band = p.min && p.max ? `€${p.min.toLocaleString('it-IT')}–€${p.max.toLocaleString('it-IT')}/mq` : 'quotazione non disponibile';
-              const sel = () => p.code && p.code === selectedZoneRef.current;
+              const sel = () => p.code && selectedZoneRef.current.split(',').includes(p.code);
               layer.bindTooltip(
                 () =>
                   `<b>Zona OMI ${esc(String(p.code || ''))}</b> · ${esc(String(p.name || ''))}<br>${band}<br><span style="opacity:.6">${
-                    sel() ? 'clic per vedere di nuovo tutte le zone' : 'clic per vedere solo gli immobili di questa zona'
+                    sel() ? 'clic per togliere la zona dal filtro' : 'clic per vedere gli immobili di questa zona (anche più zone)'
                   }</span>`,
                 { sticky: true, className: 'vh-tip' }
               );

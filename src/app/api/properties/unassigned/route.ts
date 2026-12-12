@@ -21,7 +21,8 @@ export async function GET(req: Request) {
 
     const [props, zoneValues, locations] = await Promise.all([
       prisma.property.findMany({
-        where: { comune: 'Roma', status: { notIn: ['ARCHIVED'] }, isDemoData: false, OR: [{ quartiere: null }, { quartiere: '' }] },
+        // solo gli immobili ancora sul mercato: i ritirati non servono da assegnare a mano
+        where: { comune: 'Roma', status: { notIn: ['ARCHIVED', 'REMOVED'] }, isDemoData: false, OR: [{ quartiere: null }, { quartiere: '' }] },
         select: { id: true, title: true, address: true, price: true, surfaceSqm: true, contractType: true, advertiserType: true, publishedAt: true, images: true, description: true },
       }),
       prisma.property.groupBy({ by: ['quartiere'], where: { quartiere: { not: null } }, _count: { id: true } }),
