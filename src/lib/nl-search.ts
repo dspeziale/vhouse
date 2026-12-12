@@ -18,7 +18,8 @@ import { ROMA_ZONES } from '@/lib/roma-zones';
  */
 
 export interface ChatCriteria {
-  contract: 'VENDITA' | 'AFFITTO';
+  /** ALL = vendite e locazioni insieme (pulsante "Tutti" della ricerca) */
+  contract: 'VENDITA' | 'AFFITTO' | 'ALL';
   propertyTypes: string[];
   minRooms: number | null;
   minBudget: number | null;
@@ -152,7 +153,7 @@ const isReset = (t: string) => /^\s*(ricomincia|nuova ricerca|reset|da capo|azze
  * i vecchi, le caratteristiche si aggiungono ("e con il box"), "senza X" le toglie; una nuova tipologia o zona
  * senza "anche" sostituisce quella di prima.
  */
-export async function interpret(text: string, previous?: ChatCriteria | null): Promise<{ criteria: ChatCriteria; understood: string[]; leftover: string }> {
+export async function interpret(text: string, previous?: ChatCriteria | null, defaultContract?: ChatCriteria['contract'] | null): Promise<{ criteria: ChatCriteria; understood: string[]; leftover: string }> {
   const fresh = isReset(text) || !previous;
   const src = fresh ? EMPTY_CRITERIA : previous!;
   const base: ChatCriteria = { ...src, mustHave: [...src.mustHave], zones: [...src.zones], places: [...(src.places || [])], areas: [...src.areas], streets: [...src.streets], propertyTypes: [...src.propertyTypes] };
@@ -162,7 +163,9 @@ export async function interpret(text: string, previous?: ChatCriteria | null): P
   const understood: string[] = [];
   const also = /\b(anche|pure|oppure|o anche)\b/i.test(text);
 
+  // la frase decide ("in affitto", "da comprare"); se non lo dice vale il pulsante Vendite / Locazioni / Tutti
   if (p.contract) base.contract = p.contract;
+  else if (defaultContract) base.contract = defaultContract;
   if (p.propertyTypes.length) base.propertyTypes = also ? [...new Set([...base.propertyTypes, ...p.propertyTypes])] : p.propertyTypes;
   if (SMALL_RE.test(clean)) {
     if (!base.propertyTypes.includes('APPARTAMENTO')) base.propertyTypes = also ? [...base.propertyTypes, 'APPARTAMENTO'] : ['APPARTAMENTO'];
@@ -217,7 +220,7 @@ export function describe(c: ChatCriteria): string {
   const zones = [...c.areas.map((a) => AREAS[a]?.label || a), ...c.streets.map((s) => `sulla ${s.name.replace(/\b\w/g, (x) => x.toUpperCase())}`), ...c.zones, ...(c.places || [])];
   const parts = [
     describeRequest({
-      contract: c.contract,
+      contract: c.contract === 'ALL' ? null : c.contract,
       propertyTypes: c.propertyTypes,
       minRooms: c.minRooms,
       minBudget: c.minBudget,
@@ -246,7 +249,7 @@ export async function searchByCriteria(c: ChatCriteria, limit = 30): Promise<{ t
   const omiZones = [...new Set(c.streets.flatMap((s) => s.zones))];
   const where: Prisma.PropertyWhereInput = {
     status: { in: ['ACTIVE', 'PRICE_REDUCED', 'UNDER_OFFER'] },
-    contractType: c.contract,
+    ...(c.contract === 'ALL' ? {} : { contractType: c.contract }),
     isDemoData: false,
   };
   const and: Prisma.PropertyWhereInput[] = [];
@@ -326,7 +329,7 @@ export async function searchByCriteria(c: ChatCriteria, limit = 30): Promise<{ t
   const munMap = await zoneMunicipi();
   const scored = rows
     .map((p) => {
-      const m = scoreMatch(criteria, p as unknown as MatchProperty, { widen: relaxed, zoneMunicipi: munMap });
+      const m = scoreMatch(c.contract === 'ALL' ? { ...criteria, contractType: (p as { contractType?: string }).contractType || null } : criteria, p as unknown as MatchProperty, { widen: relaxed, zoneMunicipi: munMap });
       return { property: p, score: m.score, reasons: m.reasons, excluded: m.excluded };
     })
     .filter((x) => !x.excluded || relaxed)

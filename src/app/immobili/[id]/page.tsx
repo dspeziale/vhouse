@@ -49,6 +49,7 @@ import {
   PhoneCall,
   Radar,
   RefreshCw,
+  Repeat,
   Ruler,
   Save,
   Sparkles,
@@ -593,7 +594,7 @@ function PropertyDetailContent() {
                 </div>
 
                 {/* caratteristiche principali, subito sotto il prezzo */}
-                <div className="mt-4 grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-7">
+                <div className="mt-4 grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-8">
                   <HeroFact icon={Ruler} label="Superficie" value={`${property.surfaceSqm} mq`} />
                   <HeroFact icon={Layers} label="Locali" value={property.rooms ?? '—'} />
                   <HeroFact icon={BedDouble} label="Camere" value={property.bedrooms ?? '—'} />
@@ -601,6 +602,22 @@ function PropertyDetailContent() {
                   <HeroFact icon={Building2} label="Piano" value={property.floor ?? '—'} />
                   <HeroFact icon={Wrench} label="Stato" value={CONDITION_LABEL[property.condition] || property.condition} />
                   <HeroFact icon={Zap} label="Classe energetica" value={property.energyClass ?? '—'} />
+                  <HeroFact
+                    icon={CalendarDays}
+                    label={`Pubblicato · ${property.daysOnMarket} gg`}
+                    value={new Date(property.publishedAt).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: '2-digit' })}
+                  />
+                  {/* esce e rientra: ritirato e ripubblicato (spesso per tornare in cima alle liste) */}
+                  {(property.relistCount ?? 0) > 0 && (
+                    <div className="vh-keep col-span-2 flex items-center gap-2 rounded-xl bg-orange-500 px-3 py-2 text-white sm:col-span-4 xl:col-span-8">
+                      <Repeat className="h-4 w-4 shrink-0" />
+                      <span className="text-[13px] font-bold">
+                        Esce e rientra: ritirato e ripubblicato {property.relistCount === 1 ? 'una volta' : `${property.relistCount} volte`}
+                        {property.lastRelistedAt ? `, l’ultima il ${new Date(property.lastRelistedAt).toLocaleDateString('it-IT')}` : ''}
+                      </span>
+                      <span className="hidden text-[11px] text-orange-50 sm:inline">· spesso serve a tornare in cima alle liste</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

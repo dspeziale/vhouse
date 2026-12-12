@@ -33,7 +33,8 @@ export default function RicercaPage() {
       if (filters.q) setFilters({ ...filters, q: '' });
       return;
     }
-    if (filters.q) setFilters({ ...filters, q: '' });
+    // una nuova ricerca a parole cerca tra vendite e locazioni; poi i pulsanti restringono
+    setFilters({ ...filters, q: '', contract: 'ALL' });
     setNl(text);
   };
 
@@ -69,7 +70,7 @@ export default function RicercaPage() {
       <PropertySearchLayout
         search={search}
         natural={{ value: nl || filters.q, onSubmit: submitNatural }}
-        override={nl ? <NaturalSearchPanel key={nl} text={nl} onClear={() => setNl('')} onNotUnderstood={asKeyword} /> : undefined}
+        override={nl ? <NaturalSearchPanel key={nl} text={nl} contract={filters.contract} onClear={() => setNl('')} onNotUnderstood={asKeyword} /> : undefined}
         heroActions={
           <>
             <button

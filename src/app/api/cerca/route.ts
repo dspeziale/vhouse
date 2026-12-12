@@ -10,10 +10,12 @@ import { portalLinks, startScouting } from '@/lib/scouting';
 export async function POST(req: Request) {
   try {
     const session = await requireAuth();
-    const body = (await req.json().catch(() => ({}))) as { text?: string; previous?: ChatCriteria | null };
+    const body = (await req.json().catch(() => ({}))) as { text?: string; previous?: ChatCriteria | null; contract?: string };
     const text = String(body.text || '').slice(0, 500).trim();
     if (!text) return NextResponse.json({ error: 'Scrivi cosa cerchi' }, { status: 400 });
-    const { criteria, understood, leftover } = await interpret(text, body.previous ?? null);
+    // pulsante Vendite / Locazioni / Tutti della pagina di ricerca, se la frase non dice il contratto
+    const defaultContract = body.contract === 'AFFITTO' || body.contract === 'VENDITA' || body.contract === 'ALL' ? body.contract : null;
+    const { criteria, understood, leftover } = await interpret(text, body.previous ?? null, defaultContract);
     const summary = describe(criteria);
     const empty = !criteria.maxBudget && !criteria.minBudget && !criteria.propertyTypes.length && !criteria.zones.length && !criteria.places?.length && !criteria.areas.length && !criteria.streets.length && !criteria.mustHave.length && !criteria.minRooms && !criteria.minSqm && !criteria.maxSqm;
     if (empty)

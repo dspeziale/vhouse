@@ -525,7 +525,7 @@ export default function AppShell({
               onSubmit={(e) => {
                 e.preventDefault();
                 const q = headerQuery.trim();
-                const url = q ? `/ricerca?q=${encodeURIComponent(q)}` : '/ricerca';
+                const url = q ? `/ricerca?q=${encodeURIComponent(q)}&contract=ALL` : '/ricerca';
                 // già su /ricerca: i filtri si leggono dall'indirizzo all'apertura, quindi si ricarica
                 if (pathname === '/ricerca') window.location.assign(url);
                 else router.push(url);

@@ -170,7 +170,18 @@ export function Scouting({ id, portals, onDone }: { id: string; portals?: Portal
 
 
 /** Pannello completo per una frase: interpreta, mostra cosa ha capito, i risultati e lo scouting. */
-export function NaturalSearchPanel({ text, onClear, onNotUnderstood }: { text: string; onClear: () => void; onNotUnderstood?: (text: string) => void }) {
+export function NaturalSearchPanel({
+  text,
+  contract,
+  onClear,
+  onNotUnderstood,
+}: {
+  text: string;
+  /** pulsante Vendite / Locazioni / Tutti: vale se la frase non dice il contratto */
+  contract?: string;
+  onClear: () => void;
+  onNotUnderstood?: (text: string) => void;
+}) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
@@ -184,7 +195,7 @@ export function NaturalSearchPanel({ text, onClear, onNotUnderstood }: { text: s
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setBusy(true);
     setError('');
-    fetch('/api/cerca', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+    fetch('/api/cerca', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, contract }) })
       .then(async (r) => {
         const j = (await r.json()) as Answer & { error?: string };
         if (!alive) return;
@@ -197,7 +208,7 @@ export function NaturalSearchPanel({ text, onClear, onNotUnderstood }: { text: s
     return () => {
       alive = false;
     };
-  }, [text]);
+  }, [text, contract]);
 
   const onScoutDone = useCallback((st: ScoutState) => {
     setAnswer((a) => (a ? { ...a, total: st.total ?? 0, items: st.items ?? [], relaxed: !!st.relaxed } : a));
