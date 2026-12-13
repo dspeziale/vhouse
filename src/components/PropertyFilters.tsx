@@ -739,7 +739,8 @@ function OmiZonePicker({ value, options, onChange }: { value: string; options: O
   const matches = useMemo(() => {
     const t = text.trim().toLowerCase();
     const list = t ? options.filter((o) => o.code.toLowerCase().startsWith(t) || o.name.toLowerCase().includes(t)) : options;
-    return list.filter((o) => !selected.includes(o.code)).slice(0, 60);
+    // tutte le zone (Roma ne ha circa 230): la lista scorre
+    return list.filter((o) => !selected.includes(o.code));
   }, [text, options, selected]);
   const name = (code: string) => options.find((o) => o.code === code)?.name || '';
   const toggle = (code: string) => onChange((selected.includes(code) ? selected.filter((x) => x !== code) : [...selected, code]).join(','));

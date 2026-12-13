@@ -220,6 +220,24 @@ function popupHtml(p: MapPoint): string {
 /* Componente                                                           */
 /* ------------------------------------------------------------------ */
 
+/** Punto (lon, lat) dentro un poligono o multipoligono GeoJSON (regola pari-dispari, buchi compresi). */
+function inGeometry(g: GeoJSON.Geometry | null | undefined, x: number, y: number): boolean {
+  if (!g) return false;
+  const inRing = (ring: number[][]) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i];
+      const [xj, yj] = ring[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const inPoly = (rings: number[][][]) => rings.length > 0 && inRing(rings[0]) && !rings.slice(1).some(inRing);
+  if (g.type === 'Polygon') return inPoly(g.coordinates);
+  if (g.type === 'MultiPolygon') return g.coordinates.some(inPoly);
+  return false;
+}
+
 export default function MapExplorer({ search }: { search: PropertySearch<MapPoint> }) {
   const { filters, setFilters, defaults, items, total, counts, loading, loadedAt, options } = search;
 
@@ -259,6 +277,12 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
     };
   }, [filters, setFilters]);
   const selectedZoneRef = useRef('');
+  // gli immobili sono disegnati su un canvas sopra le zone OMI: la zona sotto il mouse si cerca dalla posizione
+  const overMarkerRef = useRef(false);
+  const hexOnRef = useRef(hex);
+  useEffect(() => {
+    hexOnRef.current = hex;
+  }, [hex]);
   useEffect(() => {
     selectedZoneRef.current = filters.omiZone || '';
     omiRef.current?.resetStyle();
@@ -333,8 +357,14 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
       });
       m.bindTooltip(`<b>${eur(p.price)}</b> · ${p.surfaceSqm} mq · ${eur(p.pricePerSqm)}/mq`, { direction: 'top', offset: [0, -6], className: 'vh-tip' });
       m.bindPopup(popupHtml(p), { className: 'vh-pop', maxWidth: 300, minWidth: 260 });
-      m.on('mouseover', () => setHoverId(p.id));
-      m.on('mouseout', () => setHoverId(null));
+      m.on('mouseover', () => {
+        overMarkerRef.current = true;
+        setHoverId(p.id);
+      });
+      m.on('mouseout', () => {
+        overMarkerRef.current = false;
+        setHoverId(null);
+      });
       m.addTo(layer);
       markers.current.set(p.id, m);
     }
@@ -434,7 +464,58 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
     if (!map) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let ctrl: AbortController | null = null;
+    // zone caricate: la zona sotto il mouse si trova dalla posizione (il canvas degli immobili copre i poligoni)
+    let zones: { layer: L.Polygon; feature: GeoJSON.Feature }[] = [];
+    let hovered: { layer: L.Polygon; feature: GeoJSON.Feature } | null = null;
+    const tip = L.tooltip({ direction: 'top', offset: [0, -10], className: 'vh-tip', opacity: 1 });
+    const isSel = (code: string) => selectedZoneRef.current.split(',').includes(code);
+    const zoneAt = (ll: L.LatLng) => zones.find((z) => z.layer.getBounds().contains(ll) && inGeometry(z.feature.geometry, ll.lng, ll.lat)) || null;
+    const unhover = () => {
+      if (hovered) hovered.layer.setStyle({ weight: isSel(String(hovered.feature.properties?.code || '')) ? 3 : 1 });
+      hovered = null;
+      if (map.hasLayer(tip)) tip.remove();
+    };
+    let raf = 0;
+    // eventi DOM sull'area della mappa: quelli di Leaflet li prende il canvas degli immobili
+    const onMouse = (ev: MouseEvent) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const e = { latlng: map.mouseEventToLatLng(ev) };
+        if (overMarkerRef.current || hexOnRef.current) return unhover();
+        const z = zoneAt(e.latlng);
+        if (!z) return unhover();
+        if (z !== hovered) {
+          unhover();
+          hovered = z;
+          z.layer.setStyle({ weight: 3 });
+        }
+        const p = z.feature.properties || {};
+        const band = p.min && p.max ? `€${p.min.toLocaleString('it-IT')}–€${p.max.toLocaleString('it-IT')}/mq` : 'quotazione non disponibile';
+        tip.setContent(
+          `<b>Zona OMI ${esc(String(p.code || ''))}</b> · ${esc(String(p.name || ''))}<br>${band}<br><span style="opacity:.6">${
+            isSel(String(p.code)) ? 'clic per togliere la zona dal filtro' : 'clic per vedere gli immobili di questa zona (anche più zone)'
+          }</span>`
+        );
+        tip.setLatLng(e.latlng);
+        if (!map.hasLayer(tip)) tip.addTo(map);
+      });
+    };
+    let down: [number, number] | null = null;
+    const onDown = (ev: MouseEvent) => {
+      down = [ev.clientX, ev.clientY];
+    };
+    const onClick = (ev: MouseEvent) => {
+      if (overMarkerRef.current || hexOnRef.current) return;
+      // trascinare la mappa non è un clic sulla zona
+      if (down && Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) return;
+      // solo clic sulla mappa, non su pulsanti, popup o pannelli sopra di essa
+      if ((ev.target as HTMLElement | null)?.closest('.leaflet-popup, .leaflet-control, button, a, input')) return;
+      const code = zoneAt(map.mouseEventToLatLng(ev))?.feature.properties?.code;
+      if (code) zoneClickRef.current(String(code));
+    };
     const clear = () => {
+      unhover();
+      zones = [];
       omiRef.current?.remove();
       omiRef.current = null;
     };
@@ -459,21 +540,7 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
               return { color: sel ? '#f59e0b' : '#5eead4', weight: sel ? 3 : 1, opacity: sel ? 1 : 0.7, fillColor: omiColor(mid), fillOpacity: mid ? 0.22 : 0.05 };
             },
             onEachFeature: (f, layer) => {
-              const p = f.properties || {};
-              const band = p.min && p.max ? `€${p.min.toLocaleString('it-IT')}–€${p.max.toLocaleString('it-IT')}/mq` : 'quotazione non disponibile';
-              const sel = () => p.code && selectedZoneRef.current.split(',').includes(p.code);
-              layer.bindTooltip(
-                () =>
-                  `<b>Zona OMI ${esc(String(p.code || ''))}</b> · ${esc(String(p.name || ''))}<br>${band}<br><span style="opacity:.6">${
-                    sel() ? 'clic per togliere la zona dal filtro' : 'clic per vedere gli immobili di questa zona (anche più zone)'
-                  }</span>`,
-                { sticky: true, className: 'vh-tip' }
-              );
-              layer.on('mouseover', () => (layer as L.Path).setStyle({ weight: 3 }));
-              layer.on('mouseout', () => (layer as L.Path).setStyle({ weight: sel() ? 3 : 1 }));
-              layer.on('click', () => {
-                if (p.code) zoneClickRef.current(String(p.code));
-              });
+              zones.push({ layer: layer as L.Polygon, feature: f as GeoJSON.Feature });
             },
           }).addTo(map);
         })
@@ -486,13 +553,25 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
     if (showOmi) {
       load();
       map.on('moveend', onMove);
+      const el = map.getContainer();
+      el.addEventListener('mousemove', onMouse);
+      el.addEventListener('mouseleave', unhover);
+      el.addEventListener('mousedown', onDown);
+      el.addEventListener('click', onClick);
     } else {
       clear();
     }
     return () => {
       clearTimeout(timer);
+      cancelAnimationFrame(raf);
       ctrl?.abort();
       map.off('moveend', onMove);
+      const el = map.getContainer();
+      el.removeEventListener('mousemove', onMouse);
+      el.removeEventListener('mouseleave', unhover);
+      el.removeEventListener('mousedown', onDown);
+      el.removeEventListener('click', onClick);
+      unhover();
     };
   }, [showOmi]);
 
