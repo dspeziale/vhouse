@@ -272,8 +272,11 @@ export function guessOmiZone(p: {
   // 4) località citata: prima nel titolo, poi nel quartiere dell'annuncio, poi in descrizione e link (lì solo se tutte le località indicano la stessa zona)
   // (scartando le zone lontane dal quartiere dell'annuncio: un nome di località omonimo altrove porterebbe fuori strada)
   const near = (codes: string[]) => codes.filter((c) => nearQuartiere(c, p.quartiere));
-  const inTitle = near(localityZonesIn(p.title));
+  const titleZones = localityZonesIn(p.title);
+  const inTitle = near(titleZones);
   if (inTitle.length) return { code: inTitle[0], source: 'LOCALITA' };
+  // una sola località nel titolo vale anche se il quartiere dato dal portale è lontano (spesso è sbagliato: "Largo Olgiata – Mazzini")
+  if (titleZones.length === 1) return { code: titleZones[0], source: 'LOCALITA' };
   const inQuartiere = near(localityZonesIn(p.quartiere));
   if (inQuartiere.length === 1) return { code: inQuartiere[0], source: 'LOCALITA' };
   const inText = near(localityZonesIn(`${p.description || ''} . ${slug}`));

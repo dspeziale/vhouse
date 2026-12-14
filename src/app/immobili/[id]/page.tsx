@@ -62,6 +62,7 @@ import {
 } from 'lucide-react';
 import PropertyTitle, { AuctionBadge } from '@/components/PropertyTitle';
 import { plainTitle } from '@/lib/auction-title';
+import { offScale } from '@/lib/off-scale';
 
 const RomeMap = dynamic(() => import('@/components/RomeMap'), {
   ssr: false,
@@ -496,6 +497,18 @@ function PropertyDetailContent() {
                       <AlertTriangle className="h-3 w-3" /> Sopra l’accordo +{valuation.accordo.overMaxPct}%
                     </span>
                   )}
+                  {/* prezzo al limite alto, o oltre, di tutte le scale di valutazione */}
+                  {(() => {
+                    const off = offScale(valuation);
+                    return off ? (
+                      <span
+                        className="vh-keep inline-flex items-center gap-1 rounded-md bg-rose-600 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-white"
+                        title={`Il prezzo al m² è al limite alto o oltre il massimo di tutte le ${off.scales} scale di valutazione (${off.overPct >= 0 ? '+' : ''}${off.overPct}% in media sui massimi)`}
+                      >
+                        <AlertTriangle className="h-3 w-3" /> Off scale{off.overPct > 0 ? ` +${off.overPct}%` : ''}
+                      </span>
+                    ) : null;
+                  })()}
                   {oppStatus && (
                     <span className="rounded-md bg-teal-400/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-teal-100">
                       {OPPORTUNITY_LABEL[oppStatus] || oppStatus}

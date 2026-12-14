@@ -56,12 +56,18 @@ function knownStreetIn(text: string): string | null {
     for (const words of saintVariants(m[2].trim().split(/\s+/).slice(0, 7))) {
       for (let n = words.length; n >= 1; n--) {
         const { street } = splitAddress(`${m[1]} ${words.slice(0, n).join(' ')}`);
-        if (street && street.length >= 4 && known.has(street)) return street;
+        if (!street || street.length < 4) continue;
+        if (known.has(street)) return street;
+        // "Largo Olgiata" per "Largo dell'Olgiata", "Via Camilluccia" per "Via della Camilluccia"
+        const withParticle = PARTICLES.map((x) => `${x} ${street}`).find((k) => known.has(k));
+        if (withParticle) return withParticle;
       }
     }
   }
   return null;
 }
+
+const PARTICLES = ['di', 'del', 'dello', 'dell', 'della', 'dei', 'degli', 'delle', 'de'];
 
 /** "S.Maria" → "S. Maria": l'abbreviazione staccata dal nome. */
 const spaceSaints = (t: string) => t.replace(/\b(SS?|S\.ta|S\.to)\.?(?=[A-Za-zÀ-ú])/g, (x) => (x.endsWith('.') ? `${x} ` : x));

@@ -98,8 +98,9 @@ export async function POST(
 
         for (const loc of locations) {
           if (descr.includes(loc.name.toLowerCase())) {
-            await prisma.location.update({
-              where: { id: loc.id },
+            // dato del 2018: solo dove manca una quotazione più recente
+            await prisma.location.updateMany({
+              where: { id: loc.id, OR: [{ omiSemester: null }, { omiSemester: { startsWith: '2018' } }] },
               data: {
                 omiMinSqm: minVal,
                 omiMaxSqm: maxVal,

@@ -200,7 +200,9 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
   let zoneInfo: { code: string; name: string | null; tipo: string } | null =
     band && zone ? { code: zone.code, name: zone.name, tipo: villaRow ? 'Ville e villini' : zone.residTipo || 'Abitazioni civili' } : null;
   // i quartieri (Location) sono di Roma: un immobile di un altro comune con un quartiere omonimo (es. "Trieste" a Ciampino) non li usa
+  // la quotazione Open Data del 2018 rimasta su qualche quartiere è troppo vecchia: meglio gli annunci
   const romaLocation = (p.comune ?? 'Roma') === 'Roma';
+  const locationOmi = romaLocation && !p.location?.omiSemester?.startsWith('2018');
   if (!band && !zone && p.location?.name && romaLocation) {
     const qz = omiZonesOfQuartiere(p.location.name).filter((z) => z.civili);
     if (qz.length) {
@@ -224,8 +226,8 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
         : { code: '', name: `mediana delle zone centrali e semicentrali di ${p.comune}`, tipo: it.tipo };
     }
   }
-  let minSqm = band ? band[0] : romaLocation ? p.location?.omiMinSqm : null;
-  let maxSqm = band ? band[1] : romaLocation ? p.location?.omiMaxSqm : null;
+  let minSqm = band ? band[0] : locationOmi ? p.location?.omiMinSqm : null;
+  let maxSqm = band ? band[1] : locationOmi ? p.location?.omiMaxSqm : null;
   let omiSemesterLabel = band ? semester : p.location?.omiSemester?.slice(0, 7) ?? null;
   let source: 'OMI' | 'ANNUNCI' = 'OMI';
 

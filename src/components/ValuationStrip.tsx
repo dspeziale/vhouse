@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BadgePercent, Info, Landmark, Megaphone, Receipt, TriangleAlert } from 'lucide-react';
 import type { Valuation } from '@/lib/valuation';
+import { offScale } from '@/lib/off-scale';
 
 function deal(dealPct: number, rent: boolean) {
   if (dealPct <= -15) return { label: rent ? 'Canone molto basso' : 'Ottimo affare', tone: 'bg-emerald-400 text-emerald-950' };
@@ -356,8 +357,17 @@ export function ValuationBars({ valuation }: { valuation: Valuation }) {
   if (asking && asking.p75Sqm > asking.p25Sqm)
     rows.push({ key: 'ask', label: rent ? 'Annunci attivi' : 'Annunci attivi', min: asking.p25Sqm * asking.ratio, max: asking.p75Sqm * asking.ratio, mark: asking.realSqm, dealPct: asking.dealPct, bar: 'from-sky-200 to-sky-500', text: 'text-sky-700' });
   if (!rows.length) return null;
+  const off = offScale(valuation);
   return (
     <div className="mt-2 space-y-1 rounded-xl bg-slate-50 px-2.5 py-2">
+      {off && (
+        <span
+          className="vh-keep inline-flex items-center rounded bg-rose-600 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white"
+          title="Prezzo al m² al limite alto o oltre il massimo di tutte le scale di valutazione"
+        >
+          Off scale{off.overPct > 0 ? ` +${off.overPct}%` : ''}
+        </span>
+      )}
       {rows.map((r) => {
         const span = r.max - r.min;
         const at = (x: number) => (span > 0 ? ((x - r.min) / span) * 100 : 50);

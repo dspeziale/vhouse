@@ -342,6 +342,41 @@ async function runLandlineAgencies(job: MaintenanceJob): Promise<Record<string, 
   return { privati_controllati: rows.length, diventati_agenzia: ids.length };
 }
 
+/**
+ * Quotazione OMI dei quartieri dal semestre corrente: mediana delle zone OMI il cui quartiere prevalente è quello.
+ * Toglie le quotazioni 2018 (Open Data) rimaste dove il quartiere non ha zone: lì vale la zona dell'immobile o gli annunci.
+ */
+async function runOmiQuartieri(job: MaintenanceJob): Promise<Record<string, number>> {
+  const { omiZonesOfQuartiere } = await import('@/lib/omi-zones');
+  const { currentOmiSemester } = await import('@/lib/omi');
+  job.progress = 'quotazioni OMI dei quartieri';
+  const semester = currentOmiSemester();
+  const med = (xs: number[]) => {
+    const s = [...xs].sort((a, b) => a - b);
+    return s[Math.floor((s.length - 1) / 2)];
+  };
+  const locations = await prisma.location.findMany({
+    where: { type: { in: ['QUARTIERE', 'ZONA_URBANISTICA'] } },
+    select: { id: true, name: true, omiSemester: true },
+  });
+  let aggiornati = 0;
+  let tolti_2018 = 0;
+  for (const l of locations) {
+    const zs = omiZonesOfQuartiere(l.name).filter((z) => z.civili);
+    if (zs.length) {
+      await prisma.location.update({
+        where: { id: l.id },
+        data: { omiMinSqm: med(zs.map((z) => z.civili![0])), omiMaxSqm: med(zs.map((z) => z.civili![1])), omiSemester: semester },
+      });
+      aggiornati++;
+    } else if (l.omiSemester?.startsWith('2018')) {
+      await prisma.location.update({ where: { id: l.id }, data: { omiMinSqm: null, omiMaxSqm: null, omiSemester: null } });
+      tolti_2018++;
+    }
+  }
+  return { quartieri: locations.length, aggiornati, tolti_2018 };
+}
+
 export async function GET() {
   try {
     await requireAuth(['ADMIN']);
@@ -354,7 +389,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, geocode, emailAlerts, days, regions, includeNoPhone, auctionText, emailInbox, mailbox, landlineAgencies } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, geocode, emailAlerts, days, regions, includeNoPhone, auctionText, emailInbox, mailbox, landlineAgencies, omiQuartieri } = await req.json().catch(() => ({ match: false }));
     // elenco delle email in casella (solo intestazioni e allegati): risposta immediata
     if (emailInbox) return NextResponse.json({ inbox: await inboxReport(Math.min(Math.max(Number(days) || 14, 1), 90), typeof mailbox === 'string' ? mailbox : 'INBOX') });
     if (state.__maintenanceJob?.status === 'RUNNING') {
@@ -362,7 +397,9 @@ export async function POST(req: Request) {
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (landlineAgencies
+    void (omiQuartieri
+      ? runOmiQuartieri(job)
+      : landlineAgencies
       ? runLandlineAgencies(job)
       : auctionText
       ? runAuctionText(job)

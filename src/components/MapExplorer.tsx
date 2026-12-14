@@ -232,7 +232,8 @@ function inGeometry(g: GeoJSON.Geometry | null | undefined, x: number, y: number
     }
     return inside;
   };
-  const inPoly = (rings: number[][][]) => rings.length > 0 && inRing(rings[0]) && !rings.slice(1).some(inRing);
+  // regola pari/dispari su tutti gli anelli, come il riempimento: le zone arrivano con buchi e pezzi separati nello stesso poligono
+  const inPoly = (rings: number[][][]) => rings.reduce((c, r) => (inRing(r) ? !c : c), false);
   if (g.type === 'Polygon') return inPoly(g.coordinates);
   if (g.type === 'MultiPolygon') return g.coordinates.some(inPoly);
   return false;
