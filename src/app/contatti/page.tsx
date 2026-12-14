@@ -2,8 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { waHref } from '@/lib/phone-links';
 import AppShell from '@/components/AppShell';
 import ContactImportModal from '@/components/crm/ContactImportModal';
+import WhatsAppGroupModal from '@/components/crm/WhatsAppGroupModal';
 import {
   Avatar,
   CATEGORY_ORDER,
@@ -193,7 +195,7 @@ function ContactCard({ c, now, onRate }: { c: ContactItem; now: number; onRate: 
               <Phone className="h-3.5 w-3.5" /> Chiama
             </a>
             <a
-              href={`https://wa.me/${phoneDigits(c.phone).replace('+', '')}`}
+              href={waHref(c.phone)}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-emerald-700 hover:border-emerald-400 hover:bg-emerald-50"
@@ -240,6 +242,7 @@ export default function ContattiPage() {
   const [now, setNow] = useState(0);
   const [showNew, setShowNew] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showWaGroup, setShowWaGroup] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -340,6 +343,13 @@ export default function ContattiPage() {
             <>
               <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-white/10">
                 <Upload className="h-4 w-4" /> Importa Excel / Sheets
+              </button>
+              <button
+                onClick={() => setShowWaGroup(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-white/10"
+                title="Stesso messaggio WhatsApp ai contatti dei filtri attuali"
+              >
+                <MessageCircle className="h-4 w-4" /> WhatsApp al gruppo
               </button>
               <button onClick={() => setShowNew(true)} className={heroPrimaryBtn}>
                 <Plus className="h-4 w-4" /> Nuovo contatto
@@ -511,6 +521,23 @@ export default function ContattiPage() {
           </div>
         )}
       </div>
+
+      {showWaGroup && (
+        <WhatsAppGroupModal
+          filterParams={(() => {
+            const [sortKey, dir] = sort.split(':');
+            const params = new URLSearchParams({ sort: sortKey, dir });
+            if (q.trim()) params.set('q', q.trim());
+            if (group) params.set('group', group);
+            if (rating) params.set('rating', rating);
+            if (due) params.set('due', due);
+            if (intent) params.set('intent', intent);
+            if (fromListings) params.set('source', 'annunci');
+            return params.toString();
+          })()}
+          onClose={() => setShowWaGroup(false)}
+        />
+      )}
 
       {showImport && (
         <ContactImportModal

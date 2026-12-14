@@ -11,6 +11,7 @@ import { exitLabel, type ExitOutcome, type ExitReason } from '@/lib/exit-labels'
 import PropertyTitle from '@/components/PropertyTitle';
 import { ValuationBars } from '@/components/ValuationStrip';
 import type { Valuation } from '@/lib/valuation';
+import { isMobilePhone, waHref } from '@/lib/phone-links';
 
 interface Item {
   id: string;
@@ -177,6 +178,11 @@ function Row({ p, relist }: { p: Item; relist?: boolean }) {
             <a href={`tel:${p.advertiserPhone}`} className="font-semibold text-teal-700 hover:underline">
               <Phone className="mr-0.5 inline h-3 w-3" />
               {p.advertiserPhone.replace(/^\+39/, '')}
+            </a>
+          )}
+          {p.advertiserPhone && isMobilePhone(p.advertiserPhone) && (
+            <a href={waHref(p.advertiserPhone)} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 hover:underline">
+              WhatsApp
             </a>
           )}
           {p.ownerContactId && (

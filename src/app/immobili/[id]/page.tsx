@@ -63,6 +63,7 @@ import {
 import PropertyTitle, { AuctionBadge } from '@/components/PropertyTitle';
 import { plainTitle } from '@/lib/auction-title';
 import { offScale } from '@/lib/off-scale';
+import { waHref } from '@/lib/phone-links';
 
 const RomeMap = dynamic(() => import('@/components/RomeMap'), {
   ssr: false,
@@ -713,7 +714,7 @@ function PropertyDetailContent() {
                   <PhoneCall className="h-4 w-4" /> Chiama
                 </a>
                 <a
-                  href={`https://wa.me/${property.advertiserPhone.replace(/\D/g, '')}`}
+                  href={waHref(property.advertiserPhone)}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/10"

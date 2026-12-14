@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { waHref } from '@/lib/phone-links';
 import AppShell from '@/components/AppShell';
 import ContactInfoPanel from '@/components/crm/ContactInfoPanel';
 import CustomFieldsPanel, { type CustomField } from '@/components/CustomFieldsPanel';
@@ -335,7 +336,7 @@ function ContactDetailContent() {
                 </a>
               )}
               {contact.phone && (
-                <a href={`https://wa.me/${phoneDigits(contact.phone).replace('+', '')}`} target="_blank" rel="noreferrer" className={heroGhostBtn}>
+                <a href={waHref(contact.phone)} target="_blank" rel="noreferrer" className={heroGhostBtn}>
                   <MessageCircle className="h-4 w-4" /> WhatsApp
                 </a>
               )}

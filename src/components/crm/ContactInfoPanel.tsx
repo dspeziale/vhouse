@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { AtSign, Link2, Mail, MapPin, Pencil, Phone, ShieldCheck } from 'lucide-react';
+import { AtSign, Link2, Mail, MapPin, MessageCircle, Pencil, Phone, ShieldCheck } from 'lucide-react';
 import { Panel, inputCls, phoneDigits } from '@/components/crm/ui';
+import { isMobilePhone, waHref } from '@/lib/phone-links';
 import { socialUrl } from '@/components/OwnerCallPanel';
 
 export interface ContactInfo {
@@ -80,10 +81,23 @@ export default function ContactInfoPanel({ contact, onSaved }: { contact: Contac
           <div className="space-y-2">
             {phones.length ? (
               phones.map((p, i) => (
-                <a key={p} href={`tel:${phoneDigits(p)}`} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm font-bold text-teal-700 hover:bg-teal-50">
-                  <Phone className="h-4 w-4" /> {p}
-                  {phones.length > 1 && <span className="text-[10px] font-semibold text-slate-400">Tel {i + 1}</span>}
-                </a>
+                <div key={p} className="flex gap-2">
+                  <a href={`tel:${phoneDigits(p)}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm font-bold text-teal-700 hover:bg-teal-50">
+                    <Phone className="h-4 w-4" /> {p}
+                    {phones.length > 1 && <span className="text-[10px] font-semibold text-slate-400">Tel {i + 1}</span>}
+                  </a>
+                  {isMobilePhone(p) && (
+                    <a
+                      href={waHref(p)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                      title="Scrivi su WhatsApp (anche se non è nella tua rubrica)"
+                    >
+                      <MessageCircle className="h-4 w-4" /> WhatsApp
+                    </a>
+                  )}
+                </div>
               ))
             ) : (
               <button onClick={start} className="w-full rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2.5 text-left text-xs font-semibold text-amber-800">

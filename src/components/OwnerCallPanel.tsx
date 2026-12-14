@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { isMobilePhone, waHref } from '@/lib/phone-links';
 import { AtSign, History, IdCard, Link2, PhoneCall, PhoneMissed, PhoneOff, Plus, UserRound } from 'lucide-react';
 
 export interface OwnerInteraction {
@@ -260,7 +261,8 @@ export default function OwnerCallPanel({
             const last = mine[0];
             const lastMeta = last?.outcome ? CALL_STATUS_META[last.outcome] : null;
             return (
-              <a key={p} href={`tel:${p}`} className="group flex items-center gap-2 rounded-xl border border-white/10 bg-[#0B192C]/40 px-2.5 py-1.5 hover:border-white/30" title="Chiama">
+              <span key={p} className="flex gap-1">
+              <a href={`tel:${p}`} className="group flex items-center gap-2 rounded-xl border border-white/10 bg-[#0B192C]/40 px-2.5 py-1.5 hover:border-white/30" title="Chiama">
                 {last?.outcome === 'NON_RISPONDE' ? (
                   <PhoneMissed className="h-3.5 w-3.5 text-orange-300" />
                 ) : last?.outcome === 'NUMERO_ERRATO' ? (
@@ -275,6 +277,18 @@ export default function OwnerCallPanel({
                   </span>
                 </span>
               </a>
+              {isMobilePhone(p) && (
+                <a
+                  href={waHref(p)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center rounded-xl border border-white/10 bg-emerald-500/15 px-2 text-[11px] font-bold text-emerald-200 hover:border-white/30"
+                  title="Scrivi su WhatsApp (anche se non è nella tua rubrica)"
+                >
+                  WhatsApp
+                </a>
+              )}
+              </span>
             );
           })}
         </div>

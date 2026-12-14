@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ExternalLink, Mail, MessageCircle, Phone, Smartphone, UserPlus, Users } from 'lucide-react';
+import { isMobilePhone, waHref } from '@/lib/phone-links';
 
 export interface ListingContact {
   role: string;
@@ -126,9 +127,14 @@ export default function ListingContactsCard({
                   <Smartphone className="h-3 w-3" /> {formatPhone(c.mobile)}
                 </a>
               )}
+              {!c.whatsapp && c.mobile && isMobilePhone(c.mobile) && (
+                <a href={waHref(c.mobile)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline">
+                  <MessageCircle className="h-3 w-3" /> WhatsApp
+                </a>
+              )}
               {c.whatsapp && (
                 <a
-                  href={`https://wa.me/${c.whatsapp.replace(/\D/g, '')}`}
+                  href={waHref(c.whatsapp)}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline"
