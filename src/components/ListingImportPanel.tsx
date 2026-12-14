@@ -70,7 +70,7 @@ export default function ListingImportPanel() {
     await fetch('/api/import/listings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ finalize: true, createdIds, fileName: sheet.fileName, totals }),
+      body: JSON.stringify({ finalize: true, createdIds, fileName: sheet.fileName, totals, withdrawn: sheet.withdrawn }),
     }).catch(() => null);
     setBusy(false);
     setProgress('');
@@ -80,10 +80,11 @@ export default function ListingImportPanel() {
   const withPhone = sheet?.rows.filter((r) => r.phone).length ?? 0;
 
   return (
-    <Panel title="Importa elenco annunci (privati)" icon={FileSpreadsheet}>
+    <Panel title="Importa elenco annunci" icon={FileSpreadsheet}>
       <p className="text-xs text-slate-600">
-        Carica l’export degli annunci di privati (es. BetterPlace) in formato .xlsx, .xls o .csv. Vengono importati con telefono dell’inserzionista,
-        portale, stato e link all’annuncio; i doppioni si aggiornano. Il file viene letto sul tuo computer: al server arrivano solo i dati.
+        Carica l’export degli annunci (es. BetterPlace: attivi o ritirati, vendita o locazione) in formato .xlsx, .xls o .csv. Vengono importati con telefono
+        dell’inserzionista, portale, stato e link all’annuncio; i doppioni si aggiornano. Nei file dei ritirati (colonna “Ritirato dal sito”) gli annunci
+        passano tra i ritirati. Il file viene letto sul tuo computer: al server arrivano solo i dati.
       </p>
 
       {!sheet && (
@@ -100,7 +101,7 @@ export default function ListingImportPanel() {
           <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
             <p className="font-bold text-[#0B192C]">{sheet.fileName}</p>
             <p className="mt-0.5">
-              {sheet.rows.length.toLocaleString('it-IT')} annunci · {withPhone.toLocaleString('it-IT')} con telefono
+              {sheet.rows.length.toLocaleString('it-IT')} annunci{sheet.withdrawn ? ' ritirati' : ''} · {withPhone.toLocaleString('it-IT')} con telefono
             </p>
           </div>
           <div>

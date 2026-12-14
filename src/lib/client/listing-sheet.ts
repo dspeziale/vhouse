@@ -10,6 +10,8 @@ export interface ParsedListingSheet {
   headers: string[];
   rows: Record<string, string>[];
   contractGuess: 'VENDITA' | 'AFFITTO';
+  /** file dei ritirati (colonna "Ritirato dal sito") */
+  withdrawn: boolean;
 }
 
 // stesse regole di src/lib/connectors/listing-rows.ts (ROW_COLUMNS)
@@ -26,6 +28,8 @@ const COLUMNS: [string, RegExp][] = [
   ['phone', /telefono.*inserzionista|^telefono$|^phone/i],
   ['otherPhones', /altri numeri/i],
   ['publishedAt', /pubblicat/i],
+  // file dei ritirati di BetterPlace: "Ritirato dal sito"
+  ['withdrawnAt', /ritirat/i],
   ['url', /url.*portale|^url$|^link$/i],
 ];
 
@@ -60,6 +64,15 @@ export async function parseListingSheet(file: File): Promise<ParsedListingSheet>
       if (val.trim()) o[key] = val.trim();
     }
     if (!Object.keys(o).length) continue;
+    // i link di BetterPlace contengono un accesso personale: non si inviano mai
+    if (o.url && /betterplace/i.test(o.url)) delete o.url;
+    // ritirati: codice dell'annuncio sul portale, solo il numero del parametro search= dei link BetterPlace della riga
+    if (o.withdrawnAt) {
+      for (let c = range.s.c; c <= range.e.c && !o.portalId; c++) {
+        const m = /[?&]search=(\d{5,})/.exec(ws[XLSX.utils.encode_cell({ r, c })]?.l?.Target || '');
+        if (m) o.portalId = m[1];
+      }
+    }
     const t = (o.title || '').toLowerCase();
     if (/\bin affitto\b/.test(t)) affitto++;
     else if (/\bin vendita\b/.test(t)) vendita++;
@@ -68,5 +81,5 @@ export async function parseListingSheet(file: File): Promise<ParsedListingSheet>
   const name = file.name.toLowerCase();
   // dal nome del file, altrimenti dai titoli ("… in affitto …" / "… in vendita …")
   const contractGuess = /affitt|locaz|\brent/.test(name) ? 'AFFITTO' : /\bsales?\b|vendit/.test(name) ? 'VENDITA' : affitto > vendita ? 'AFFITTO' : 'VENDITA';
-  return { fileName: file.name, headers, rows, contractGuess };
+  return { fileName: file.name, headers, rows, contractGuess, withdrawn: rows.some((r) => r.withdrawnAt) };
 }
