@@ -51,6 +51,7 @@ import {
 import { canSeeIdeas } from '@/lib/ideas';
 import AiAssistantDrawer from './AiAssistantDrawer';
 import AppFooter from './AppFooter';
+import PhoneBridge from './PhoneBridge';
 
 type NavItem = { href: string; label: string; icon: typeof Settings; adminOnly?: boolean; ideasOnly?: boolean };
 type NavGroup = { key: string; label: string; icon: typeof Settings; tone: keyof typeof TONES; items: NavItem[] };
@@ -314,6 +315,7 @@ export default function AppShell({
 
   return (
     <div className="min-h-screen text-slate-900">
+      <PhoneBridge />
       {/* Mobile overlay */}
       {sidebarOpen && <div className="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
