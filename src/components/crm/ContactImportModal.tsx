@@ -6,6 +6,12 @@ import { CATEGORY_ORDER, Field, Modal, categoryMeta, inputCls, primaryBtn, secon
 
 /** Campi riconosciuti nelle colonne del file, con le intestazioni tipiche. */
 const FIELDS: { key: string; label: string; re: RegExp }[] = [
+  // prima i campi del CRM (le loro intestazioni contengono parole come "creato" o "contatto")
+  { key: 'role', label: 'Acquirente (CR) / proprietario (CP)', re: /(interazion|ruolo|tipo (cliente|contatto)|CR\s*\/\s*CP)/i },
+  { key: 'team', label: 'Team / agente', re: /(team|agente|ufficio|creato da)/i },
+  { key: 'createdAt', label: 'Data di creazione', re: /(creat|inserit|data (di )?(inserimento|creazione)|^data$|registrat)/i },
+  { key: 'relations', label: 'Relazioni (coniuge, fratello…)', re: /(relazion|parent|coniug|familiar|collegat)/i },
+  { key: 'origin', label: 'Origine del contatto', re: /(origine|provenienza|fonte|canale|sorgente|source|lead)/i },
   { key: 'fullName', label: 'Nome e cognome', re: /^(nominativo|nome\s*(e|\/)\s*cognome|cognome\s*(e|\/)\s*nome|cliente|contatto|intestatario|proprietario)$/i },
   { key: 'firstName', label: 'Nome', re: /^(nome|first\s*name|name)$/i },
   { key: 'lastName', label: 'Cognome', re: /^(cognome|last\s*name|surname)$/i },
@@ -14,7 +20,7 @@ const FIELDS: { key: string; label: string; re: RegExp }[] = [
   { key: 'email', label: 'Email', re: /(e-?mail|posta)/i },
   { key: 'address', label: 'Indirizzo', re: /(indirizzo|via|residenza|address|civico|immobile)/i },
   { key: 'zone', label: 'Zona / comune', re: /(zona|quartiere|comune|citt|localit|municipio|cap)/i },
-  { key: 'contract', label: 'Vendita / locazione', re: /(contratto|vendita\s*\/\s*(affitto|locazione)|tipo (richiesta|operazione|contratto)|^operazione$|^locazione$|^affitto$)/i },
+  { key: 'contract', label: 'Vendita / locazione (S / R)', re: /(intent|contratto|vendita\s*\/\s*(affitto|locazione)|tipo (richiesta|operazione|contratto)|^operazione$|^locazione$|^affitto$)/i },
   { key: 'motivation', label: 'Motivazione', re: /(motivazion|urgenza)/i },
   { key: 'budget', label: 'Budget / valore', re: /(budget|prezzo|valore|importo|cifra)/i },
   { key: 'rating', label: 'Classe A–D', re: /^(classe|rating|priorit|categoria cliente|abcd)/i },
@@ -101,6 +107,9 @@ export default function ContactImportModal({
       if (f) used.add(f.key);
       return f?.key || '';
     });
+    // una sola colonna "Nome" senza "Cognome": è il nome completo del cliente
+    const fn = auto.indexOf('firstName');
+    if (fn >= 0 && !auto.includes('lastName') && !auto.includes('fullName')) auto[fn] = 'fullName';
     setTable(nonEmpty);
     setMapping(auto);
     setFileName(name);
@@ -112,15 +121,18 @@ export default function ContactImportModal({
     try {
       if (/\.csv$|\.txt$/i.test(file.name)) {
         loadTable(parseCsv(await file.text()), file.name);
-      } else if (/\.xlsx$/i.test(file.name)) {
-        const { readSheet } = await import('read-excel-file/browser');
-        const data = (await readSheet(file)) as Cell[][];
-        loadTable(data.map((r) => r.map(asText)), file.name);
+      } else if (/\.xlsx?$/i.test(file.name)) {
+        // .xlsx e vecchi .xls: date come gg/mm/aaaa, numeri come scritti nel file
+        const XLSX = await import('xlsx');
+        const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const data = XLSX.utils.sheet_to_json<Cell[]>(ws, { header: 1, raw: true, defval: null, blankrows: false });
+        loadTable(data.map((r) => (r as Cell[]).map(asText)), file.name);
       } else {
-        setError('Formato non supportato: usa .xlsx (Excel) o .csv. I vecchi .xls vanno salvati come .xlsx.');
+        setError('Formato non supportato: usa .xlsx, .xls (Excel) o .csv.');
       }
     } catch {
-      setError('Impossibile leggere il file. Se è un .xls, aprilo in Excel e salvalo come .xlsx.');
+      setError('Impossibile leggere il file. Prova a salvarlo come .xlsx o .csv.');
     }
   }
 
@@ -149,6 +161,17 @@ export default function ContactImportModal({
   }, [table, mapping]);
   const hasName = mapping.some((m) => m === 'fullName' || m === 'firstName' || m === 'lastName');
   const withPhone = mappedRows.filter((r) => r.phone).length;
+  // ruolo per riga (CR = acquirente, CP = proprietario): vale sulla scelta "Importa come"
+  const roles = useMemo(() => {
+    let buyers = 0;
+    let owners = 0;
+    for (const r of mappedRows) {
+      const t = (r.role || '').toUpperCase();
+      if (/\bCR\b|ACQUIRENT|COMPRATOR|CERCA/.test(t)) buyers++;
+      else if (/\bCP\b|PROPRIETARI|VENDITOR|LOCATOR/.test(t)) owners++;
+    }
+    return { buyers, owners };
+  }, [mappedRows]);
 
   async function runImport() {
     setBusy(true);
@@ -251,8 +274,8 @@ export default function ContactImportModal({
             <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-10 text-center hover:border-teal-500 hover:bg-teal-50/40">
               <Upload className="h-7 w-7 text-teal-600" />
               <span className="text-sm font-bold text-[#0B192C]">Scegli il file</span>
-              <span className="text-xs text-slate-500">.xlsx o .csv, con una riga di intestazione (es. Nome, Cognome, Telefono, Indirizzo)</span>
-              <input type="file" accept=".xlsx,.csv,.txt" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+              <span className="text-xs text-slate-500">.xlsx, .xls o .csv, con una riga di intestazione (es. Nome, Cognome, Telefono, Indirizzo)</span>
+              <input type="file" accept=".xlsx,.xls,.csv,.txt" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
             </label>
           ) : (
             <div className="space-y-2">
@@ -326,7 +349,13 @@ export default function ContactImportModal({
               </select>
             </Field>
           </div>
-          {(category === 'PROPRIETARIO' || category === 'POTENZIALE_VENDITORE') && (
+          {roles.buyers + roles.owners > 0 && (
+            <p className="rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900">
+              Dalla colonna acquirente/proprietario: <b>{roles.buyers}</b> acquirenti (CR) e <b>{roles.owners}</b> proprietari (CP). Le altre{' '}
+              {mappedRows.length - roles.buyers - roles.owners} righe vanno in “{categoryMeta(category).plural}”.
+            </p>
+          )}
+          {(category === 'PROPRIETARIO' || category === 'POTENZIALE_VENDITORE' || roles.owners > 0) && (
             <p className="rounded-xl bg-teal-50 px-3 py-2 text-xs text-teal-900">
               I venditori con lo stesso telefono di un annuncio vengono collegati in automatico al loro immobile nella sezione Immobili.
             </p>
