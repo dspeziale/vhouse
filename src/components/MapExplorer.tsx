@@ -312,6 +312,10 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
     mapRef.current = map;
     const upd = () => setView({ bounds: map.getBounds(), zoom: map.getZoom() });
     map.on('moveend', upd);
+    // durante lo spostamento il mouse non è più sopra un immobile
+    map.on('movestart zoomstart', () => {
+      overMarkerRef.current = false;
+    });
     upd();
     const ro = new ResizeObserver(() => map.invalidateSize());
     ro.observe(mapEl.current);
@@ -338,6 +342,8 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
     if (!layer) return;
     layer.clearLayers();
     markers.current.clear();
+    // i pallini tolti non mandano mouseout: senza questo le zone OMI restavano senza etichetta
+    overMarkerRef.current = false;
     if (hex) return;
     const scale = SCALES[mode];
     // i più interessanti per ultimi, così restano sopra
