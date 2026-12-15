@@ -537,6 +537,8 @@ function PropertyDetailContent() {
                           ? 'Zona OMI dalla posizione dell’immobile'
                           : property.omiZoneSource === 'LOCALITA'
                             ? 'Zona OMI indicativa, dalla località citata nell’annuncio'
+                            : property.omiZoneSource === 'RICERCA'
+                              ? 'Zona OMI indicativa, dalla zona della ricerca da cui è stato esportato l’elenco'
                             : 'Zona OMI ricavata dalla via'
                       }
                     >

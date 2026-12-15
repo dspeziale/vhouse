@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, FileSpreadsheet, Upload } from 'lucide-react';
 import { Panel } from '@/components/crm/ui';
 import { parseListingSheet, type ParsedListingSheet } from '@/lib/client/listing-sheet';
@@ -15,9 +15,19 @@ export default function ListingImportPanel() {
   const [sheet, setSheet] = useState<ParsedListingSheet | null>(null);
   const [contract, setContract] = useState<'VENDITA' | 'AFFITTO'>('VENDITA');
   const [busy, setBusy] = useState(false);
+  // zona OMI della ricerca esportata (es. "E97" per un export dell'Olgiata)
+  const [zone, setZone] = useState('');
+  const [zones, setZones] = useState<{ code: string; name: string }[]>([]);
+  useEffect(() => {
+    fetch('/api/locations')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.omiZones && setZones(d.omiZones))
+      .catch(() => undefined);
+  }, []);
+  const zoneCode = /^[A-Z]\d{1,3}$/.test(zone.trim().toUpperCase().split(/\s/)[0]) ? zone.trim().toUpperCase().split(/\s/)[0] : '';
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ created: number; updated: number; merged: number; skipped: number; errors: number } | null>(null);
+  const [result, setResult] = useState<{ created: number; updated: number; merged: number; skipped: number; errors: number; zoned: number } | null>(null);
 
   async function onFile(file: File) {
     setError('');
@@ -38,7 +48,7 @@ export default function ListingImportPanel() {
     if (!sheet) return;
     setBusy(true);
     setError('');
-    const totals = { created: 0, updated: 0, merged: 0, skipped: 0, errors: 0 };
+    const totals = { created: 0, updated: 0, merged: 0, skipped: 0, errors: 0, zoned: 0 };
     const createdIds: string[] = [];
     for (let i = 0; i < sheet.rows.length; i += CHUNK) {
       setProgress(`${Math.min(i + CHUNK, sheet.rows.length)} / ${sheet.rows.length}`);
@@ -47,7 +57,7 @@ export default function ListingImportPanel() {
         const r = await fetch('/api/import/listings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contract, fileName: sheet.fileName, rows: sheet.rows.slice(i, i + CHUNK) }),
+          body: JSON.stringify({ contract, fileName: sheet.fileName, rows: sheet.rows.slice(i, i + CHUNK), ...(zoneCode ? { omiZone: zoneCode } : {}) }),
         }).catch(() => null);
         if (r?.ok) {
           const d = await r.json();
@@ -55,6 +65,7 @@ export default function ListingImportPanel() {
           totals.updated += d.updated;
           totals.merged += d.merged;
           totals.errors += d.errors;
+          totals.zoned += d.zoned || 0;
           totals.skipped += Object.values((d.skipped || {}) as Record<string, number>).reduce((a, b) => a + b, 0);
           createdIds.push(...(d.createdIds || []));
           ok = true;
@@ -120,6 +131,26 @@ export default function ListingImportPanel() {
             </div>
             <p className="mt-1 text-[11px] text-slate-500">Riconosciuto dal file; i titoli con “in affitto” / “in vendita” prevalgono riga per riga.</p>
           </div>
+          <div>
+            <p className="mb-1.5 text-xs font-bold text-slate-700">Zona OMI della ricerca (facoltativa)</p>
+            <input
+              value={zone}
+              onChange={(e) => setZone(e.target.value)}
+              list="import-omi-zones"
+              disabled={busy}
+              placeholder="es. E97 Olgiata"
+              className="w-full max-w-xs rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+            />
+            <datalist id="import-omi-zones">
+              {zones.map((z) => (
+                <option key={z.code} value={`${z.code} ${z.name}`} />
+              ))}
+            </datalist>
+            <p className="mt-1 text-[11px] text-slate-500">
+              Se l’export è di una sola zona (es. la ricerca BetterPlace “Olgiata”), indicala: gli annunci senza indirizzo prendono questa zona OMI, così li ritrovi nei
+              filtri per zona. Chi ha già una via o una zona propria la tiene.
+            </p>
+          </div>
           <div className="flex flex-wrap gap-2">
             <button onClick={runImport} disabled={busy} className="rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-60">
               {busy ? `Importazione ${progress}` : `Importa ${sheet.rows.length.toLocaleString('it-IT')} annunci`}
@@ -144,6 +175,7 @@ export default function ListingImportPanel() {
               ['aggiornati', result.updated, 'bg-sky-50 text-sky-700'],
               ['uniti a esistenti', result.merged, 'bg-violet-50 text-violet-700'],
               ['scartati', result.skipped + result.errors, 'bg-slate-50 text-slate-600'],
+              ...(result.zoned ? [[`con zona ${zoneCode}`, result.zoned, 'bg-teal-50 text-teal-700']] : []),
             ].map(([label, n, tone]) => (
               <div key={label as string} className={`rounded-xl p-2.5 ${tone}`}>
                 <p className="text-xl font-extrabold tabular-nums">{(n as number).toLocaleString('it-IT')}</p>

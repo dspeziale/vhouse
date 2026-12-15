@@ -8,6 +8,7 @@ import { rowToProperty } from '@/lib/connectors/listing-rows';
 import { matchNewProperties } from '@/lib/matching';
 import type { NormalizedPropertyInput } from '@/lib/connectors/types';
 import { refreshExits } from '@/lib/exit-outcome';
+import { getOmiZone } from '@/lib/omi-zones';
 
 export const maxDuration = 300;
 
@@ -17,6 +18,11 @@ const cell = z.union([z.string(), z.number()]).optional();
 const bodySchema = z.union([
   z.object({
     contract: z.enum(['VENDITA', 'AFFITTO']),
+    /** zona OMI della ricerca esportata (es. E97 per l'Olgiata): vale per gli annunci che non ne hanno una propria */
+    omiZone: z
+      .string()
+      .regex(/^[A-Z]\d{1,3}$/)
+      .optional(),
     fileName: z.string().max(200).optional(),
     rows: z
       .array(
@@ -123,7 +129,28 @@ export async function POST(req: Request) {
     const summary = items.length
       ? await ingestPropertiesForSource(SOURCE.code, items, session.userId, { skipMatching: true })
       : { fetched: 0, created: 0, updated: 0, merged: 0, errors: 0, createdIds: [] as string[] };
-    return NextResponse.json({ ...summary, skipped });
+    // export di una sola zona: gli annunci senza via né località riconoscibile prendono la zona della ricerca
+    let zoned = 0;
+    const zone = parsed.data.omiZone ? getOmiZone(parsed.data.omiZone) : null;
+    if (zone && items.length) {
+      const links = await prisma.propertyListing.findMany({
+        where: { externalId: { in: items.map((i) => i.externalId) } },
+        select: { propertyId: true },
+      });
+      const ids = [...new Set(links.map((l) => l.propertyId))];
+      const loc = zone.quartiere ? await prisma.location.findFirst({ where: { name: { equals: zone.quartiere, mode: 'insensitive' } }, select: { id: true, municipio: true } }) : null;
+      const withZone = await prisma.property.updateMany({
+        where: { id: { in: ids }, comune: 'Roma', omiZone: null },
+        data: { omiZone: zone.code, omiZoneSource: 'RICERCA' },
+      });
+      zoned = withZone.count;
+      if (zone.quartiere)
+        await prisma.property.updateMany({
+          where: { id: { in: ids }, comune: 'Roma', omiZone: zone.code, OR: [{ quartiere: null }, { quartiere: '' }] },
+          data: { quartiere: zone.quartiere, quartiereSource: 'ZONA_OMI', ...(loc ? { locationId: loc.id, municipio: loc.municipio } : {}) },
+        });
+    }
+    return NextResponse.json({ ...summary, skipped, zoned });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });
