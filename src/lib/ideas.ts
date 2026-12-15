@@ -25,3 +25,7 @@ export const IDEA_STATUSES: Record<string, string> = {
   NON_FATTIBILE: 'Non fattibile',
   SCARTATA: 'Scartata',
 };
+
+/** allegati delle idee: un file per volta fino a 9 MB (sotto il limite di 10 MB delle richieste), al massimo 10 per idea */
+export const IDEA_ATTACHMENT_MAX_BYTES = 9 * 1024 * 1024;
+export const IDEA_ATTACHMENT_MAX_COUNT = 10;

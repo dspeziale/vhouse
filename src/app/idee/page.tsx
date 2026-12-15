@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Lightbulb, Loader2, Lock, MessageSquareReply, Pencil, Send, Trash2 } from 'lucide-react';
+import { CheckCircle2, Download, FileText, Lightbulb, Loader2, Lock, MessageSquareReply, Paperclip, Pencil, Send, Trash2, X } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import Pager, { usePaged } from '@/components/Pager';
-import { IDEA_CATEGORIES, IDEA_PRIORITIES, IDEA_STATUSES } from '@/lib/ideas';
+import { IDEA_ATTACHMENT_MAX_BYTES, IDEA_ATTACHMENT_MAX_COUNT, IDEA_CATEGORIES, IDEA_PRIORITIES, IDEA_STATUSES } from '@/lib/ideas';
 
 interface Idea {
   id: string;
@@ -19,6 +19,15 @@ interface Idea {
   implementedIn: string | null;
   createdAt: string;
   updatedAt: string;
+  attachments?: Attachment[];
+}
+
+interface Attachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  uploadedBy: string;
 }
 
 interface Data {
@@ -36,6 +45,27 @@ const STATUS_TONE: Record<string, string> = {
 };
 const PRIORITY_TONE: Record<string, string> = { ALTA: 'text-rose-700', MEDIA: 'text-amber-700', BASSA: 'text-slate-500' };
 
+const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
+
+/** Carica i file uno per volta (ognuno entro il limite di una richiesta); restituisce gli errori da mostrare. */
+async function uploadFiles(ideaId: string, files: File[]): Promise<string[]> {
+  const errors: string[] = [];
+  for (const f of files) {
+    if (f.size > IDEA_ATTACHMENT_MAX_BYTES) {
+      errors.push(`${f.name}: troppo grande (massimo ${Math.round(IDEA_ATTACHMENT_MAX_BYTES / 1024 / 1024)} MB)`);
+      continue;
+    }
+    const fd = new FormData();
+    fd.append('file', f);
+    const r = await fetch(`/api/idee/${ideaId}/allegati`, { method: 'POST', body: fd }).catch(() => null);
+    if (!r?.ok) {
+      const j = await r?.json().catch(() => null);
+      errors.push(`${f.name}: ${j?.error || 'caricamento non riuscito'}`);
+    }
+  }
+  return errors;
+}
+
 const fmt = (d: string) => new Date(d).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' });
 
 export default function IdeePage() {
@@ -46,6 +76,24 @@ export default function IdeePage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<'aperte' | 'tutte'>('aperte');
+  // file scelti per la nuova idea (si caricano dopo averla creata)
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState<string | null>(null);
+
+  const attach = async (ideaId: string, list: File[]) => {
+    if (!list.length) return;
+    setUploading(ideaId);
+    const errors = await uploadFiles(ideaId, list);
+    setUploading(null);
+    if (errors.length) alert(`Alcuni file non sono stati allegati:\n${errors.join('\n')}`);
+    void load();
+  };
+
+  const removeAttachment = async (ideaId: string, a: Attachment) => {
+    if (!confirm(`Togliere l’allegato “${a.fileName}”?`)) return;
+    const r = await fetch(`/api/idee/${ideaId}/allegati/${a.id}`, { method: 'DELETE' });
+    if (r.ok) void load();
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,12 +119,20 @@ export default function IdeePage() {
     const r = editing
       ? await fetch(`/api/idee/${editing}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
       : await fetch('/api/idee', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
-    setSaving(false);
     if (r.ok) {
+      const j = await r.json().catch(() => null);
+      const ideaId: string | undefined = editing || j?.item?.id;
+      if (ideaId && files.length) {
+        const errors = await uploadFiles(ideaId, files);
+        if (errors.length) alert(`L’idea è salvata, ma alcuni file non sono stati allegati:\n${errors.join('\n')}`);
+      }
+      setSaving(false);
+      setFiles([]);
       setForm({ title: '', body: '', category: 'NUOVA_FUNZIONE', priority: 'MEDIA' });
       setEditing(null);
       void load();
     } else {
+      setSaving(false);
       const j = await r.json().catch(() => null);
       alert(j?.error || 'Salvataggio non riuscito');
     }
@@ -159,6 +215,33 @@ export default function IdeePage() {
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm leading-relaxed outline-none focus:border-violet-400"
                 />
                 <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-violet-400 hover:text-violet-700">
+                    <Paperclip className="h-3.5 w-3.5" /> Allega file
+                    <input
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        const picked = Array.from(e.target.files || []);
+                        setFiles((f) => [...f, ...picked].slice(0, IDEA_ATTACHMENT_MAX_COUNT));
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  {files.map((f, k) => (
+                    <span key={`${f.name}-${k}`} className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[11px] text-violet-800">
+                      <FileText className="h-3 w-3" /> {f.name} · {size(f.size)}
+                      {f.size > IDEA_ATTACHMENT_MAX_BYTES && <b className="text-rose-600"> troppo grande</b>}
+                      <button onClick={() => setFiles((l) => l.filter((_, j) => j !== k))} className="ml-0.5 text-violet-400 hover:text-violet-800" title="Togli">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <p className="-mt-1 text-[11px] text-slate-400">
+                  Excel, PDF, foto, Word, CSV… fino a {Math.round(IDEA_ATTACHMENT_MAX_BYTES / 1024 / 1024)} MB l’uno, al massimo {IDEA_ATTACHMENT_MAX_COUNT} per idea.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
                   <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="rounded-xl border border-slate-200 px-2 py-1.5 text-xs">
                     {Object.entries(IDEA_CATEGORIES).map(([k, l]) => (
                       <option key={k} value={k}>
@@ -232,6 +315,29 @@ export default function IdeePage() {
                     </div>
                     <h3 className="mt-2 text-sm font-bold text-slate-900">{i.title}</h3>
                     <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{i.body}</p>
+                    {!!i.attachments?.length && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {i.attachments.map((a) => (
+                          <span key={a.id} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs">
+                            <a
+                              href={`/api/idee/${i.id}/allegati/${a.id}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 font-semibold text-violet-700 hover:underline"
+                              title="Apri o scarica"
+                            >
+                              <Download className="h-3.5 w-3.5" /> {a.fileName}
+                            </a>
+                            <span className="text-slate-400">{size(a.size)}</span>
+                            {(a.uploadedBy === data?.me.email.toLowerCase() || data?.me.canMaintain) && (
+                              <button onClick={() => removeAttachment(i.id, a)} className="text-slate-400 hover:text-rose-600" title="Togli l’allegato">
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     {i.reply && (
                       <div className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
@@ -244,6 +350,23 @@ export default function IdeePage() {
                     )}
 
                     <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+                      {(data?.me.canWrite || data?.me.canMaintain) && (i.attachments?.length || 0) < IDEA_ATTACHMENT_MAX_COUNT && (
+                        <label className="inline-flex cursor-pointer items-center gap-1 font-semibold text-slate-600 hover:text-violet-700">
+                          {uploading === i.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Paperclip className="h-3.5 w-3.5" />}
+                          {uploading === i.id ? 'Caricamento…' : 'Allega file'}
+                          <input
+                            type="file"
+                            multiple
+                            className="hidden"
+                            disabled={uploading === i.id}
+                            onChange={(e) => {
+                              const picked = Array.from(e.target.files || []).slice(0, IDEA_ATTACHMENT_MAX_COUNT - (i.attachments?.length || 0));
+                              e.target.value = '';
+                              void attach(i.id, picked);
+                            }}
+                          />
+                        </label>
+                      )}
                       {mine && i.status === 'NUOVA' && (
                         <>
                           <button

@@ -15,7 +15,13 @@ export async function GET(req: Request) {
   try {
     const session = await requireIdeasAccess();
     const status = new URL(req.url).searchParams.get('status');
-    const items = await prisma.idea.findMany({ where: status ? { status } : {}, orderBy: { createdAt: 'desc' }, take: 500 });
+    const items = await prisma.idea.findMany({
+      where: status ? { status } : {},
+      orderBy: { createdAt: 'desc' },
+      take: 500,
+      // allegati senza il contenuto: si scaricano uno per uno
+      include: { attachments: { select: { id: true, fileName: true, mimeType: true, size: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: 'asc' } } },
+    });
     return NextResponse.json({
       items,
       me: { email: session.email, canWrite: canWriteIdeas(session.email), canMaintain: canMaintainIdeas(session.email) },

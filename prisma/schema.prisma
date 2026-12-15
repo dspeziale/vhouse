@@ -977,8 +977,26 @@ model Idea {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
+  attachments IdeaAttachment[]
+
   @@index([status, createdAt])
   @@map("ideas")
+}
+
+// File allegati alle idee (elenchi Excel, PDF, foto…): nel database, così restano con i backup
+model IdeaAttachment {
+  id         String   @id @default(cuid())
+  ideaId     String   @map("idea_id")
+  idea       Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  fileName   String   @map("file_name")
+  mimeType   String   @map("mime_type")
+  size       Int
+  data       Bytes
+  uploadedBy String   @map("uploaded_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([ideaId])
+  @@map("idea_attachments")
 }
 
 // Dati di mercato aggregati scaricati periodicamente (es. affitti brevi da Inside Airbnb): solo statistiche, nessun dato personale
