@@ -80,6 +80,11 @@ export async function parseListingSheet(file: File): Promise<ParsedListingSheet>
   }
   const name = file.name.toLowerCase();
   // dal nome del file, altrimenti dai titoli ("… in affitto …" / "… in vendita …")
-  const contractGuess = /affitt|locaz|\brent/.test(name) ? 'AFFITTO' : /\bsales?\b|vendit/.test(name) ? 'VENDITA' : affitto > vendita ? 'AFFITTO' : 'VENDITA';
+  let contractGuess: 'VENDITA' | 'AFFITTO' = /affitt|locaz|\brent/.test(name) ? 'AFFITTO' : /\bsales?\b|vendit/.test(name) ? 'VENDITA' : affitto > vendita ? 'AFFITTO' : 'VENDITA';
+  // nome del file sbagliato (es. "ritirati dalla vendita" che contiene affitti): decidono i prezzi
+  const prices = rows.map((o) => Number(String(o.price || '').replace(/[^\d]/g, ''))).filter(Boolean).sort((a, b) => a - b);
+  const median = prices[Math.floor(prices.length / 2)] || 0;
+  if (contractGuess === 'VENDITA' && median > 0 && median < 15000 && affitto >= vendita) contractGuess = 'AFFITTO';
+  if (contractGuess === 'AFFITTO' && median >= 30000 && vendita >= affitto) contractGuess = 'VENDITA';
   return { fileName: file.name, headers, rows, contractGuess, withdrawn: rows.some((r) => r.withdrawnAt) };
 }

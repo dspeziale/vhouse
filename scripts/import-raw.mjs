@@ -5,6 +5,7 @@
 //   VHOUSE_EMAIL=... VHOUSE_PASSWORD=... npm run import:raw
 //   opzioni: VHOUSE_URL (default https://vhouse.dsc-italy.app), DRY_RUN=1 (solo lettura, nessun invio),
 //            RAW_DIR=raw/vito (cartella da leggere, default raw/)
+//            OMI_ZONE=E97 (zona OMI della ricerca esportata: la prendono gli annunci senza via né località)
 // Gli annunci ripetuti in più file della stessa cartella (es. fasce di prezzo che si sovrappongono) si inviano una volta sola;
 // quelli già in archivio vengono aggiornati o uniti dall'app, non duplicati.
 import fs from 'node:fs';
@@ -76,7 +77,12 @@ function parse(file) {
     rows.push(o);
   }
   const name = path.basename(file).toLowerCase();
-  const contract = /affitt|locaz|\brent/.test(name) ? 'AFFITTO' : /\bsales?\b|vendit/.test(name) ? 'VENDITA' : affitto > vendita ? 'AFFITTO' : 'VENDITA';
+  let contract = /affitt|locaz|\brent/.test(name) ? 'AFFITTO' : /\bsales?\b|vendit/.test(name) ? 'VENDITA' : affitto > vendita ? 'AFFITTO' : 'VENDITA';
+  // nome del file sbagliato ("ritirati dalla vendita" che contiene affitti): decidono i prezzi
+  const prices = rows.map((o) => Number(String(o.price || '').replace(/[^\d]/g, ''))).filter(Boolean).sort((a, b) => a - b);
+  const median = prices[Math.floor(prices.length / 2)] || 0;
+  if (contract === 'VENDITA' && median > 0 && median < 15000 && affitto >= vendita) contract = 'AFFITTO';
+  if (contract === 'AFFITTO' && median >= 30000 && vendita >= affitto) contract = 'VENDITA';
   return { rows, contract, mapped: colKey.filter(Boolean) };
 }
 
@@ -147,14 +153,15 @@ for (const f of files) {
   const tot = { created: 0, updated: 0, merged: 0, errors: 0, skipped: 0 };
   const createdIds = [];
   for (let i = 0; i < rows.length; i += CHUNK) {
-    const d = await post({ contract, fileName: f, rows: rows.slice(i, i + CHUNK) });
+    const d = await post({ contract, fileName: f, rows: rows.slice(i, i + CHUNK), ...(process.env.OMI_ZONE ? { omiZone: process.env.OMI_ZONE } : {}) });
     tot.created += d.created;
     tot.updated += d.updated;
     tot.merged += d.merged;
     tot.errors += d.errors;
+    tot.zoned = (tot.zoned || 0) + (d.zoned || 0);
     tot.skipped += Object.values(d.skipped || {}).reduce((a, b) => a + b, 0);
     createdIds.push(...(d.createdIds || []));
-    process.stdout.write(`\r  ${Math.min(i + CHUNK, rows.length)}/${rows.length} · nuovi ${tot.created} · aggiornati ${tot.updated} · uniti ${tot.merged} · scartati ${tot.skipped + tot.errors}`);
+    process.stdout.write(`\r  ${Math.min(i + CHUNK, rows.length)}/${rows.length} · nuovi ${tot.created} · aggiornati ${tot.updated} · uniti ${tot.merged} · scartati ${tot.skipped + tot.errors}${process.env.OMI_ZONE ? ` · con zona ${process.env.OMI_ZONE} ${tot.zoned || 0}` : ''}`);
   }
   // chiusura (abbinamenti con acquirenti e ricerche salvate): un suo errore non ferma l'import
   await post({ finalize: true, createdIds, fileName: f, totals: tot, ...(withdrawnFile ? { withdrawn: true } : {}) }).catch((e) => console.error(`
