@@ -15,7 +15,7 @@ import * as XLSX from 'xlsx';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const RAW = path.resolve(ROOT, process.env.RAW_DIR || 'raw');
 const DONE = path.join(ROOT, 'raw', 'processed');
-const PREFIX = path.relative(path.join(ROOT, 'raw'), RAW).replace(/[\/]+/g, '_');
+const PREFIX = path.relative(path.join(ROOT, 'raw'), RAW).replace(/[\\/]+/g, '_');
 const BASE = (process.env.VHOUSE_URL || 'https://vhouse.dsc-italy.app').replace(/\/$/, '');
 const DRY = Boolean(process.env.DRY_RUN);
 const CHUNK = 150;
