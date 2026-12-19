@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { canMaintainIdeas, IDEA_CATEGORIES, IDEA_PRIORITIES, IDEA_STATUSES } from '@/lib/ideas';
 import { requireIdeasAccess } from '@/lib/ideas-auth';
+import { notifyIdeaUpdate } from '@/lib/ideas-notify';
 
 function fail(err: unknown) {
   const msg = err instanceof Error ? err.message : '';
@@ -38,6 +39,9 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     }
     if (!Object.keys(data).length) throw new Error('FORBIDDEN');
     const item = await prisma.idea.update({ where: { id }, data });
+    // stato o risposta cambiati da Daniele: avviso via email a Vito e Daniele (notify: false per non avvisare)
+    const changed = (data.status !== undefined && data.status !== idea.status) || (data.reply !== undefined && data.reply !== idea.reply);
+    if (changed && b.notify !== false) await notifyIdeaUpdate(item);
     return NextResponse.json({ item });
   } catch (err) {
     return fail(err);
