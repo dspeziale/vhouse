@@ -49,6 +49,9 @@ export function buildPropertyWhere(
   // agenzie / privati
   const advertiser = get('advertiser')?.toUpperCase();
   if (advertiser === 'AGENZIA' || advertiser === 'PRIVATO') where.advertiserType = advertiser;
+  // tutti gli annunci di un'agenzia (clic sul nome nella scheda immobile)
+  const agenzia = get('agenzia');
+  if (agenzia) where.advertiserName = { equals: agenzia, mode: 'insensitive' };
   const and: Prisma.PropertyWhereInput[] = [];
 
   if (q) {

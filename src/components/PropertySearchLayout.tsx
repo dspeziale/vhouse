@@ -128,6 +128,7 @@ export function usePropertySearch<T>(opts: {
       if (u.get('provincia')) patch.provincia = u.get('provincia')!.toUpperCase();
       if (u.get('contract')) patch.contract = u.get('contract')!.toUpperCase();
       if (u.get('advertiser')) patch.advertiser = u.get('advertiser')!.toUpperCase();
+      if (u.get('agenzia')) patch.agenzia = u.get('agenzia')!;
       if (Object.keys(patch).length) setFilters((f) => ({ ...f, ...patch }));
     }, 0);
     return () => clearTimeout(t);

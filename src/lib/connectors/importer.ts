@@ -1,4 +1,5 @@
 import { assignZonesFromStreets } from '@/lib/street-zones';
+import { keepUploadedPhotos } from '@/lib/property-photos';
 import { hasLandline } from '@/lib/phone-type';
 import { assignOmiZones } from '@/lib/omi-zones';
 import { geocodeProperties } from '@/lib/geocode-run';
@@ -254,7 +255,8 @@ export async function ingestPropertiesForSource(
             lastVerifiedAt: new Date(),
             // provincia e regione per gli immobili creati prima dell'apertura alle regioni
             ...(!existingListing.property.regione ? (areaOf(existingListing.property.comune, ROMA_PROVINCE_COMUNI) ?? {}) : {}),
-            ...(item.images?.length ? { images: item.images } : {}),
+            // foto nuove dal portale, senza perdere quelle caricate a mano nella scheda
+            ...(item.images?.length ? { images: keepUploadedPhotos(item.images, existingListing.property.images) } : {}),
             // via mancante (immobili importati prima che si conservassero le vie non verificate)
             ...(!existingListing.property.address && streetOnly(item.address) ? { address: streetOnly(item.address) } : {}),
             ...(item.advertiserPhone ? { advertiserPhone: item.advertiserPhone, advertiserName: cleanAdvertiserName(item.advertiserName) ?? null, otherPhones: item.otherPhones } : {}),

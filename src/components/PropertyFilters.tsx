@@ -42,6 +42,8 @@ export interface FilterState {
   contract: string;
   /** '' tutti | AGENZIA | PRIVATO */
   advertiser: string;
+  /** annunci di una sola agenzia (nome dell'inserzionista, dal clic nella scheda immobile) */
+  agenzia?: string;
   /** aste: '' | LIBERO | OCCUPATO_DEBITORE | OCCUPATO_TERZI | OCCUPATO_ANY */
   occupancy: string;
   /** aste: andate deserte almeno N volte ('NONE' = mai, prima asta) */
@@ -123,6 +125,7 @@ export function filtersToParams(f: FilterState): Record<string, string> {
   if (f.bnb) p.bnb = 'true';
   p.contract = f.contract || 'VENDITA';
   if (f.advertiser) p.advertiser = f.advertiser;
+  set('agenzia', f.agenzia || '');
   if (f.callStatus === 'DUE') p.callDue = 'true';
   else if (f.callStatus) p.callStatus = f.callStatus;
   if (f.view === 'auctions') {
@@ -268,6 +271,7 @@ export function activeChips(f: FilterState): ActiveChip[] {
   if (f.view === 'auctions' && f.auctionWithin) chips.push({ key: 'within', label: `Asta entro ${f.auctionWithin} giorni`, clear: (s) => ({ ...s, auctionWithin: '' }) });
   if (f.withPhone) chips.push({ key: 'phone', label: 'Con telefono', clear: (s) => ({ ...s, withPhone: false }) });
   if (f.bnb) chips.push({ key: 'bnb', label: 'Possibili B&B', clear: (s) => ({ ...s, bnb: false }) });
+  if (f.agenzia?.trim()) chips.push({ key: 'agenzia', label: `Agenzia: ${f.agenzia.trim()}`, clear: (s) => ({ ...s, agenzia: '' }) });
   if (f.advertiser) chips.push({ key: 'adv', label: f.advertiser === 'PRIVATO' ? 'Solo privati' : 'Solo agenzie', clear: (s) => ({ ...s, advertiser: '' }) });
   return chips;
 }

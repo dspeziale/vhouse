@@ -284,6 +284,7 @@ model Property {
   geoPrecision   String?  @map("geo_precision")
   ownerContact   Contact? @relation("PropertyOwner", fields: [ownerContactId], references: [id], onDelete: SetNull)
   favorites     Favorite[]
+  photos        PropertyPhoto[]
   opportunities Opportunity[]
   aiAnalyses    AiAnalysis[]
   appointments  Appointment[]
@@ -1025,4 +1026,20 @@ model AdvertiserFlag {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("advertiser_flags")
+}
+
+/// Foto caricate a mano nella scheda immobile (gli elenchi importati arrivano senza foto).
+/// L'indirizzo /api/properties/<id>/foto/<photoId> si aggiunge a Property.images, così card, mappa e galleria le mostrano.
+model PropertyPhoto {
+  id         String   @id @default(cuid())
+  propertyId String   @map("property_id")
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  mimeType   String   @map("mime_type")
+  size       Int
+  data       Bytes
+  uploadedBy String   @map("uploaded_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([propertyId])
+  @@map("property_photos")
 }

@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { Bookmark, Building2, Clock, FileText, Phone, Sparkles, TrendingDown } from 'lucide-react';
+import { Bookmark, Building2, Clock, FileText, Phone, Sparkles, Store, TrendingDown } from 'lucide-react';
+import { isJunkAdvertiserName } from '@/lib/connectors/advertiser-name';
 import { AuctionBadge } from '@/components/PropertyTitle';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/PropertyFilters';
 import PropertyPhoto from '@/components/PropertyPhoto';
@@ -299,6 +300,15 @@ export default function PropertyCard({
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="truncate font-semibold text-slate-600">{sourceLabel}</span>
+            {!isPrivate && !isJunkAdvertiserName(p.advertiserName) && (
+              <Link
+                href={`/ricerca?agenzia=${encodeURIComponent(p.advertiserName!)}&contract=ALL`}
+                className="relative z-10 inline-flex max-w-[12rem] items-center gap-1 truncate font-semibold text-teal-700 hover:underline"
+                title="Tutti gli annunci di questa agenzia"
+              >
+                <Store className="h-3 w-3 shrink-0" /> <span className="truncate">{p.advertiserName}</span>
+              </Link>
+            )}
             {(p.daysOnMarket ?? 0) > 0 && (
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3 w-3" /> {p.daysOnMarket} gg

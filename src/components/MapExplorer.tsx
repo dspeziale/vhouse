@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   TrendingDown,
+  Type,
   X,
 } from 'lucide-react';
 import { EMPTY_FILTERS, FilterPanel, activeChips, type QuickView } from '@/components/PropertyFilters';
@@ -262,6 +263,8 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
   });
   const [showOmi, setShowOmi] = useState(() => localStorage.getItem('vhouse.mapOmi') !== '0');
   const [omiInfo, setOmiInfo] = useState('');
+  // solo i nomi dei quartieri sopra la mappa (senza confini né colori)
+  const [showQNames, setShowQNames] = useState(() => localStorage.getItem('vhouse.map.qnames') === '1');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1100);
   const [view, setView] = useState<{ bounds: L.LatLngBounds | null; zoom: number }>({ bounds: null, zoom: 11 });
@@ -297,7 +300,8 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
     localStorage.setItem('vhouse.map.hex', hex ? '1' : '0');
     localStorage.setItem('vhouse.map.base', base);
     localStorage.setItem('vhouse.mapOmi', showOmi ? '1' : '0');
-  }, [mode, hex, base, showOmi]);
+    localStorage.setItem('vhouse.map.qnames', showQNames ? '1' : '0');
+  }, [mode, hex, base, showOmi, showQNames]);
 
   // mappa: creata una volta
   useEffect(() => {
@@ -326,6 +330,53 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
       mapRef.current = null;
     };
   }, []);
+
+  // nomi dei quartieri: testo semplice al centro di ogni quartiere, dallo zoom 12 (prima si sovrappongono)
+  const qNamesRef = useRef<{ name: string; lat: number; lng: number }[] | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !showQNames) return;
+    if (!map.getPane('qnames')) {
+      map.createPane('qnames');
+      const pane = map.getPane('qnames')!;
+      pane.style.zIndex = '450';
+      pane.style.pointerEvents = 'none';
+    }
+    const layer = L.layerGroup().addTo(map);
+    let alive = true;
+    const draw = () => {
+      layer.clearLayers();
+      if (!qNamesRef.current || map.getZoom() < 12) return;
+      const b = map.getBounds().pad(0.1);
+      for (const q of qNamesRef.current) {
+        if (!b.contains([q.lat, q.lng])) continue;
+        L.marker([q.lat, q.lng], {
+          pane: 'qnames',
+          interactive: false,
+          keyboard: false,
+          icon: L.divIcon({ className: '', html: `<span class="vh-qname">${esc(q.name)}</span>`, iconSize: [0, 0] }),
+        }).addTo(layer);
+      }
+    };
+    if (qNamesRef.current) draw();
+    else
+      fetch('/api/locations')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!d || !alive) return;
+          qNamesRef.current = ((d.locations || []) as { type: string; name: string; latitude: number | null; longitude: number | null }[])
+            .filter((l) => l.type === 'QUARTIERE' && l.latitude && l.longitude)
+            .map((l) => ({ name: l.name, lat: l.latitude!, lng: l.longitude! }));
+          draw();
+        })
+        .catch(() => undefined);
+    map.on('moveend', draw);
+    return () => {
+      alive = false;
+      map.off('moveend', draw);
+      layer.remove();
+    };
+  }, [showQNames]);
 
   // mappa di base
   useEffect(() => {
@@ -362,7 +413,11 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
         color: auction ? '#f59e0b' : 'rgba(255,255,255,0.85)',
         weight: auction ? 2.5 : 1,
       });
-      m.bindTooltip(`<b>${eur(p.price)}</b> · ${p.surfaceSqm} mq · ${eur(p.pricePerSqm)}/mq`, { direction: 'top', offset: [0, -6], className: 'vh-tip' });
+      // passando sopra l'immobile: la foto (se c'è) e i dati principali
+      m.bindTooltip(
+        `${p.image ? `<div class="vh-tip-img"><img src="${esc(p.image)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ''}<b>${eur(p.price)}</b> · ${p.surfaceSqm} mq · ${eur(p.pricePerSqm)}/mq`,
+        { direction: 'top', offset: [0, -6], className: 'vh-tip' }
+      );
       m.bindPopup(popupHtml(p), { className: 'vh-pop', maxWidth: 300, minWidth: 260 });
       m.on('mouseover', () => {
         overMarkerRef.current = true;
@@ -474,13 +529,30 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
     // zone caricate: la zona sotto il mouse si trova dalla posizione (il canvas degli immobili copre i poligoni)
     let zones: { layer: L.Polygon; feature: GeoJSON.Feature }[] = [];
     let hovered: { layer: L.Polygon; feature: GeoJSON.Feature } | null = null;
-    const tip = L.tooltip({ direction: 'top', offset: [0, -10], className: 'vh-tip', opacity: 1 });
+    // etichetta della zona: si apre al clic e si chiude al clic successivo (sempre visibile copriva gli immobili)
+    const tip = L.tooltip({ direction: 'top', offset: [0, -10], className: 'vh-tip vh-tip-omi', opacity: 1, interactive: true });
+    let tipCode = '';
     const isSel = (code: string) => selectedZoneRef.current.split(',').includes(code);
     const zoneAt = (ll: L.LatLng) => zones.find((z) => z.layer.getBounds().contains(ll) && inGeometry(z.feature.geometry, ll.lng, ll.lat)) || null;
+    const closeTip = () => {
+      tipCode = '';
+      if (map.hasLayer(tip)) tip.remove();
+    };
     const unhover = () => {
       if (hovered) hovered.layer.setStyle({ weight: isSel(String(hovered.feature.properties?.code || '')) ? 3 : 1 });
       hovered = null;
-      if (map.hasLayer(tip)) tip.remove();
+    };
+    const openTip = (z: { feature: GeoJSON.Feature }, ll: L.LatLng) => {
+      const p = z.feature.properties || {};
+      const band = p.min && p.max ? `€${p.min.toLocaleString('it-IT')}–€${p.max.toLocaleString('it-IT')}/mq` : 'quotazione non disponibile';
+      tipCode = String(p.code || '');
+      tip.setContent(
+        `<b>Zona OMI ${esc(tipCode)}</b> · ${esc(String(p.name || ''))}<br>${band}<br><button type="button" data-omi-filter="${esc(tipCode)}" class="vh-tip-btn">${
+          isSel(tipCode) ? 'Togli la zona dal filtro' : 'Mostra solo gli immobili di questa zona'
+        }</button><br><span style="opacity:.6">clic sulla mappa per chiudere</span>`
+      );
+      tip.setLatLng(ll);
+      if (!map.hasLayer(tip)) tip.addTo(map);
     };
     let raf = 0;
     // eventi DOM sull'area della mappa: quelli di Leaflet li prende il canvas degli immobili
@@ -496,15 +568,6 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
           hovered = z;
           z.layer.setStyle({ weight: 3 });
         }
-        const p = z.feature.properties || {};
-        const band = p.min && p.max ? `€${p.min.toLocaleString('it-IT')}–€${p.max.toLocaleString('it-IT')}/mq` : 'quotazione non disponibile';
-        tip.setContent(
-          `<b>Zona OMI ${esc(String(p.code || ''))}</b> · ${esc(String(p.name || ''))}<br>${band}<br><span style="opacity:.6">${
-            isSel(String(p.code)) ? 'clic per togliere la zona dal filtro' : 'clic per vedere gli immobili di questa zona (anche più zone)'
-          }</span>`
-        );
-        tip.setLatLng(e.latlng);
-        if (!map.hasLayer(tip)) tip.addTo(map);
       });
     };
     let down: [number, number] | null = null;
@@ -512,13 +575,25 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
       down = [ev.clientX, ev.clientY];
     };
     const onClick = (ev: MouseEvent) => {
+      const target = ev.target as HTMLElement | null;
+      // pulsante dell'etichetta: aggiunge o toglie la zona dal filtro
+      const btn = target?.closest<HTMLElement>('[data-omi-filter]');
+      if (btn) {
+        zoneClickRef.current(btn.dataset.omiFilter || '');
+        closeTip();
+        return;
+      }
+      if (target?.closest('.vh-tip-omi')) return;
       if (overMarkerRef.current || hexOnRef.current) return;
       // trascinare la mappa non è un clic sulla zona
       if (down && Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) return;
       // solo clic sulla mappa, non su pulsanti, popup o pannelli sopra di essa
-      if ((ev.target as HTMLElement | null)?.closest('.leaflet-popup, .leaflet-control, button, a, input')) return;
-      const code = zoneAt(map.mouseEventToLatLng(ev))?.feature.properties?.code;
-      if (code) zoneClickRef.current(String(code));
+      if (target?.closest('.leaflet-popup, .leaflet-control, button, a, input')) return;
+      // etichetta aperta: il clic la chiude
+      if (tipCode) return closeTip();
+      const ll = map.mouseEventToLatLng(ev);
+      const z = zoneAt(ll);
+      if (z) openTip(z, ll);
     };
     const clear = () => {
       unhover();
@@ -579,6 +654,7 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
       el.removeEventListener('mousedown', onDown);
       el.removeEventListener('click', onClick);
       unhover();
+      closeTip();
     };
   }, [showOmi]);
 
@@ -748,6 +824,13 @@ export default function MapExplorer({ search }: { search: PropertySearch<MapPoin
             title="Perimetri e quotazioni delle zone OMI"
           >
             <Layers className="h-4 w-4" /> OMI{showOmi && omiInfo ? <span className="font-normal text-teal-300/80">· {omiInfo}</span> : null}
+          </button>
+          <button
+            onClick={() => setShowQNames(!showQNames)}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-[11px] font-bold transition ${showQNames ? 'bg-teal-400/20 text-teal-200' : 'text-slate-300 hover:bg-white/10'}`}
+            title="Solo i nomi dei quartieri, senza confini né colori (visibili avvicinando la mappa)"
+          >
+            <Type className="h-4 w-4" /> Quartieri
           </button>
           <button onClick={fitAll} className={btn} title="Inquadra tutti i risultati">
             <Crosshair className="h-4 w-4" />

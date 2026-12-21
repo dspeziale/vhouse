@@ -53,6 +53,7 @@ import {
   Ruler,
   Save,
   Sparkles,
+  Store,
   Sun,
   ThumbsDown,
   TrendingDown,
@@ -64,6 +65,7 @@ import PropertyTitle, { AuctionBadge } from '@/components/PropertyTitle';
 import { plainTitle } from '@/lib/auction-title';
 import { offScale } from '@/lib/off-scale';
 import { waHref } from '@/lib/phone-links';
+import { isJunkAdvertiserName } from '@/lib/connectors/advertiser-name';
 
 const RomeMap = dynamic(() => import('@/components/RomeMap'), {
   ssr: false,
@@ -552,6 +554,19 @@ function PropertyDetailContent() {
                     </button>
                   )}
                 </div>
+                {property.advertiserType === 'AGENZIA' && !isJunkAdvertiserName(property.advertiserName) && (
+                  <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-slate-300">
+                    <Store className="h-4 w-4 shrink-0 text-teal-300" />
+                    Agenzia
+                    <Link
+                      href={`/ricerca?agenzia=${encodeURIComponent(property.advertiserName!)}&contract=ALL`}
+                      className="font-bold text-white underline decoration-teal-300/60 underline-offset-2 hover:text-teal-200"
+                      title="Tutti gli annunci di questa agenzia, in vendita e in locazione"
+                    >
+                      {property.advertiserName}
+                    </Link>
+                  </p>
+                )}
                 {zoneOpen && (
                   <div className="mt-2 inline-block rounded-xl bg-white p-2.5">
                     <ZonePicker
@@ -794,7 +809,13 @@ function PropertyDetailContent() {
           </div>
         )}
 
-        <PhotoGallery images={property.images || []} title={title} sourceUrl={property.listings.find((l) => l.originalUrl)?.originalUrl} />
+        <PhotoGallery
+          images={property.images || []}
+          title={title}
+          sourceUrl={property.listings.find((l) => l.originalUrl)?.originalUrl}
+          propertyId={property.id}
+          onChanged={(images) => setProperty((p) => (p ? { ...p, images } : p))}
+        />
 
 
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">

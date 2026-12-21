@@ -1,4 +1,5 @@
 import { createPrivateOwners } from '@/lib/owner-contacts';
+import { keepUploadedPhotos } from '@/lib/property-photos';
 import { assignZonesFromStreets } from '@/lib/street-zones';
 import { assignDeedOmiZones, assignOmiZones } from '@/lib/omi-zones';
 import { importListingAlerts, inboxReport } from '@/lib/email/listing-alerts';
@@ -181,7 +182,9 @@ async function runContactsBackfill(job: MaintenanceJob, all: boolean, auctionsOn
       }
       if (r.items?.[0] && (await fillMissingDetails(l.propertyId, r.items[0]))) result.detailsFilled++;
       if (r.images?.length) {
-        await prisma.property.update({ where: { id: l.propertyId }, data: { images: r.images } });
+        // le foto caricate a mano nella scheda restano
+        const cur = await prisma.property.findUnique({ where: { id: l.propertyId }, select: { images: true } });
+        await prisma.property.update({ where: { id: l.propertyId }, data: { images: keepUploadedPhotos(r.images, cur?.images) } });
         result.withImages++;
         result.images += r.images.length;
       }
