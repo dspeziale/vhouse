@@ -319,9 +319,9 @@ export default function AppShell({
       {/* Mobile overlay */}
       {sidebarOpen && <div className="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
-      {/* Barra laterale staccata dalla pagina: fissa, a tutta altezza, scorre solo il menu */}
+      {/* Barra laterale staccata dalla pagina: fissa, a tutta altezza. Su computer scorre solo il menu; sul telefono scorre tutto il pannello (Safari non scorreva la lista interna) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[86vw] max-w-[300px] flex-col overflow-hidden border-r border-slate-200 bg-white text-slate-700 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.35)] transition-all duration-200 lg:inset-y-3 lg:left-3 lg:translate-x-0 lg:rounded-3xl lg:border ${
+        className={`fixed left-0 top-0 z-40 flex h-[100dvh] w-[86vw] max-w-[300px] touch-pan-y flex-col overflow-y-auto overscroll-contain border-r border-slate-200 bg-white text-slate-700 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.35)] transition-all duration-200 lg:inset-y-3 lg:left-3 lg:h-auto lg:translate-x-0 lg:overflow-hidden lg:rounded-3xl lg:border ${
           compact ? 'lg:w-[84px]' : 'lg:w-[264px]'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
@@ -387,7 +387,7 @@ export default function AppShell({
           </div>
         </div>
 
-        <nav className="vh-scroll relative flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-2">
+        <nav className="vh-scroll relative shrink-0 space-y-1 px-3 pb-4 pt-2 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto lg:overscroll-contain">
           {/* Dashboard: voce singola */}
           <Link
             href="/"
