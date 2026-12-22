@@ -40,8 +40,12 @@ export default function PhotoGallery({
   const fileRef = useRef<HTMLInputElement>(null);
   const canEdit = Boolean(propertyId && onChanged);
 
-  const upload = async (files: FileList | null) => {
-    if (!files?.length || !propertyId || !onChanged) return;
+  const [drag, setDrag] = useState(false);
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+
+  const upload = async (files: FileList | File[] | null) => {
+    if (!files?.length || !propertyId || !onChanged || busy) return;
     setBusy(true);
     setErr('');
     const added: string[] = [];
@@ -58,7 +62,7 @@ export default function PhotoGallery({
         break;
       }
     }
-    if (added.length) onChanged([...images, ...added]);
+    if (added.length) onChanged([...imagesRef.current, ...added]);
     setBusy(false);
     if (fileRef.current) fileRef.current.value = '';
   };
@@ -88,6 +92,40 @@ export default function PhotoGallery({
     </>
   ) : null;
 
+  // Ctrl+V di un'immagine copiata (es. dal portale: tasto destro sulla foto → "Copia immagine")
+  const uploadRef = useRef(upload);
+  uploadRef.current = upload;
+  useEffect(() => {
+    if (!canEdit) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'));
+      if (!files.length) return;
+      e.preventDefault();
+      uploadRef.current(files);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [canEdit]);
+
+  const dropProps = canEdit
+    ? {
+        onDragOver: (e: React.DragEvent) => {
+          if (!Array.from(e.dataTransfer.types).includes('Files')) return;
+          e.preventDefault();
+          setDrag(true);
+        },
+        onDragLeave: () => setDrag(false),
+        onDrop: (e: React.DragEvent) => {
+          setDrag(false);
+          const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/'));
+          if (!files.length) return;
+          e.preventDefault();
+          upload(files);
+        },
+      }
+    : {};
+  const hint = canEdit ? <span className="text-[11px] text-slate-500">oppure incolla (Ctrl+V) o trascina qui le foto</span> : null;
+
   useEffect(() => {
     if (open === null) return;
     const onKey = (e: KeyboardEvent) => {
@@ -107,7 +145,7 @@ export default function PhotoGallery({
     } catch {}
     // gli elenchi importati (export BetterPlace) non contengono le foto e i grandi portali non si leggono in automatico
     return (
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3">
+      <section {...dropProps} className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed px-4 py-3 ${drag ? 'border-teal-500 bg-teal-50' : 'border-slate-300 bg-slate-50'}`}>
         <div className="flex items-center gap-3">
           <ImageOff className="h-5 w-5 shrink-0 text-slate-400" />
           <div>
@@ -116,7 +154,11 @@ export default function PhotoGallery({
               {sourceUrl
                 ? `L’elenco da cui è stato caricato questo immobile non contiene le foto, e ${host} non si legge in automatico.`
                 : 'L’elenco da cui è stato caricato questo immobile non contiene le foto.'}
-              {canEdit ? ' Puoi aggiungerle tu: quelle della visita o quelle salvate dall’annuncio.' : ''}
+              {canEdit
+                ? sourceUrl
+                  ? ' Puoi aggiungerle tu: apri l’annuncio, tasto destro sulla foto → “Copia immagine”, poi Ctrl+V qui. Oppure trascinale qui o usa “Aggiungi foto”.'
+                  : ' Puoi aggiungerle tu: “Aggiungi foto”, oppure incollale (Ctrl+V) o trascinale qui.'
+                : ''}
             </p>
           </div>
         </div>
@@ -140,7 +182,7 @@ export default function PhotoGallery({
   const more = images.length - 5;
 
   return (
-    <section>
+    <section {...dropProps} className={drag ? 'rounded-2xl ring-2 ring-teal-500 ring-offset-2' : undefined}>
       <div className={`grid h-64 gap-2 overflow-hidden rounded-2xl sm:h-80 ${thumbs.length ? 'grid-cols-4 grid-rows-2' : 'grid-cols-1'}`}>
         <button onClick={() => setOpen(0)} className={`group relative overflow-hidden bg-slate-100 ${thumbs.length ? 'col-span-4 row-span-2 sm:col-span-2' : ''}`}>
           <PropertyPhoto src={images[0]} alt={title} eager className="h-full w-full transition duration-300 group-hover:scale-[1.02]" />
@@ -168,7 +210,7 @@ export default function PhotoGallery({
         ) : (
           <span />
         )}
-        {addButton && <div className="flex items-center gap-2">{addButton}</div>}
+        {addButton && <div className="flex flex-wrap items-center gap-2">{hint}{addButton}</div>}
       </div>
 
       {open !== null && (
