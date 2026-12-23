@@ -71,11 +71,12 @@ const pertText = (p: { cat: string; mq: number | null }) => `${PERT_LABEL[p.cat]
 interface PertinencePrices {
   cat: 'C06' | 'C02';
   months: number;
+  /** atti con una casa e quella sola pertinenza, in zone con abbastanza atti di sola casa */
   count: number;
-  medianPrice: number | null;
+  /** valore stimato: prezzo dell'atto meno la casa al €/m² mediano della zona */
+  value: number | null;
   medianSqm: number | null;
-  medianPricePerSqm: number | null;
-  zones: { zone: string; quartiere: string | null; count: number; medianPrice: number | null; medianSqm: number | null; medianPricePerSqm: number | null }[];
+  zones: { zone: string; quartiere: string | null; count: number; value: number | null; medianSqm: number | null }[];
 }
 
 const eur = (n: number | null | undefined) => (n ? `€${Math.round(n).toLocaleString('it-IT')}` : '—');
@@ -313,9 +314,8 @@ export default function AttiPage() {
               <option value="CASE">Case (categoria A)</option>
               <option value="SOLO_CASA">Solo casa ({data.kinds?.casa ?? 0})</option>
               <option value="CASA_PERTINENZE">Casa con box o cantina ({data.kinds?.casaPertinenze ?? 0})</option>
-              <option value="PERTINENZE">Solo box e cantine ({data.kinds?.pertinenze ?? 0})</option>
-              <option value="BOX">Solo box/posti auto (C06)</option>
-              <option value="CANTINE">Solo cantine (C02)</option>
+              <option value="BOX">Casa con box/posto auto (C06)</option>
+              <option value="CANTINE">Casa con cantina (C02)</option>
             </select>
             <select className={`${inputCls} lg:w-48`} value={month} onChange={(e) => setMonth(e.target.value)}>
               <option value="">Tutti i mesi</option>
@@ -407,11 +407,12 @@ export default function AttiPage() {
   );
 }
 
-/** Prezzi reali di box/posti auto e cantine: atti di una sola pertinenza venduta senza casa. */
+/** Valore stimato di box/posti auto e cantine: dagli atti in cui sono venduti insieme alla casa. */
 function PertinencePanel({ data, onShow }: { data: PertinencePrices[]; onShow: (tipo: string) => void }) {
   const box = data.find((d) => d.cat === 'C06');
+  const fmt = (v: number | null) => (v == null ? '—' : v < 5000 ? 'trascurabile' : `circa ${eur(Math.round(v / 500) * 500)}`);
   return (
-    <Panel title="Box, posti auto e cantine: quanto costano davvero" icon={Car}>
+    <Panel title="Box, posti auto e cantine: quanto valgono" icon={Car}>
       <div className="grid gap-3 sm:grid-cols-2">
         {data.map((d) => (
           <div key={d.cat} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -421,52 +422,47 @@ function PertinencePanel({ data, onShow }: { data: PertinencePrices[]; onShow: (
                 vedi gli atti
               </button>
             </div>
-            {d.count ? (
-              <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-                {(
-                  [
-                    ['Prezzo mediano', eur(d.medianPrice)],
-                    ['Superficie', d.medianSqm ? `${d.medianSqm} mq` : '—'],
-                    ['€/mq', eur(d.medianPricePerSqm)],
-                  ] as [string, string][]
-                ).map(([l, v]) => (
-                  <div key={l} className="rounded-xl bg-white px-2 py-2 ring-1 ring-slate-200">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{l}</p>
-                    <p className="text-base font-extrabold tabular-nums text-[#0B192C]">{v}</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-2 text-xs text-slate-500">Nessun atto di sola {d.cat === 'C06' ? 'box' : 'cantina'} negli ultimi {d.months} mesi.</p>
-            )}
-            <p className="mt-2 text-[11px] text-slate-500">{d.count} atti venduti da soli, ultimi {d.months} mesi</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+              {(
+                [
+                  ['Valore stimato', fmt(d.value)],
+                  ['Superficie tipica', d.medianSqm ? `${d.medianSqm} mq` : '—'],
+                ] as [string, string][]
+              ).map(([l, v]) => (
+                <div key={l} className="rounded-xl bg-white px-2 py-2 ring-1 ring-slate-200">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{l}</p>
+                  <p className="text-base font-extrabold tabular-nums text-[#0B192C]">{v}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500">
+              Da {d.count.toLocaleString('it-IT')} atti di casa con {d.cat === 'C06' ? 'box o posto auto' : 'cantina'}, ultimi {d.months} mesi (mediana di Roma)
+            </p>
           </div>
         ))}
       </div>
       {box && box.zones.length > 0 && (
         <div className="mt-4 overflow-x-auto">
-          <p className="mb-1.5 text-xs font-bold text-slate-700">Box e posti auto per zona OMI (zone con almeno 3 atti)</p>
+          <p className="mb-1.5 text-xs font-bold text-slate-700">Box e posti auto: valore stimato per zona OMI (zone con almeno 10 atti)</p>
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-wide text-slate-400">
                 <th className="py-1.5 pr-2">Zona</th>
                 <th className="py-1.5 pr-2 text-right">Atti</th>
-                <th className="py-1.5 pr-2 text-right">Prezzo mediano</th>
-                <th className="py-1.5 pr-2 text-right">Mq</th>
-                <th className="py-1.5 text-right">€/mq</th>
+                <th className="py-1.5 pr-2 text-right">Mq tipici</th>
+                <th className="py-1.5 text-right">Valore stimato</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {box.zones.slice(0, 20).map((z) => (
+              {box.zones.slice(0, 25).map((z) => (
                 <tr key={z.zone}>
                   <td className="py-1.5 pr-2">
                     <span className="mr-1 font-mono text-[10px] text-slate-400">{z.zone}</span>
                     <span className="font-semibold text-[#0B192C]">{z.quartiere || ''}</span>
                   </td>
                   <td className="py-1.5 pr-2 text-right tabular-nums">{z.count}</td>
-                  <td className="py-1.5 pr-2 text-right font-bold tabular-nums text-[#0B192C]">{eur(z.medianPrice)}</td>
                   <td className="py-1.5 pr-2 text-right tabular-nums">{z.medianSqm ?? '—'}</td>
-                  <td className="py-1.5 text-right tabular-nums text-slate-600">{eur(z.medianPricePerSqm)}</td>
+                  <td className="py-1.5 text-right font-bold tabular-nums text-[#0B192C]">{fmt(z.value)}</td>
                 </tr>
               ))}
             </tbody>
@@ -475,7 +471,7 @@ function PertinencePanel({ data, onShow }: { data: PertinencePrices[]; onShow: (
       )}
       <p className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-500">
         <Info className="mt-0.5 h-3 w-3 shrink-0" />
-        Solo gli atti in cui la pertinenza è stata venduta da sola: quando è venduta con la casa il prezzo è unico e non si può separare. Questi atti non entrano nella liquidità né nei prezzi delle case.
+        Negli atti dell’Agenzia delle Entrate box e cantine non sono mai venduti da soli: sono nello stesso atto e nello stesso prezzo della casa. Il valore è una stima: prezzo dell’atto meno la casa calcolata al €/m² mediano degli atti di sola casa della stessa zona. Sul singolo atto è imprecisa, sulla mediana di molti atti è affidabile. Gli atti con box o cantina non entrano nel €/m² venduto delle case.
       </p>
     </Panel>
   );

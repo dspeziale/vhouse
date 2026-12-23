@@ -15,31 +15,43 @@ const median = (v: number[]) => {
 };
 
 /**
- * Prezzi reali di box/posti auto (C06) e cantine (C02): atti di una sola pertinenza venduta senza casa,
- * ultimi 24 mesi. Per zona OMI solo le zone con almeno 3 atti.
+ * Valore stimato di box/posti auto (C06) e cantine (C02). Negli atti raccolti dall'Agenzia la pertinenza non è
+ * mai venduta da sola: è nello stesso atto e nello stesso prezzo della casa. Stima: prezzo dell'atto meno la casa
+ * valutata al €/m² mediano degli atti di sola casa della stessa zona OMI (zone con almeno 20 atti di sola casa).
+ * Mediana per zona (almeno 10 atti) e per tutta Roma. Ricalcolata al massimo una volta l'ora.
  */
+let pertCache: { at: number; data: unknown } | null = null;
 async function pertinencePrices() {
+  if (pertCache && Date.now() - pertCache.at < 3600000) return pertCache.data;
   const since = new Date(Date.now() - 24 * 31 * 86400000);
   const rows = await prisma.saleDeed.findMany({
-    where: { cadastralCategory: { in: ['C06', 'C02'] }, deedDate: { gte: since } },
-    select: { cadastralCategory: true, price: true, surfaceSqm: true, omiZone: true, zone: true },
+    where: { AND: [HOUSE_DEED, { deedDate: { gte: since }, omiZone: { not: null }, surfaceSqm: { gt: 15 }, price: { gt: 10000 } }] },
+    select: { omiZone: true, zone: true, price: true, surfaceSqm: true, notes: true },
   });
-  const sum = (list: typeof rows) => ({
-    count: list.length,
-    medianPrice: median(list.map((r) => r.price)),
-    medianSqm: median(list.filter((r) => r.surfaceSqm).map((r) => r.surfaceSqm!)),
-    medianPricePerSqm: median(list.filter((r) => r.surfaceSqm && r.surfaceSqm >= 5).map((r) => r.price / r.surfaceSqm!)),
-  });
-  return (['C06', 'C02'] as const).map((cat) => {
-    const list = rows.filter((r) => r.cadastralCategory === cat && r.price >= 1000);
-    const byZone = new Map<string, typeof rows>();
-    for (const r of list) if (r.omiZone) (byZone.get(r.omiZone) || byZone.set(r.omiZone, []).get(r.omiZone)!).push(r);
+  const houseSqm = new Map<string, number[]>();
+  const quartiere = new Map<string, string>();
+  const mixed: { zone: string; cat: string; mq: number | null; price: number; sqm: number }[] = [];
+  for (const r of rows) {
+    const z = r.omiZone!;
+    if (r.zone && !quartiere.has(z)) quartiere.set(z, r.zone);
+    const per = deedPertinences(r.notes);
+    if (!per.length) (houseSqm.get(z) || houseSqm.set(z, []).get(z)!).push(r.price / r.surfaceSqm!);
+    // una sola casa e una sola pertinenza: la differenza è attribuibile a quella pertinenza
+    else if (per.length === 1 && ((r.notes || '').match(/RES /g) || []).length === 1) mixed.push({ zone: z, cat: per[0].cat, mq: per[0].mq, price: r.price, sqm: r.surfaceSqm! });
+  }
+  const zoneSqm = new Map([...houseSqm].filter(([, v]) => v.length >= 20).map(([z, v]) => [z, median(v)!]));
+  const data = (['C06', 'C02'] as const).map((cat) => {
+    const list = mixed.filter((m) => m.cat === cat && zoneSqm.has(m.zone)).map((m) => ({ ...m, value: m.price - zoneSqm.get(m.zone)! * m.sqm }));
+    const byZone = new Map<string, typeof list>();
+    for (const m of list) (byZone.get(m.zone) || byZone.set(m.zone, []).get(m.zone)!).push(m);
     const zones = [...byZone]
-      .filter(([, v]) => v.length >= 3)
-      .map(([zone, v]) => ({ zone, quartiere: v.find((r) => r.zone)?.zone || null, ...sum(v) }))
+      .filter(([, v]) => v.length >= 10)
+      .map(([zone, v]) => ({ zone, quartiere: quartiere.get(zone) || null, count: v.length, value: median(v.map((m) => m.value)), medianSqm: median(v.filter((m) => m.mq).map((m) => m.mq!)) }))
       .sort((a, b) => b.count - a.count);
-    return { cat, months: 24, ...sum(list), zones };
+    return { cat, months: 24, count: list.length, value: median(list.map((m) => m.value)), medianSqm: median(list.filter((m) => m.mq).map((m) => m.mq!)), zones };
   });
+  pertCache = { at: Date.now(), data };
+  return data;
 }
 
 const SORTS = ['deedDate', 'price', 'pricePerSqm', 'surfaceSqm', 'matchScore', 'address'] as const;
@@ -73,8 +85,8 @@ function whereFrom(params: URLSearchParams): Prisma.SaleDeedWhereInput {
     : tipo === 'SOLO_CASA' ? HOUSE_ONLY_DEED
     : tipo === 'CASA_PERTINENZE' ? HOUSE_WITH_PERTINENCE_DEED
     : tipo === 'PERTINENZE' ? PERTINENCE_DEED
-    : tipo === 'BOX' ? { cadastralCategory: { startsWith: 'C06' } }
-    : tipo === 'CANTINE' ? { cadastralCategory: { startsWith: 'C02' } }
+    : tipo === 'BOX' ? { AND: [HOUSE_DEED, { notes: { contains: 'PER C06' } }] }
+    : tipo === 'CANTINE' ? { AND: [HOUSE_DEED, { notes: { contains: 'PER C02' } }] }
     : null;
   return kind ? { AND: [where, kind] } : where;
 }
