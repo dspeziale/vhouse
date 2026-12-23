@@ -4,7 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { ingestPropertiesForSource } from '@/lib/connectors/importer';
-import { rowToProperty } from '@/lib/connectors/listing-rows';
+import { rowToProperty, safeImageUrl } from '@/lib/connectors/listing-rows';
+import { isUploadedPhoto } from '@/lib/property-photos';
 import { matchNewProperties } from '@/lib/matching';
 import type { NormalizedPropertyInput } from '@/lib/connectors/types';
 import { refreshExits } from '@/lib/exit-outcome';
@@ -42,6 +43,7 @@ const bodySchema = z.union([
           url: cell,
           withdrawnAt: cell,
           portalId: cell,
+          image: cell,
         })
       )
       .min(1)
@@ -76,6 +78,56 @@ async function portalIdIndex() {
   for (const r of rows) if (r.pid) map.set(r.pid, { id: r.id, portal: r.portal });
   pidCache = { at: Date.now(), map };
   return map;
+}
+
+/** Portale e numero dell'annuncio da un link (immobiliare.it/annunci/123456789/ → immobiliare.it|123456789). */
+function portalKey(url: string): string | null {
+  try {
+    const u = new URL(url);
+    const pid = /(\d{6,})\D*$/.exec(u.pathname)?.[1];
+    return pid ? `${u.hostname.replace(/^www\./, '')}|${pid}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Pagina dei risultati di un portale salvata in Excel: la foto di copertina va anche agli annunci già in vHouse
+ * con lo stesso numero sullo stesso portale (da qualsiasi fonte, es. export BetterPlace), se non hanno già foto
+ * del portale. Le foto caricate a mano restano. Non si legge niente dal portale: il link è nel file.
+ * Restituisce gli indici delle righe abbinate e quanti immobili hanno avuto la foto.
+ */
+async function attachCoverPhotos(rows: { url?: string | number; image?: string | number }[]) {
+  const wanted = new Map<string, { i: number; image: string }>();
+  rows.forEach((r, i) => {
+    const image = safeImageUrl(String(r.image ?? ''));
+    const key = image && /^https?:/i.test(String(r.url ?? '')) ? portalKey(String(r.url)) : null;
+    if (image && key) wanted.set(key, { i, image });
+  });
+  const matched = new Set<number>();
+  if (!wanted.size) return { matched, photos: 0 };
+  const pids = [...new Set([...wanted.keys()].map((k) => k.split('|')[1]))];
+  const hits = await prisma.$queryRaw<{ property_id: string; url: string }[]>`
+    SELECT property_id, original_url AS url FROM property_listings
+    WHERE original_url IS NOT NULL AND substring(original_url from '([0-9]{6,})[^0-9]*$') = ANY(${pids})`;
+  const byProperty = new Map<string, string>();
+  for (const h of hits) {
+    const key = portalKey(h.url);
+    const w = key ? wanted.get(key) : undefined;
+    if (!w) continue;
+    matched.add(w.i);
+    byProperty.set(h.property_id, w.image);
+  }
+  let photos = 0;
+  if (byProperty.size) {
+    const props = await prisma.property.findMany({ where: { id: { in: [...byProperty.keys()] } }, select: { id: true, images: true } });
+    for (const p of props) {
+      if (p.images.some((u) => !isUploadedPhoto(u))) continue;
+      await prisma.property.update({ where: { id: p.id }, data: { images: [byProperty.get(p.id)!, ...p.images] } });
+      photos++;
+    }
+  }
+  return { matched, photos };
 }
 
 /**
@@ -113,18 +165,26 @@ export async function POST(req: Request) {
     const items: NormalizedPropertyInput[] = [];
     const skipped: Record<string, number> = {};
     const byPortalId = rows.some((r) => r.withdrawnAt && r.portalId) ? await portalIdIndex() : null;
-    for (const r of rows) {
+    const cover = await attachCoverPhotos(rows);
+    for (const [index, r] of rows.entries()) {
       const res = rowToProperty(
         Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === undefined ? undefined : String(v)])),
         contract
       );
       if (res.item) {
+        // già in vHouse: la copertina l'ha già data attachCoverPhotos (solo a chi non ha foto), non deve
+        // sostituire una galleria completa arrivata da un'altra fonte
+        if (cover.matched.has(index)) delete res.item.images;
         // ritirato con lo stesso codice di un annuncio già importato (stesso portale): si aggiorna quello
         const pid = String(r.portalId ?? '').replace(/\D/g, '');
         const hit = res.item.withdrawnAt && pid ? byPortalId?.get(pid) : undefined;
         if (hit && (!hit.portal || !res.item.portal || hit.portal === res.item.portal)) res.item.linkedListingId = hit.id;
         items.push(res.item);
-      } else skipped[res.skip!] = (skipped[res.skip!] || 0) + 1;
+      } else if (!cover.matched.has(index)) {
+        // senza superficie ma già in vHouse: la riga è servita a dare la foto, non è scartata
+        const reason = res.skip === 'superficie mancante' && r.image ? 'non in vHouse e senza superficie' : res.skip!;
+        skipped[reason] = (skipped[reason] || 0) + 1;
+      }
     }
     const summary = items.length
       ? await ingestPropertiesForSource(SOURCE.code, items, session.userId, { skipMatching: true })
@@ -150,7 +210,7 @@ export async function POST(req: Request) {
           data: { quartiere: zone.quartiere, quartiereSource: 'ZONA_OMI', ...(loc ? { locationId: loc.id, municipio: loc.municipio } : {}) },
         });
     }
-    return NextResponse.json({ ...summary, skipped, zoned });
+    return NextResponse.json({ ...summary, skipped, zoned, photos: cover.photos, photoMatched: cover.matched.size });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

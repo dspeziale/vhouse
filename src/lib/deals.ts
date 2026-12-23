@@ -3,6 +3,7 @@ import { prisma } from './prisma';
 import { valueProperty, type Valuation } from './valuation';
 import { isBareOwnership } from './bare-ownership';
 import { advertiserKey, assessBait, buildBaitContext, type BaitContext, type BaitRisk } from './bait';
+import { HOUSE_DEED } from '@/lib/deeds/kind';
 
 /**
  * Pagina Affari: immobili in vendita con un prezzo sotto il loro valore, con uno score spiegato.
@@ -162,7 +163,7 @@ async function buildRotation(rows: Row[]): Promise<Rotation> {
   }
   // compravendite degli ultimi 12 mesi per zona OMI e taglio (si contano gli atti, i prezzi non si usano)
   const since = new Date(Date.now() - 365 * 86400000);
-  const deeds = await prisma.saleDeed.findMany({ where: { deedDate: { gte: since }, omiZone: { not: null } }, select: { omiZone: true, surfaceSqm: true } });
+  const deeds = await prisma.saleDeed.findMany({ where: { AND: [HOUSE_DEED, { deedDate: { gte: since }, omiZone: { not: null } }] }, select: { omiZone: true, surfaceSqm: true } });
   const sold = new Map<string, number>();
   const zonesWithDeeds = new Set<string>();
   for (const d of deeds) {

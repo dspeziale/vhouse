@@ -3,6 +3,7 @@ import { prisma } from './prisma';
 import { getOmiZone, omiSemester, omiZonesOfQuartiere } from './omi-zones';
 import { italiaOmiBand, italiaOmiSemester } from './geo/omi-italia';
 import { askingQuoteFor } from './asking-omi';
+import { HOUSE_ONLY_DEED } from '@/lib/deeds/kind';
 
 /**
  * Valutazione in euro di un immobile in vendita, solo con regole:
@@ -298,7 +299,7 @@ export async function valueProperty(p: PropertyForValuation, opts: { deedCache?:
   const deeds = async (key: string, where: Prisma.SaleDeedWhereInput) => {
     const hit = opts.deedCache?.get(key);
     if (hit) return hit;
-    const v = (await prisma.saleDeed.findMany({ where: { ...where, pricePerSqm: { gt: 0 }, deedDate: { gte: since } }, select: { pricePerSqm: true } })).map((d) => d.pricePerSqm!);
+    const v = (await prisma.saleDeed.findMany({ where: { AND: [where, HOUSE_ONLY_DEED, { pricePerSqm: { gt: 0 }, deedDate: { gte: since } }] }, select: { pricePerSqm: true } })).map((d) => d.pricePerSqm!);
     opts.deedCache?.set(key, v);
     return v;
   };

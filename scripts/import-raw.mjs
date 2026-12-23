@@ -36,7 +36,10 @@ const COLUMNS = [
   ['publishedAt', /pubblicat/i],
   // elenchi dei ritirati: data di ritiro dal portale
   ['withdrawnAt', /ritirat/i],
-  ['url', /url.*portale|^url$|^link$/i],
+  // pagina dei risultati di un portale salvata in Excel (es. estensione del browser su immobiliare.it):
+  // "Title_title… href" = link all'annuncio, "nd-figure__content src" = foto di copertina
+  ['url', /url.*portale|^url$|^link$|^title.*href$/i],
+  ['image', /figure.*src$|^foto$|^immagine|^image( url)?$/i],
 ];
 
 function parse(file) {
@@ -72,7 +75,7 @@ function parse(file) {
       }
     }
     const t = (o.title || '').toLowerCase();
-    if (/\bin affitto\b/.test(t)) affitto++;
+    if (/\bin affitto\b/.test(t) || /\/\s*mese/i.test(o.price || '')) affitto++;
     else if (/\bin vendita\b/.test(t)) vendita++;
     rows.push(o);
   }
@@ -159,9 +162,11 @@ for (const f of files) {
     tot.merged += d.merged;
     tot.errors += d.errors;
     tot.zoned = (tot.zoned || 0) + (d.zoned || 0);
+    tot.photos = (tot.photos || 0) + (d.photos || 0);
+    tot.photoMatched = (tot.photoMatched || 0) + (d.photoMatched || 0);
     tot.skipped += Object.values(d.skipped || {}).reduce((a, b) => a + b, 0);
     createdIds.push(...(d.createdIds || []));
-    process.stdout.write(`\r  ${Math.min(i + CHUNK, rows.length)}/${rows.length} · nuovi ${tot.created} · aggiornati ${tot.updated} · uniti ${tot.merged} · scartati ${tot.skipped + tot.errors}${process.env.OMI_ZONE ? ` · con zona ${process.env.OMI_ZONE} ${tot.zoned || 0}` : ''}`);
+    process.stdout.write(`\r  ${Math.min(i + CHUNK, rows.length)}/${rows.length} · nuovi ${tot.created} · aggiornati ${tot.updated} · uniti ${tot.merged} · scartati ${tot.skipped + tot.errors}${tot.photoMatched ? ` · già presenti ${tot.photoMatched} (foto aggiunte ${tot.photos})` : ''}${process.env.OMI_ZONE ? ` · con zona ${process.env.OMI_ZONE} ${tot.zoned || 0}` : ''}`);
   }
   // chiusura (abbinamenti con acquirenti e ricerche salvate): un suo errore non ferma l'import
   await post({ finalize: true, createdIds, fileName: f, totals: tot, ...(withdrawnFile ? { withdrawn: true } : {}) }).catch((e) => console.error(`

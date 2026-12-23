@@ -27,7 +27,7 @@ export default function ListingImportPanel() {
   const zoneCode = /^[A-Z]\d{1,3}$/.test(zone.trim().toUpperCase().split(/\s/)[0]) ? zone.trim().toUpperCase().split(/\s/)[0] : '';
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ created: number; updated: number; merged: number; skipped: number; errors: number; zoned: number } | null>(null);
+  const [result, setResult] = useState<{ created: number; updated: number; merged: number; skipped: number; errors: number; zoned: number; photos: number; photoMatched: number } | null>(null);
 
   async function onFile(file: File) {
     setError('');
@@ -48,7 +48,7 @@ export default function ListingImportPanel() {
     if (!sheet) return;
     setBusy(true);
     setError('');
-    const totals = { created: 0, updated: 0, merged: 0, skipped: 0, errors: 0, zoned: 0 };
+    const totals = { created: 0, updated: 0, merged: 0, skipped: 0, errors: 0, zoned: 0, photos: 0, photoMatched: 0 };
     const createdIds: string[] = [];
     for (let i = 0; i < sheet.rows.length; i += CHUNK) {
       setProgress(`${Math.min(i + CHUNK, sheet.rows.length)} / ${sheet.rows.length}`);
@@ -66,6 +66,8 @@ export default function ListingImportPanel() {
           totals.merged += d.merged;
           totals.errors += d.errors;
           totals.zoned += d.zoned || 0;
+          totals.photos += d.photos || 0;
+          totals.photoMatched += d.photoMatched || 0;
           totals.skipped += Object.values((d.skipped || {}) as Record<string, number>).reduce((a, b) => a + b, 0);
           createdIds.push(...(d.createdIds || []));
           ok = true;
@@ -176,6 +178,7 @@ export default function ListingImportPanel() {
               ['uniti a esistenti', result.merged, 'bg-violet-50 text-violet-700'],
               ['scartati', result.skipped + result.errors, 'bg-slate-50 text-slate-600'],
               ...(result.zoned ? [[`con zona ${zoneCode}`, result.zoned, 'bg-teal-50 text-teal-700']] : []),
+              ...(result.photoMatched ? [['già in vHouse', result.photoMatched, 'bg-slate-50 text-slate-700'], ['foto aggiunte', result.photos, 'bg-amber-50 text-amber-700']] : []),
             ].map(([label, n, tone]) => (
               <div key={label as string} className={`rounded-xl p-2.5 ${tone}`}>
                 <p className="text-xl font-extrabold tabular-nums">{(n as number).toLocaleString('it-IT')}</p>

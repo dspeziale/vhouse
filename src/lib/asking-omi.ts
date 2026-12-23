@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { HOUSE_ONLY_DEED } from '@/lib/deeds/kind';
 
 /**
  * "Quotazioni da annunci": l'equivalente di una quotazione OMI calcolato dai prezzi richiesti negli annunci che vHouse conosce.
@@ -59,7 +60,7 @@ export async function askingQuotes(): Promise<AskingQuotes> {
       },
       select: { omiZone: true, comune: true, pricePerSqm: true },
     }),
-    prisma.saleDeed.findMany({ where: { deedDate: { gte: since }, omiZone: { not: null }, pricePerSqm: { gt: 200, lt: 30000 } }, select: { omiZone: true, pricePerSqm: true } }),
+    prisma.saleDeed.findMany({ where: { AND: [HOUSE_ONLY_DEED, { deedDate: { gte: since }, omiZone: { not: null }, pricePerSqm: { gt: 200, lt: 30000 } }] }, select: { omiZone: true, pricePerSqm: true } }),
   ]);
 
   const zoneVals = new Map<string, number[]>();

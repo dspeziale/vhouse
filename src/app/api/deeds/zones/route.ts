@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { parsePaging, paginateInMemory } from '@/lib/paging';
+import { HOUSE_ONLY_DEED } from '@/lib/deeds/kind';
 
 const SORTS = ['name', 'deeds', 'soldSqm', 'askingSqm', 'gapPct'] as const;
 
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
     const [sold, asking, locations] = await Promise.all([
       prisma.saleDeed.groupBy({
         by: ['locationId'],
-        where: { deedDate: { gte: since }, pricePerSqm: { gt: 0 }, locationId: { not: null } },
+        where: { AND: [HOUSE_ONLY_DEED, { deedDate: { gte: since }, pricePerSqm: { gt: 0 }, locationId: { not: null } }] },
         _avg: { pricePerSqm: true },
         _count: { _all: true },
       }),

@@ -28,6 +28,20 @@ export interface ListingRow {
   withdrawnAt?: string;
   /** codice dell'annuncio sul portale (dai link dell'elenco) */
   portalId?: string;
+  /** foto di copertina (pagina dei risultati del portale salvata in Excel) */
+  image?: string;
+}
+
+/** Link di una foto utilizzabile: https, non un link BetterPlace (contiene un accesso personale). */
+export function safeImageUrl(raw?: string): string | undefined {
+  const u = String(raw || '').trim();
+  if (!/^https:\/\/[^\s"'<>]{8,500}$/i.test(u) || /betterplace/i.test(u)) return undefined;
+  try {
+    new URL(u);
+    return u;
+  } catch {
+    return undefined;
+  }
 }
 
 const num = (v: unknown): number | undefined => {
@@ -73,8 +87,9 @@ function addressFromTitle(title: string): string | undefined {
 
 export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'): { item?: NormalizedPropertyInput; skip?: string } {
   const title = cleanText(String(row.title || ''));
-  const price = num(row.price);
-  const surface = num(row.surface);
+  const price = num(String(row.price ?? '').replace(/\/\s*mese.*$/i, ''));
+  // superficie dal titolo quando manca la colonna ("Villa unifamiliare, ottimo stato, 210 m², Olgiata")
+  const surface = num(row.surface) ?? num(/(\d{2,4})\s*(?:m²|mq|m2)(?![a-z0-9])/i.exec(String(row.title || ''))?.[1]);
   if (!title) return { skip: 'titolo mancante' };
   if (!price) return { skip: 'prezzo mancante' };
   if (!surface) return { skip: 'superficie mancante' };
@@ -90,7 +105,9 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
   const portalId = String(row.portalId || '').replace(/\D/g, '') || undefined;
   const key = url || `${title}|${price}|${surface}|${mainPhone || ''}`;
   // gli elenchi dei ritirati non dicono chi pubblicava: agenzia (valore predefinito), non "privato"
-  const agency = withdrawnAt && !row.advertiserType ? true : /profession|agenzi|agency|impresa|costrutt/i.test(String(row.advertiserType || ''));
+  const image = safeImageUrl(row.image);
+  // pagina dei risultati di un portale (ha la foto, non dice chi pubblica): quasi sempre agenzie
+  const agency = (withdrawnAt || image) && !row.advertiserType ? true : /profession|agenzi|agency|impresa|costrutt/i.test(String(row.advertiserType || ''));
 
   const contacts = [
     ...(mainPhone || row.advertiserName ? [{ role: agency ? 'Agenzia' : 'Privato', name: cleanAdvertiserName(cleanText(String(row.advertiserName || ''))), mobile: mainPhone }] : []),
@@ -117,7 +134,8 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
       surfaceSqm: Math.round(surface),
       rooms: num(row.rooms) ? Math.round(num(row.rooms)!) : undefined,
       bathrooms: num(row.bathrooms) ? Math.round(num(row.bathrooms)!) : undefined,
-      condition: condition(row.condition),
+      // stato dal titolo del portale ("Bilocale buono stato, primo piano")
+      condition: condition(row.condition) ?? condition(/\b(?:ottimo|buono|discreto) stato|da ristrutturare|ristrutturato|nuova costruzione/i.exec(title)?.[0]),
       comune: geo.comune || 'Roma',
       quartiere: geo.quartiere,
       address: addressFromTitle(title),
@@ -133,6 +151,7 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
       portal,
       contacts: contacts.length ? contacts : undefined,
       ...(withdrawnAt ? { withdrawnAt } : {}),
+      ...(image ? { images: [image] } : {}),
       areaDetected: true,
     },
   };

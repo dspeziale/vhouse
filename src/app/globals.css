@@ -603,7 +603,7 @@ html.theme-dark .recharts-default-tooltip { background: var(--surface) !importan
 .vh-tip-btn { margin: 5px 0 3px; padding: 4px 8px; border-radius: 7px; background: #14b8a6; color: #04211d; font-weight: 800; font-size: 11px; cursor: pointer; }
 .vh-tip-btn:hover { background: #2dd4bf; }
 /* nomi dei quartieri sopra la mappa: solo testo, senza confini né colori */
-.vh-qname { pointer-events: none !important; white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: .02em; color: #fff; text-shadow: 0 0 3px #0b192c, 0 0 3px #0b192c, 0 1px 4px #0b192c; transform: translate(-50%, -50%); }
+.vh-qname { pointer-events: none !important; white-space: nowrap; font-size: 16.5px; font-weight: 800; letter-spacing: .02em; color: #fff; text-shadow: 0 0 3px #0b192c, 0 0 3px #0b192c, 0 1px 4px #0b192c; transform: translate(-50%, -50%); }
 .vh-pop .leaflet-popup-content-wrapper { background: #0a1424; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.1); border-radius: 18px; padding: 0; overflow: hidden; box-shadow: 0 30px 70px -20px rgba(0,0,0,.9); }
 .vh-pop .leaflet-popup-content { margin: 0; width: 280px !important; }
 .vh-pop .leaflet-popup-tip { background: #0a1424; }

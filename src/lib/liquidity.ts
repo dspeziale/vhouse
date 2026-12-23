@@ -12,6 +12,7 @@ import { prisma } from '@/lib/prisma';
  * (agenzie che assecondano richieste irrealizzabili dei proprietari).
  */
 import type { LiquidityLevel, RotationLevel, ZoneLiquidity, ZoneRotation } from './liquidity-labels';
+import { HOUSE_DEED } from '@/lib/deeds/kind';
 export type { LiquidityLevel, ZoneLiquidity } from './liquidity-labels';
 export { LIQUIDITY_LABEL, ROTATION_LABEL } from './liquidity-labels';
 
@@ -96,7 +97,8 @@ export async function zoneLiquidity(): Promise<Map<string, ZoneLiquidity>> {
       },
       select: { omiZone: true, pricePerSqm: true },
     }),
-    prisma.saleDeed.findMany({ where: { deedDate: { gte: since }, omiZone: { not: null } }, select: { omiZone: true, pricePerSqm: true } }),
+    // solo atti con un'abitazione (categoria A): box e cantine venduti da soli non sono compravendite di case
+    prisma.saleDeed.findMany({ where: { AND: [HOUSE_DEED, { deedDate: { gte: since }, omiZone: { not: null } }] }, select: { omiZone: true, pricePerSqm: true, notes: true } }),
     // annunci usciti dal mercato (venduti o ritirati) negli ultimi 180 giorni
     prisma.property.findMany({ where: { ...residential, status: 'REMOVED', removedAt: { gte: exitSince } }, select: { omiZone: true, createdAt: true, publishedAt: true, removedAt: true } }),
     prisma.property.findFirst({ where: { isDemoData: false }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
@@ -113,11 +115,16 @@ export async function zoneLiquidity(): Promise<Map<string, ZoneLiquidity>> {
   const ppsByZone = new Map<string, number[]>();
   for (const l of listings) ppsByZone.set(l.omiZone!, [...(ppsByZone.get(l.omiZone!) || []), l.pricePerSqm]);
   const deedPps = new Map<string, number[]>();
+  // €/m² venduto: dagli atti di sola casa (se c'è anche il box il prezzo lo comprende); con meno di 5 atti così, da tutti
+  const deedPpsAll = new Map<string, number[]>();
   const sold = new Map<string, number>();
   for (const d of deeds) {
     sold.set(d.omiZone!, (sold.get(d.omiZone!) || 0) + 1);
-    if (d.pricePerSqm && d.pricePerSqm > 200 && d.pricePerSqm < 30000) deedPps.set(d.omiZone!, [...(deedPps.get(d.omiZone!) || []), d.pricePerSqm]);
+    if (!d.pricePerSqm || d.pricePerSqm <= 200 || d.pricePerSqm >= 30000) continue;
+    (deedPpsAll.get(d.omiZone!) || deedPpsAll.set(d.omiZone!, []).get(d.omiZone!)!).push(d.pricePerSqm);
+    if (!d.notes?.includes('PER C')) (deedPps.get(d.omiZone!) || deedPps.set(d.omiZone!, []).get(d.omiZone!)!).push(d.pricePerSqm);
   }
+  for (const [z, all] of deedPpsAll) if ((deedPps.get(z)?.length || 0) < 5) deedPps.set(z, all);
   const zones = new Set([...ppsByZone.keys(), ...sold.keys()]);
   const out = new Map<string, ZoneLiquidity>();
   for (const zone of zones) {

@@ -6,7 +6,7 @@ import AppShell from '@/components/AppShell';
 import DataTable, { type Column } from '@/components/DataTable';
 import { Modal, PageHero, Panel, heroGhostBtn, heroPrimaryBtn, inputCls, primaryBtn, secondaryBtn } from '@/components/crm/ui';
 import { guessMapping, parseSheet, type ParsedSheet } from '@/lib/client/deed-sheet';
-import { CheckCircle2, FileSpreadsheet, Info, Link2, MapPinned, RefreshCw, Scale, Search, Trash2, Upload, XCircle } from 'lucide-react';
+import { Car, CheckCircle2, FileSpreadsheet, Info, Link2, MapPinned, RefreshCw, Scale, Search, Trash2, Upload, XCircle } from 'lucide-react';
 import PropertyTitle from '@/components/PropertyTitle';
 
 /* ------------------------------------------------------------------ */
@@ -36,6 +36,8 @@ interface DeedRow {
   surfaceSqm: number | null;
   rooms: number | null;
   cadastralCategory: string | null;
+  /** cantine (C02) e box/posti auto (C06) dell'atto */
+  pertinences?: { cat: string; mq: number | null }[];
   price: number;
   pricePerSqm: number | null;
   matchStatus: 'AUTO' | 'REVIEW' | 'CONFIRMED' | 'REJECTED' | 'NONE';
@@ -63,6 +65,19 @@ const STATUS_META: Record<DeedRow['matchStatus'], { label: string; tone: string 
   NONE: { label: 'Non trovato', tone: 'bg-slate-50 text-slate-500 ring-slate-200' },
 };
 
+const PERT_LABEL: Record<string, string> = { C02: 'cantina', C06: 'box/posto auto', C07: 'tettoia' };
+const pertText = (p: { cat: string; mq: number | null }) => `${PERT_LABEL[p.cat] || p.cat}${p.mq ? ` ${p.mq} mq` : ''}`;
+
+interface PertinencePrices {
+  cat: 'C06' | 'C02';
+  months: number;
+  count: number;
+  medianPrice: number | null;
+  medianSqm: number | null;
+  medianPricePerSqm: number | null;
+  zones: { zone: string; quartiere: string | null; count: number; medianPrice: number | null; medianSqm: number | null; medianPricePerSqm: number | null }[];
+}
+
 const eur = (n: number | null | undefined) => (n ? `€${Math.round(n).toLocaleString('it-IT')}` : '—');
 const fmtDate = (s: string) => new Date(s).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 const monthLabel = (m: string) => {
@@ -76,7 +91,10 @@ export default function AttiPage() {
   const [status, setStatus] = useState('');
   const [month, setMonth] = useState('');
   const [q, setQ] = useState('');
+  const [tipo, setTipo] = useState('');
   const [data, setData] = useState<{
+    kinds?: { casa: number; casaPertinenze: number; pertinenze: number };
+    pertinencePrices?: PertinencePrices[];
     counts?: Record<string, number>;
     months?: { month: string; count: number }[];
     batches?: { batch: string; fileName: string | null; count: number; createdAt: string }[];
@@ -132,6 +150,15 @@ export default function AttiPage() {
       render: (r) => (
         <div className="min-w-0 max-w-[260px]">
           <p className="truncate text-sm font-bold text-[#0B192C]">{r.address || r.zone || '—'}</p>
+          {r.cadastralCategory?.startsWith('C') ? (
+            <span className="mt-0.5 inline-block rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-200">
+              Solo pertinenza: {(r.pertinences?.length ? r.pertinences.map(pertText) : [r.cadastralCategory]).join(' + ')}
+            </span>
+          ) : r.pertinences?.length ? (
+            <span className="mt-0.5 inline-block rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-800 ring-1 ring-sky-200" title="Il prezzo dell'atto comprende anche la pertinenza: il €/mq della casa risulta più alto">
+              Casa + {r.pertinences.map(pertText).join(' + ')}
+            </span>
+          ) : null}
           <p className="truncate text-[11px] text-slate-500">
             {[r.comune !== 'Roma' ? r.comune : null, r.zone && r.address ? r.zone : null, r.cap, r.cadastralCategory, r.rooms ? `${r.rooms} vani` : null].filter(Boolean).join(' · ') || r.comune}
           </p>
@@ -281,6 +308,15 @@ export default function AttiPage() {
                 </button>
               ))}
             </div>
+            <select className={`${inputCls} lg:w-56`} value={tipo} onChange={(e) => setTipo(e.target.value)} title="Case (categoria A) o pertinenze (C02 cantine, C06 box e posti auto)">
+              <option value="">Tutti i tipi</option>
+              <option value="CASE">Case (categoria A)</option>
+              <option value="SOLO_CASA">Solo casa ({data.kinds?.casa ?? 0})</option>
+              <option value="CASA_PERTINENZE">Casa con box o cantina ({data.kinds?.casaPertinenze ?? 0})</option>
+              <option value="PERTINENZE">Solo box e cantine ({data.kinds?.pertinenze ?? 0})</option>
+              <option value="BOX">Solo box/posti auto (C06)</option>
+              <option value="CANTINE">Solo cantine (C02)</option>
+            </select>
             <select className={`${inputCls} lg:w-48`} value={month} onChange={(e) => setMonth(e.target.value)}>
               <option value="">Tutti i mesi</option>
               {(data.months || []).map((m) => (
@@ -296,7 +332,7 @@ export default function AttiPage() {
           </div>
           <DataTable<DeedRow>
             endpoint="/api/deeds"
-            params={{ status: status || undefined, month: month || undefined, q: q.trim() || undefined }}
+            params={{ status: status || undefined, month: month || undefined, tipo: tipo || undefined, q: q.trim() || undefined }}
             columns={columns}
             rowKey={(r) => r.id}
             defaultSort={{ key: 'deedDate', dir: 'desc' }}
@@ -317,9 +353,11 @@ export default function AttiPage() {
           />
           <p className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-500">
             <Info className="mt-0.5 h-3 w-3 shrink-0" />
-            Venduto: media €/mq degli atti. Richiesto: media €/mq degli annunci in vendita attivi nella stessa zona. Lo scarto indica quanto si tratta sul prezzo.
+            Venduto: media €/mq degli atti di sola casa (senza box o cantina nello stesso prezzo). Richiesto: media €/mq degli annunci in vendita attivi nella stessa zona. Lo scarto indica quanto si tratta sul prezzo.
           </p>
         </Panel>
+
+        {data.pertinencePrices && <PertinencePanel data={data.pertinencePrices} onShow={(t) => setTipo(t)} />}
 
         {(data.batches?.length || 0) > 0 && (
           <Panel title="Caricamenti" icon={Upload}>
@@ -366,6 +404,80 @@ export default function AttiPage() {
         />
       )}
     </AppShell>
+  );
+}
+
+/** Prezzi reali di box/posti auto e cantine: atti di una sola pertinenza venduta senza casa. */
+function PertinencePanel({ data, onShow }: { data: PertinencePrices[]; onShow: (tipo: string) => void }) {
+  const box = data.find((d) => d.cat === 'C06');
+  return (
+    <Panel title="Box, posti auto e cantine: quanto costano davvero" icon={Car}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {data.map((d) => (
+          <div key={d.cat} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-extrabold text-[#0B192C]">{d.cat === 'C06' ? 'Box e posti auto (C06)' : 'Cantine e magazzini (C02)'}</p>
+              <button onClick={() => onShow(d.cat === 'C06' ? 'BOX' : 'CANTINE')} className="text-[11px] font-bold text-teal-700 hover:underline">
+                vedi gli atti
+              </button>
+            </div>
+            {d.count ? (
+              <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                {(
+                  [
+                    ['Prezzo mediano', eur(d.medianPrice)],
+                    ['Superficie', d.medianSqm ? `${d.medianSqm} mq` : '—'],
+                    ['€/mq', eur(d.medianPricePerSqm)],
+                  ] as [string, string][]
+                ).map(([l, v]) => (
+                  <div key={l} className="rounded-xl bg-white px-2 py-2 ring-1 ring-slate-200">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{l}</p>
+                    <p className="text-base font-extrabold tabular-nums text-[#0B192C]">{v}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">Nessun atto di sola {d.cat === 'C06' ? 'box' : 'cantina'} negli ultimi {d.months} mesi.</p>
+            )}
+            <p className="mt-2 text-[11px] text-slate-500">{d.count} atti venduti da soli, ultimi {d.months} mesi</p>
+          </div>
+        ))}
+      </div>
+      {box && box.zones.length > 0 && (
+        <div className="mt-4 overflow-x-auto">
+          <p className="mb-1.5 text-xs font-bold text-slate-700">Box e posti auto per zona OMI (zone con almeno 3 atti)</p>
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-[10px] uppercase tracking-wide text-slate-400">
+                <th className="py-1.5 pr-2">Zona</th>
+                <th className="py-1.5 pr-2 text-right">Atti</th>
+                <th className="py-1.5 pr-2 text-right">Prezzo mediano</th>
+                <th className="py-1.5 pr-2 text-right">Mq</th>
+                <th className="py-1.5 text-right">€/mq</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {box.zones.slice(0, 20).map((z) => (
+                <tr key={z.zone}>
+                  <td className="py-1.5 pr-2">
+                    <span className="mr-1 font-mono text-[10px] text-slate-400">{z.zone}</span>
+                    <span className="font-semibold text-[#0B192C]">{z.quartiere || ''}</span>
+                  </td>
+                  <td className="py-1.5 pr-2 text-right tabular-nums">{z.count}</td>
+                  <td className="py-1.5 pr-2 text-right font-bold tabular-nums text-[#0B192C]">{eur(z.medianPrice)}</td>
+                  <td className="py-1.5 pr-2 text-right tabular-nums">{z.medianSqm ?? '—'}</td>
+                  <td className="py-1.5 text-right tabular-nums text-slate-600">{eur(z.medianPricePerSqm)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-500">
+        <Info className="mt-0.5 h-3 w-3 shrink-0" />
+        Solo gli atti in cui la pertinenza è stata venduta da sola: quando è venduta con la casa il prezzo è unico e non si può separare. Questi atti non entrano nella liquidità né nei prezzi delle case.
+      </p>
+    </Panel>
   );
 }
 

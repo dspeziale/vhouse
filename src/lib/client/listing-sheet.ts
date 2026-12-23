@@ -30,7 +30,10 @@ const COLUMNS: [string, RegExp][] = [
   ['publishedAt', /pubblicat/i],
   // file dei ritirati di BetterPlace: "Ritirato dal sito"
   ['withdrawnAt', /ritirat/i],
-  ['url', /url.*portale|^url$|^link$/i],
+  // pagina dei risultati di un portale salvata in Excel (es. estensione del browser su immobiliare.it):
+  // "Title_title… href" = link all'annuncio, "nd-figure__content src" = foto di copertina
+  ['url', /url.*portale|^url$|^link$|^title.*href$/i],
+  ['image', /figure.*src$|^foto$|^immagine|^image( url)?$/i],
 ];
 
 export async function parseListingSheet(file: File): Promise<ParsedListingSheet> {
@@ -74,7 +77,7 @@ export async function parseListingSheet(file: File): Promise<ParsedListingSheet>
       }
     }
     const t = (o.title || '').toLowerCase();
-    if (/\bin affitto\b/.test(t)) affitto++;
+    if (/\bin affitto\b/.test(t) || /\/\s*mese/i.test(o.price || '')) affitto++;
     else if (/\bin vendita\b/.test(t)) vendita++;
     rows.push(o);
   }
