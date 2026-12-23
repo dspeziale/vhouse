@@ -409,7 +409,6 @@ export default function AttiPage() {
 
 /** Valore stimato di box/posti auto e cantine: dagli atti in cui sono venduti insieme alla casa. */
 function PertinencePanel({ data, onShow }: { data: PertinencePrices[]; onShow: (tipo: string) => void }) {
-  const box = data.find((d) => d.cat === 'C06');
   const fmt = (v: number | null) => (v == null ? '—' : v < 5000 ? 'trascurabile' : `circa ${eur(Math.round(v / 500) * 500)}`);
   return (
     <Panel title="Box, posti auto e cantine: quanto valgono" icon={Car}>
@@ -441,37 +440,9 @@ function PertinencePanel({ data, onShow }: { data: PertinencePrices[]; onShow: (
           </div>
         ))}
       </div>
-      {box && box.zones.length > 0 && (
-        <div className="mt-4 overflow-x-auto">
-          <p className="mb-1.5 text-xs font-bold text-slate-700">Box e posti auto: valore stimato per zona OMI (zone con almeno 10 atti)</p>
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-[10px] uppercase tracking-wide text-slate-400">
-                <th className="py-1.5 pr-2">Zona</th>
-                <th className="py-1.5 pr-2 text-right">Atti</th>
-                <th className="py-1.5 pr-2 text-right">Mq tipici</th>
-                <th className="py-1.5 text-right">Valore stimato</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {box.zones.slice(0, 25).map((z) => (
-                <tr key={z.zone}>
-                  <td className="py-1.5 pr-2">
-                    <span className="mr-1 font-mono text-[10px] text-slate-400">{z.zone}</span>
-                    <span className="font-semibold text-[#0B192C]">{z.quartiere || ''}</span>
-                  </td>
-                  <td className="py-1.5 pr-2 text-right tabular-nums">{z.count}</td>
-                  <td className="py-1.5 pr-2 text-right tabular-nums">{z.medianSqm ?? '—'}</td>
-                  <td className="py-1.5 text-right font-bold tabular-nums text-[#0B192C]">{fmt(z.value)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
       <p className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-500">
         <Info className="mt-0.5 h-3 w-3 shrink-0" />
-        Negli atti dell’Agenzia delle Entrate box e cantine non sono mai venduti da soli: sono nello stesso atto e nello stesso prezzo della casa. Il valore è una stima: prezzo dell’atto meno la casa calcolata al €/m² mediano degli atti di sola casa della stessa zona. Sul singolo atto è imprecisa, sulla mediana di molti atti è affidabile. Gli atti con box o cantina non entrano nel €/m² venduto delle case.
+        Negli atti dell’Agenzia delle Entrate box e cantine non sono mai venduti da soli: sono nello stesso atto e nello stesso prezzo della casa. Il valore è una stima: prezzo dell’atto meno la casa calcolata al €/m² mediano degli atti di sola casa della stessa zona. Vale come ordine di grandezza su tutta Roma: zona per zona i numeri sono troppo pochi e il risultato dipende più dal tipo di case che dal box. Gli atti con box o cantina non entrano nel €/m² venduto delle case.
       </p>
     </Panel>
   );
