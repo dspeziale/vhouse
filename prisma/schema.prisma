@@ -501,6 +501,11 @@ model Contact {
   motivation         String?
   // vendita o locazione (venditore che vende o affitta, acquirente che compra o cerca in affitto)
   contractIntent     String?         @map("contract_intent")
+  // tipo di venditore: PRIVATO (in pubblicità da solo), CONTATTO (contatto passato), CLIENTE (ha venduto o affittato con me),
+  // COMPETITOR_ESCLUSIVA (incarico a una sola altra agenzia), COMPETITOR_SEMI (incarico a due o più agenzie)
+  sellerType         String?         @map("seller_type")
+  // true se il tipo l'ha scelto l'utente: il ricalcolo automatico non lo cambia
+  sellerTypeManual   Boolean         @default(false) @map("seller_type_manual")
   // lotto di importazione da Excel/Google Sheets (per ritrovare o annullare un import)
   importBatch        String?         @map("import_batch")
   notes              String?         @db.Text

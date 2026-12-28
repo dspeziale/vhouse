@@ -42,6 +42,68 @@ const COLUMNS = [
   ['image', /figure.*src$|^foto$|^immagine|^image( url)?$/i],
 ];
 
+// Dataset di uno scraper (es. Apify "immobiliare-scraper") esportato in Excel dall'utente: una colonna per campo
+// ("_enhanced/priceAmount", "media/images/0/hd"…). Si riconosce dalla colonna del link e si legge per nome.
+const APIFY_FIELDS = [
+  ['url', ['_enhanced/listingUrl', 'shareUrl']],
+  ['price', ['_enhanced/priceAmount', 'price/raw']],
+  ['surface', ['_enhanced/surfaceSqm', 'topology/surface/size']],
+  ['rooms', ['topology/rooms', '_enhanced/rooms']],
+  ['bathrooms', ['topology/bathrooms', '_enhanced/bathrooms']],
+  ['bedrooms', ['_enhanced/bedrooms']],
+  ['condition', ['_enhanced/condition', 'analytics/propertyStatus']],
+  ['advertiserType', ['analytics/advertiser']],
+  ['advertiserName', ['_enhanced/agencyName', 'author/displayName']],
+  ['phone', ['_enhanced/contactPhones/0', 'contacts/phones/0/num']],
+  ['publishedAt', ['_enhanced/creationDateIso']],
+  ['latitude', ['_enhanced/latitude']],
+  ['longitude', ['_enhanced/longitude']],
+  ['address', ['_enhanced/address', 'geography/street']],
+  ['floor', ['_enhanced/floor', 'topology/floor']],
+  ['energyClass', ['_enhanced/energyClass']],
+  ['zone', ['_enhanced/microzone', 'analytics/microzone']],
+  ['contract', ['_enhanced/contractType', 'analytics/contract']],
+];
+const APIFY_FEATURES = [
+  ['elevator', 'topology/lift'],
+  ['balcony', 'topology/balcony'],
+  ['terrace', 'topology/terrace'],
+  ['garden', '_enhanced/hasGarden'],
+];
+
+function apifyRow(get, headers) {
+  const o = {};
+  for (const [key, names] of APIFY_FIELDS) {
+    for (const n of names) {
+      const v = get(n);
+      if (v) {
+        o[key] = v;
+        break;
+      }
+    }
+  }
+  if (o.url) o.url = o.url.split('?')[0];
+  const type = get('_enhanced/propertyType') || get('title');
+  const contract = /vendit/i.test(o.contract || '') ? 'vendita' : 'affitto';
+  o.title = [`${type || 'Immobile'} in ${contract}`, o.address, o.zone].filter(Boolean).join(', ');
+  const caption = get('_enhanced/descriptionCaption');
+  const text = get('_enhanced/descriptionText') || get('description/content');
+  if (text) o.description = caption && !text.startsWith(caption) ? `${caption}\n${text}` : text;
+  const images = headers.filter((h) => /^media\/images\/\d+\/hd$/.test(h)).map(get).filter(Boolean);
+  if (!images.length) images.push(...headers.filter((h) => /^_enhanced\/photoUrlsHd\/\d+$/.test(h)).map(get).filter(Boolean));
+  if (images.length) o.images = images.join('\n');
+  const feats = APIFY_FEATURES.filter(([, h]) => /^(true|1)$/i.test(get(h))).map(([k]) => k);
+  if (Number(get('_enhanced/parking/parkingCount')) > 0 || /^true$/i.test(get('_enhanced/parking/hasParking'))) feats.push(/box|garage/i.test(get('_enhanced/parking/parkingType')) ? 'garage' : 'parking');
+  if (feats.length) o.features = feats.join(',');
+  if (/approximate/i.test(get('geography/geolocation/visibilityType'))) o.approximate = '1';
+  try {
+    if (o.url) o.portal = new URL(o.url).hostname.replace(/^www\./, '');
+  } catch {
+    /* link non valido */
+  }
+  return o;
+}
+
 function parse(file) {
   const wb = XLSX.read(fs.readFileSync(file), { cellDates: false });
   const ws = wb.Sheets[wb.SheetNames[0]];
@@ -56,7 +118,21 @@ function parse(file) {
   const rows = [];
   let affitto = 0;
   let vendita = 0;
+  const apify = headers.includes('_enhanced/listingUrl') || (headers.includes('basicInfo/id') && headers.includes('shareUrl'));
   for (let r = range.s.r + 1; r <= range.e.r; r++) {
+    if (apify) {
+      const get = (h) => {
+        const c = headers.indexOf(h);
+        const cell = c >= 0 ? ws[XLSX.utils.encode_cell({ r, c: range.s.c + c })] : undefined;
+        return cell ? String(cell.v ?? '').trim() : '';
+      };
+      const o = apifyRow(get, headers);
+      if (!o.url && !o.price) continue;
+      if (o.contract === 'affitto') affitto++;
+      else vendita++;
+      rows.push(o);
+      continue;
+    }
     const o = {};
     for (let c = range.s.c; c <= range.e.c; c++) {
       const key = colKey[c - range.s.c];
@@ -86,7 +162,8 @@ function parse(file) {
   const median = prices[Math.floor(prices.length / 2)] || 0;
   if (contract === 'VENDITA' && median > 0 && median < 15000 && affitto >= vendita) contract = 'AFFITTO';
   if (contract === 'AFFITTO' && median >= 30000 && vendita >= affitto) contract = 'VENDITA';
-  return { rows, contract, mapped: colKey.filter(Boolean) };
+  if (apify) contract = affitto >= vendita ? 'AFFITTO' : 'VENDITA';
+  return { rows, contract, mapped: apify ? ['scheda completa (dataset scraper)'] : colKey.filter(Boolean) };
 }
 
 let cookie = '';
@@ -164,9 +241,10 @@ for (const f of files) {
     tot.zoned = (tot.zoned || 0) + (d.zoned || 0);
     tot.photos = (tot.photos || 0) + (d.photos || 0);
     tot.photoMatched = (tot.photoMatched || 0) + (d.photoMatched || 0);
+    tot.descriptions = (tot.descriptions || 0) + (d.descriptions || 0);
     tot.skipped += Object.values(d.skipped || {}).reduce((a, b) => a + b, 0);
     createdIds.push(...(d.createdIds || []));
-    process.stdout.write(`\r  ${Math.min(i + CHUNK, rows.length)}/${rows.length} · nuovi ${tot.created} · aggiornati ${tot.updated} · uniti ${tot.merged} · scartati ${tot.skipped + tot.errors}${tot.photoMatched ? ` · già presenti ${tot.photoMatched} (foto aggiunte ${tot.photos})` : ''}${process.env.OMI_ZONE ? ` · con zona ${process.env.OMI_ZONE} ${tot.zoned || 0}` : ''}`);
+    process.stdout.write(`\r  ${Math.min(i + CHUNK, rows.length)}/${rows.length} · nuovi ${tot.created} · aggiornati ${tot.updated} · uniti ${tot.merged} · scartati ${tot.skipped + tot.errors}${tot.photoMatched ? ` · già presenti ${tot.photoMatched} (foto aggiunte ${tot.photos}, descrizioni ${tot.descriptions || 0})` : ''}${process.env.OMI_ZONE ? ` · con zona ${process.env.OMI_ZONE} ${tot.zoned || 0}` : ''}`);
   }
   // chiusura (abbinamenti con acquirenti e ricerche salvate): un suo errore non ferma l'import
   await post({ finalize: true, createdIds, fileName: f, totals: tot, ...(withdrawnFile ? { withdrawn: true } : {}) }).catch((e) => console.error(`

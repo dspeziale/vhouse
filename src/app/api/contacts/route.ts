@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { SELLER_TYPES } from '@/lib/seller-type';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
@@ -44,6 +45,7 @@ export async function GET(req: Request) {
     const rating = params.get('rating');
     const due = params.get('due'); // 'today' | 'overdue'
     const intent = params.get('intent'); // VENDITA | LOCAZIONE
+    const sellerType = params.get('sellerType'); // PRIVATO | CONTATTO | CLIENTE | COMPETITOR (esclusiva e semi) | COMPETITOR_ESCLUSIVA | COMPETITOR_SEMI
     const fromListings = params.get('source') === 'annunci'; // venditori privati presi dagli annunci
     const q = params.get('q')?.trim();
 
@@ -72,6 +74,11 @@ export async function GET(req: Request) {
       ...base,
       ...(rating ? { rating: rating === 'none' ? null : rating } : {}),
       ...(intent === 'VENDITA' || intent === 'LOCAZIONE' ? { contractIntent: intent } : {}),
+      ...(sellerType === 'COMPETITOR'
+        ? { sellerType: { in: ['COMPETITOR_ESCLUSIVA', 'COMPETITOR_SEMI'] } }
+        : sellerType && (SELLER_TYPES as readonly string[]).includes(sellerType)
+          ? { sellerType }
+          : {}),
       ...(fromListings ? { leadSource: { in: ['Annuncio privato', 'Annuncio immobile'] } } : {}),
       ...(due === 'today' ? { nextActivityAt: { lte: endOfToday } } : due === 'overdue' ? { nextActivityAt: { lt: startOfToday } } : {}),
     };

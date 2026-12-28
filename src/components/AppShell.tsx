@@ -123,7 +123,8 @@ const NAV_GROUPS: NavGroup[] = [
     icon: Users,
     tone: 'violet',
     items: [
-      { href: '/crm/venditori', label: 'Venditori', icon: Briefcase },
+      { href: '/venditori', label: 'Venditori: privati e competitor', icon: Briefcase },
+      { href: '/crm/venditori', label: 'Pipeline venditori', icon: Briefcase },
       { href: '/crm/acquirenti', label: 'Acquirenti', icon: Users },
       { href: '/contatti', label: 'Contatti', icon: Contact },
     ],

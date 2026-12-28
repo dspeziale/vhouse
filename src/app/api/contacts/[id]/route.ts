@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { SELLER_TYPES } from '@/lib/seller-type';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
@@ -100,6 +101,12 @@ export async function PATCH(
         ...(typeof body.linkedin === 'string' ? { linkedin: body.linkedin.trim().slice(0, 300) || null } : {}),
         ...(typeof body.facebook === 'string' ? { facebook: body.facebook.trim().slice(0, 300) || null } : {}),
         ...(typeof body.instagram === 'string' ? { instagram: body.instagram.trim().slice(0, 300) || null } : {}),
+        // tipo di venditore scelto a mano ("" = torna al calcolo automatico)
+        ...(typeof body.sellerType === 'string'
+          ? (SELLER_TYPES as readonly string[]).includes(body.sellerType)
+            ? { sellerType: body.sellerType, sellerTypeManual: true }
+            : { sellerTypeManual: false }
+          : {}),
         ...(typeof body.contractIntent === 'string' ? { contractIntent: ['VENDITA', 'LOCAZIONE'].includes(body.contractIntent) ? body.contractIntent : null } : {}),
         ...(body.customFields !== undefined ? { customFields: (sanitizeCustomFields(body.customFields) ?? []) as unknown as Prisma.InputJsonValue } : {}),
         ...(typeof body.email === 'string' ? { email: body.email } : {}),

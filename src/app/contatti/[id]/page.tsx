@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { SELLER_TYPES, SELLER_TYPE_LABEL } from '@/lib/seller-type-labels';
 import { waHref } from '@/lib/phone-links';
 import AppShell from '@/components/AppShell';
 import ContactInfoPanel from '@/components/crm/ContactInfoPanel';
@@ -69,6 +70,8 @@ interface ContactDetail {
   facebook?: string | null;
   instagram?: string | null;
   contractIntent?: string | null;
+  sellerType?: string | null;
+  sellerTypeManual?: boolean;
   customFields?: CustomField[] | null;
   ownedProperties?: Array<{ id: string; title: string; price: number; surfaceSqm: number; quartiere: string | null; comune: string; contractType: string; status: string; images: string[]; latestScore: number | null }>;
   buyerProfile: {
@@ -595,6 +598,28 @@ function ContactDetailContent() {
           </div>
 
           <aside className="space-y-6 lg:sticky lg:top-20">
+            {(contact.category === 'PROPRIETARIO' || contact.category === 'POTENZIALE_VENDITORE') && (
+              <Panel title="Tipo di venditore" icon={BellRing}>
+                <select
+                  value={contact.sellerTypeManual ? contact.sellerType || '' : ''}
+                  onChange={(e) => patchContact({ sellerType: e.target.value }, e.target.value ? 'Tipo di venditore salvato.' : 'Tipo di venditore: torna automatico.')}
+                  className={`${inputCls} py-2`}
+                >
+                  <option value="">
+                    Automatico{contact.sellerType && !contact.sellerTypeManual ? ` (${SELLER_TYPE_LABEL[contact.sellerType as keyof typeof SELLER_TYPE_LABEL] || contact.sellerType})` : ''}
+                  </option>
+                  {SELLER_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {SELLER_TYPE_LABEL[t]}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-2 text-[11px] text-slate-500">
+                  Automatico: cliente passato se una trattativa venditori è &quot;Concluso&quot;; privato o competitor se il suo immobile è in pubblicità (da solo,
+                  con una agenzia o con più agenzie); altrimenti contatto passato.
+                </p>
+              </Panel>
+            )}
             <Panel title="Classe e richiamo" icon={BellRing}>
               <div className="grid grid-cols-4 gap-1.5">
                 {[

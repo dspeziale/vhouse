@@ -384,6 +384,11 @@ export function startListingAlertsScheduler() {
     console.log('[Avvisi email] casella non configurata: lettura avvisi disattivata');
     return;
   }
+  // in sviluppo la casella è quella vera: leggerla sposterebbe nel cestino email destinate alla produzione
+  if (process.env.NODE_ENV !== 'production' && !process.env.ALERTS_IN_DEV) {
+    console.log('[Avvisi email] ambiente di sviluppo: lettura avvisi disattivata (ALERTS_IN_DEV=1 per attivarla)');
+    return;
+  }
   console.log('[Avvisi email] lettura avvisi dei portali attiva (ogni 15 minuti)');
   const tick = () => {
     if (running) return;

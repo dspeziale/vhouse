@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { waHref } from '@/lib/phone-links';
 import AppShell from '@/components/AppShell';
+import { SELLER_TYPES, SELLER_TYPE_LABEL, type SellerType } from '@/lib/seller-type-labels';
 import ContactImportModal from '@/components/crm/ContactImportModal';
 import WhatsAppGroupModal from '@/components/crm/WhatsAppGroupModal';
 import {
@@ -53,6 +54,7 @@ interface ContactItem {
   firstName: string;
   lastName: string;
   contractIntent?: string | null;
+  sellerType?: string | null;
   phone: string | null;
   email: string | null;
   category: string;
@@ -123,6 +125,9 @@ function ContactCard({ c, now, onRate }: { c: ContactItem; now: number; onRate: 
               <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${c.contractIntent === 'LOCAZIONE' ? 'bg-indigo-50 text-indigo-700' : 'bg-teal-50 text-teal-700'}`}>
                 {c.contractIntent === 'LOCAZIONE' ? 'Locazione' : 'Vendita'}
               </span>
+            )}
+            {c.sellerType && c.sellerType in SELLER_TYPE_LABEL && (
+              <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-violet-700">{SELLER_TYPE_LABEL[c.sellerType as SellerType]}</span>
             )}
             {c.commercialStatus && c.commercialStatus !== 'ATTIVO' && (
               <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">{c.commercialStatus}</span>
@@ -235,6 +240,7 @@ export default function ContattiPage() {
   const [rating, setRating] = useState('');
   const [due, setDue] = useState('');
   const [intent, setIntent] = useState('');
+  const [sellerType, setSellerType] = useState('');
   const [fromListings, setFromListings] = useState(false);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('nextActivityAt:asc');
@@ -256,11 +262,12 @@ export default function ContattiPage() {
       if (u.get('group')) setGroup(u.get('group')!);
       if (u.get('due')) setDue(u.get('due')!);
       if (u.get('rating')) setRating(u.get('rating')!);
+      if (u.get('sellerType')) setSellerType(u.get('sellerType')!);
     }, 0);
     return () => clearTimeout(t);
   }, []);
 
-  const filterKey = `${q}|${group}|${rating}|${due}|${intent}|${fromListings}|${sort}`;
+  const filterKey = `${q}|${group}|${rating}|${due}|${intent}|${sellerType}|${fromListings}|${sort}`;
   const [lastKey, setLastKey] = useState(filterKey);
   if (lastKey !== filterKey) {
     setLastKey(filterKey);
@@ -277,6 +284,7 @@ export default function ContattiPage() {
       if (rating) params.set('rating', rating);
       if (due) params.set('due', due);
       if (intent) params.set('intent', intent);
+      if (sellerType) params.set('sellerType', sellerType);
       if (fromListings) params.set('source', 'annunci');
       fetch(`/api/contacts?${params.toString()}`)
         .then((r) => (r.ok ? r.json() : null))
@@ -296,7 +304,7 @@ export default function ContattiPage() {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [q, group, rating, due, intent, fromListings, sort, page, reloadKey]);
+  }, [q, group, rating, due, intent, sellerType, fromListings, sort, page, reloadKey]);
 
   async function setContactRating(id: string, r: string | null) {
     setContacts((list) => list.map((c) => (c.id === id ? { ...c, rating: r } : c)));
@@ -460,6 +468,21 @@ export default function ContattiPage() {
           >
             Privati da annunci
           </button>
+          {(group === 'venditori' || sellerType) && (
+            <select
+              value={sellerType}
+              onChange={(e) => setSellerType(e.target.value)}
+              className={`rounded-full border px-3 py-1.5 text-xs font-bold ${sellerType ? 'border-violet-600 bg-violet-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}
+            >
+              <option value="">Tutti i tipi di venditore</option>
+              {SELLER_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {SELLER_TYPE_LABEL[t]}
+                </option>
+              ))}
+              <option value="COMPETITOR">Competitor (esclusiva e semi)</option>
+            </select>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -532,6 +555,7 @@ export default function ContattiPage() {
             if (rating) params.set('rating', rating);
             if (due) params.set('due', due);
             if (intent) params.set('intent', intent);
+            if (sellerType) params.set('sellerType', sellerType);
             if (fromListings) params.set('source', 'annunci');
             return params.toString();
           })()}

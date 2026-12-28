@@ -4,8 +4,9 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { ingestPropertiesForSource } from '@/lib/connectors/importer';
-import { rowToProperty, safeImageUrl } from '@/lib/connectors/listing-rows';
-import { isUploadedPhoto } from '@/lib/property-photos';
+import { rowImages, rowToProperty, safeImageUrl } from '@/lib/connectors/listing-rows';
+import { isUploadedPhoto, keepUploadedPhotos } from '@/lib/property-photos';
+import { cleanText } from '@/lib/connectors/listing-extract';
 import { matchNewProperties } from '@/lib/matching';
 import type { NormalizedPropertyInput } from '@/lib/connectors/types';
 import { refreshExits } from '@/lib/exit-outcome';
@@ -44,6 +45,18 @@ const bodySchema = z.union([
           withdrawnAt: cell,
           portalId: cell,
           image: cell,
+          images: z.string().max(40000).optional(),
+          description: z.string().max(20000).optional(),
+          bedrooms: cell,
+          latitude: cell,
+          longitude: cell,
+          approximate: cell,
+          address: cell,
+          floor: cell,
+          energyClass: cell,
+          features: cell,
+          zone: cell,
+          contract: cell,
         })
       )
       .min(1)
@@ -92,42 +105,71 @@ function portalKey(url: string): string | null {
 }
 
 /**
- * Pagina dei risultati di un portale salvata in Excel: la foto di copertina va anche agli annunci già in vHouse
- * con lo stesso numero sullo stesso portale (da qualsiasi fonte, es. export BetterPlace), se non hanno già foto
- * del portale. Le foto caricate a mano restano. Non si legge niente dal portale: il link è nel file.
- * Restituisce gli indici delle righe abbinate e quanti immobili hanno avuto la foto.
+ * Annunci già in vHouse con lo stesso numero sullo stesso portale (da qualsiasi fonte, es. export BetterPlace):
+ * - pagina dei risultati salvata in Excel: ricevono la foto di copertina, se non hanno già foto del portale;
+ * - scheda completa (dataset di uno scraper esportato dall'utente): ricevono tutte le foto se ne hanno meno,
+ *   la descrizione vera al posto di quella generata dal titolo e la posizione se manca.
+ * Le foto caricate a mano restano. Non si legge niente dal portale: tutto è nel file.
+ * Restituisce gli indici delle righe abbinate, quanti immobili hanno avuto foto e quanti la descrizione.
  */
-async function attachCoverPhotos(rows: { url?: string | number; image?: string | number }[]) {
-  const wanted = new Map<string, { i: number; image: string }>();
+type SheetRow = { url?: string | number; image?: string | number; images?: string; description?: string; latitude?: string | number; longitude?: string | number; approximate?: string | number };
+async function attachCoverPhotos(rows: SheetRow[]) {
+  const wanted = new Map<string, { i: number; images: string[]; description: string; lat?: number; lon?: number }>();
   rows.forEach((r, i) => {
-    const image = safeImageUrl(String(r.image ?? ''));
-    const key = image && /^https?:/i.test(String(r.url ?? '')) ? portalKey(String(r.url)) : null;
-    if (image && key) wanted.set(key, { i, image });
+    const gallery = rowImages({ images: r.images });
+    const cover = safeImageUrl(String(r.image ?? ''));
+    const images = gallery.length ? gallery : cover ? [cover] : [];
+    const description = cleanText(String(r.description ?? ''));
+    const key = /^https?:/i.test(String(r.url ?? '')) ? portalKey(String(r.url)) : null;
+    const lat = Number(r.latitude);
+    const lon = Number(r.longitude);
+    const exact = lat > 35 && lat < 48 && lon > 6 && lon < 19 && !/^(1|true)$/i.test(String(r.approximate ?? ''));
+    if (key && (images.length || description.length > 40)) wanted.set(key, { i, images, description, ...(exact ? { lat, lon } : {}) });
   });
   const matched = new Set<number>();
-  if (!wanted.size) return { matched, photos: 0 };
+  if (!wanted.size) return { matched, photos: 0, descriptions: 0 };
   const pids = [...new Set([...wanted.keys()].map((k) => k.split('|')[1]))];
   const hits = await prisma.$queryRaw<{ property_id: string; url: string }[]>`
     SELECT property_id, original_url AS url FROM property_listings
     WHERE original_url IS NOT NULL AND substring(original_url from '([0-9]{6,})[^0-9]*$') = ANY(${pids})`;
-  const byProperty = new Map<string, string>();
+  const byProperty = new Map<string, { i: number; images: string[]; description: string; lat?: number; lon?: number }>();
   for (const h of hits) {
     const key = portalKey(h.url);
     const w = key ? wanted.get(key) : undefined;
     if (!w) continue;
     matched.add(w.i);
-    byProperty.set(h.property_id, w.image);
+    byProperty.set(h.property_id, w);
   }
   let photos = 0;
+  let descriptions = 0;
   if (byProperty.size) {
-    const props = await prisma.property.findMany({ where: { id: { in: [...byProperty.keys()] } }, select: { id: true, images: true } });
+    const props = await prisma.property.findMany({
+      where: { id: { in: [...byProperty.keys()] } },
+      select: { id: true, images: true, description: true, title: true, latitude: true, geoPrecision: true },
+    });
     for (const p of props) {
-      if (p.images.some((u) => !isUploadedPhoto(u))) continue;
-      await prisma.property.update({ where: { id: p.id }, data: { images: [byProperty.get(p.id)!, ...p.images] } });
-      photos++;
+      const w = byProperty.get(p.id)!;
+      const data: Record<string, unknown> = {};
+      const portalPhotos = p.images.filter((u) => !isUploadedPhoto(u)).length;
+      if (w.images.length > portalPhotos) {
+        data.images = keepUploadedPhotos(w.images, p.images);
+        photos++;
+      }
+      // descrizione generata all'import dal titolo ("titolo + Annuncio pubblicato su …") o più corta: si usa quella vera
+      const generated = !p.description || p.description.startsWith(p.title) || p.description.length < 200;
+      if (w.description.length > 40 && (generated || w.description.length > p.description.length * 1.5)) {
+        data.description = w.description.slice(0, 8000);
+        descriptions++;
+      }
+      if (w.lat && w.lon && (p.latitude == null || p.geoPrecision !== 'MANUALE')) {
+        data.latitude = w.lat;
+        data.longitude = w.lon;
+        data.geoPrecision = 'MANUALE';
+      }
+      if (Object.keys(data).length) await prisma.property.update({ where: { id: p.id }, data });
     }
   }
-  return { matched, photos };
+  return { matched, photos, descriptions };
 }
 
 /**
@@ -210,7 +252,7 @@ export async function POST(req: Request) {
           data: { quartiere: zone.quartiere, quartiereSource: 'ZONA_OMI', ...(loc ? { locationId: loc.id, municipio: loc.municipio } : {}) },
         });
     }
-    return NextResponse.json({ ...summary, skipped, zoned, photos: cover.photos, photoMatched: cover.matched.size });
+    return NextResponse.json({ ...summary, skipped, zoned, photos: cover.photos, descriptions: cover.descriptions, photoMatched: cover.matched.size });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 });

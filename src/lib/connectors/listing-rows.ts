@@ -30,6 +30,33 @@ export interface ListingRow {
   portalId?: string;
   /** foto di copertina (pagina dei risultati del portale salvata in Excel) */
   image?: string;
+  // scheda completa dell'annuncio (dataset di uno scraper, es. Apify immobiliare-scraper, esportato dall'utente)
+  /** tutte le foto, un link per riga */
+  images?: string;
+  description?: string;
+  bedrooms?: string | number;
+  latitude?: string | number;
+  longitude?: string | number;
+  /** posizione approssimata dal portale: si usa la zona, non il punto */
+  approximate?: string;
+  address?: string;
+  floor?: string;
+  energyClass?: string;
+  /** dotazioni separate da virgola: elevator, balcony, terrace, garden, garage, parking */
+  features?: string;
+  /** zona del portale (es. "Olgiata", "La Storta") */
+  zone?: string;
+  /** "affitto" / "vendita" dichiarato nella scheda */
+  contract?: string;
+}
+
+/** Foto della scheda completa: link https validi, senza doppioni, al massimo 60. */
+export function rowImages(row: ListingRow): string[] {
+  const list = String(row.images || '')
+    .split(/\s+/)
+    .map((u) => safeImageUrl(u))
+    .filter((u): u is string => Boolean(u));
+  return [...new Set(list)].slice(0, 60);
 }
 
 /** Link di una foto utilizzabile: https, non un link BetterPlace (contiene un accesso personale). */
@@ -63,6 +90,11 @@ function condition(raw?: string): PropertyCondition | undefined {
 }
 
 function parseDate(raw?: string): Date | undefined {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(raw || ''));
+  if (iso) {
+    const d = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), 9));
+    return Number.isNaN(d.getTime()) || d.getTime() > Date.now() + 86400000 ? undefined : d;
+  }
   const m = String(raw || '').match(/(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
   if (!m) return undefined;
   const y = Number(m[3].length === 2 ? `20${m[3]}` : m[3]);
@@ -95,8 +127,9 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
   if (!surface) return { skip: 'superficie mancante' };
 
   const t = title.toLowerCase();
-  const contractType = /\bin affitto\b|\baffitt/.test(t) ? 'AFFITTO' : /\bin vendita\b/.test(t) ? 'VENDITA' : contract;
-  const geo = detectGeo(title, '');
+  const declared = String(row.contract || '').toLowerCase();
+  const contractType = /affitt/.test(declared) ? 'AFFITTO' : /vendit/.test(declared) ? 'VENDITA' : /\bin affitto\b|\baffitt/.test(t) ? 'AFFITTO' : /\bin vendita\b/.test(t) ? 'VENDITA' : contract;
+  const geo = detectGeo(`${title} ${row.zone || ''}`.trim(), '');
   const mainPhone = phone(row.phone);
   const others = String(row.otherPhones || '').trim();
   const portal = String(row.portal || '').trim().toLowerCase() || undefined;
@@ -105,9 +138,15 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
   const portalId = String(row.portalId || '').replace(/\D/g, '') || undefined;
   const key = url || `${title}|${price}|${surface}|${mainPhone || ''}`;
   // gli elenchi dei ritirati non dicono chi pubblicava: agenzia (valore predefinito), non "privato"
-  const image = safeImageUrl(row.image);
+  const gallery = rowImages(row);
+  const image = gallery[0] ?? safeImageUrl(row.image);
+  const fullDescription = cleanText(String(row.description || ''));
+  const lat = num(row.latitude);
+  const lon = num(row.longitude);
+  const exact = lat && lon && !/^(1|true|si|sì)$/i.test(String(row.approximate || '').trim()) && lat > 35 && lat < 48 && lon > 6 && lon < 19;
+  const feats = String(row.features || '').toLowerCase();
   // pagina dei risultati di un portale (ha la foto, non dice chi pubblica): quasi sempre agenzie
-  const agency = (withdrawnAt || image) && !row.advertiserType ? true : /profession|agenzi|agency|impresa|costrutt/i.test(String(row.advertiserType || ''));
+  const agency = (withdrawnAt || (image && !gallery.length)) && !row.advertiserType ? true : /profession|agenzi|agency|impresa|costrutt/i.test(String(row.advertiserType || ''));
 
   const contacts = [
     ...(mainPhone || row.advertiserName ? [{ role: agency ? 'Agenzia' : 'Privato', name: cleanAdvertiserName(cleanText(String(row.advertiserName || ''))), mobile: mainPhone }] : []),
@@ -138,9 +177,25 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
       condition: condition(row.condition) ?? condition(/\b(?:ottimo|buono|discreto) stato|da ristrutturare|ristrutturato|nuova costruzione/i.exec(title)?.[0]),
       comune: geo.comune || 'Roma',
       quartiere: geo.quartiere,
-      address: addressFromTitle(title),
+      address: cleanText(String(row.address || '')).slice(0, 120) || addressFromTitle(title),
+      ...(num(row.bedrooms) ? { bedrooms: Math.round(num(row.bedrooms)!) } : {}),
+      ...(row.floor ? { floor: String(row.floor).slice(0, 30) } : {}),
+      ...(/^[A-G][+1-4]*$/i.test(String(row.energyClass || '').trim()) ? { energyClass: String(row.energyClass).trim().toUpperCase() } : {}),
+      ...(exact ? { latitude: lat, longitude: lon } : {}),
+      ...(feats
+        ? {
+            hasElevator: /elevator/.test(feats) || undefined,
+            hasBalcony: /balcony/.test(feats) || undefined,
+            hasTerrace: /terrace/.test(feats) || undefined,
+            hasGarden: /garden/.test(feats) || undefined,
+            hasGarage: /garage/.test(feats) || undefined,
+            hasParking: /parking/.test(feats) || undefined,
+          }
+        : {}),
       isAddressVerified: false,
-      description: `${title}${portal ? `\nAnnuncio pubblicato su ${portal}` : ''}${contractType === 'AFFITTO' ? '\nCanone mensile' : ''}`,
+      description: fullDescription.length > 40
+        ? fullDescription.slice(0, 8000)
+        : `${title}${portal ? `\nAnnuncio pubblicato su ${portal}` : ''}${contractType === 'AFFITTO' ? '\nCanone mensile' : ''}`,
       publishedAt: parseDate(row.publishedAt),
       isDemoData: false,
       contractType,
@@ -151,7 +206,7 @@ export function rowToProperty(row: ListingRow, contract: 'VENDITA' | 'AFFITTO'):
       portal,
       contacts: contacts.length ? contacts : undefined,
       ...(withdrawnAt ? { withdrawnAt } : {}),
-      ...(image ? { images: [image] } : {}),
+      ...(gallery.length ? { images: gallery } : image ? { images: [image] } : {}),
       areaDetected: true,
     },
   };
