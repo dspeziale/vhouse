@@ -1,4 +1,5 @@
 import { createPrivateOwners } from '@/lib/owner-contacts';
+import { splitOvermerged } from '@/lib/split-merged';
 import { keepUploadedPhotos } from '@/lib/property-photos';
 import { assignZonesFromStreets } from '@/lib/street-zones';
 import { assignDeedOmiZones, assignOmiZones } from '@/lib/omi-zones';
@@ -392,7 +393,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAuth(['ADMIN']);
-    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, geocode, emailAlerts, days, regions, includeNoPhone, auctionText, emailInbox, mailbox, landlineAgencies, omiQuartieri } = await req.json().catch(() => ({ match: false }));
+    const { match, contacts, all, auctionDocuments, images, retypeLand, cleanTexts, details, unmergeImports, dryRun, recalcRecalls, privateOwners, streetZones, omiZones, geocode, emailAlerts, days, regions, includeNoPhone, auctionText, emailInbox, mailbox, landlineAgencies, omiQuartieri, splitMerged } = await req.json().catch(() => ({ match: false }));
     // elenco delle email in casella (solo intestazioni e allegati): risposta immediata
     if (emailInbox) return NextResponse.json({ inbox: await inboxReport(Math.min(Math.max(Number(days) || 14, 1), 90), typeof mailbox === 'string' ? mailbox : 'INBOX') });
     if (state.__maintenanceJob?.status === 'RUNNING') {
@@ -400,7 +401,9 @@ export async function POST(req: Request) {
     }
     const job: MaintenanceJob = { status: 'RUNNING', startedAt: new Date().toISOString(), progress: 'avvio' };
     state.__maintenanceJob = job;
-    void (omiQuartieri
+    void (splitMerged
+      ? splitOvermerged(Boolean(dryRun), (s) => (job.progress = s))
+      : omiQuartieri
       ? runOmiQuartieri(job)
       : landlineAgencies
       ? runLandlineAgencies(job)

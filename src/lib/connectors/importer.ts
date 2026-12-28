@@ -7,7 +7,7 @@ import { cleanAdvertiserName } from './advertiser-name';
 import { createPrivateOwners } from '@/lib/owner-contacts';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
-import { buildDedupFingerprint, computeDedupConfidence } from '@/lib/dedup';
+import { buildDedupFingerprint, computeDedupConfidence, hasStrongEvidence } from '@/lib/dedup';
 import { analyzePropertyOpportunity } from '@/lib/ai/opportunity';
 import type { NormalizedPropertyInput } from './types';
 import { approximateCoordinates } from './geo-fallback';
@@ -340,7 +340,7 @@ export async function ingestPropertiesForSource(
             description: candidate.description,
           }
         );
-        if (res.confidence >= 0.65) {
+        if (res.confidence >= 0.65 && hasStrongEvidence(res.reasons, Boolean(itemPhone && candPhone && itemPhone === candPhone))) {
           matchedPropertyId = candidate.id;
           matchConfidence = res.confidence;
           needsReview = res.needsReview;

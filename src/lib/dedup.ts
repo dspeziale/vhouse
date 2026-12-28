@@ -43,6 +43,21 @@ function jaccardSimilarity(a: string, b: string): number {
   return union === 0 ? 0 : intersection / union;
 }
 
+/** Testo scritto dall'inserzionista (non generato dall'app dal titolo o dall'avviso email). */
+export function isRealDescription(d: string | null | undefined): d is string {
+  const t = (d || '').replace(/annuncio (ricevuto con l.avviso email|pubblicato su)[\s\S]*$/i, '').replace(/canone mensile/i, '').trim();
+  return t.length >= 150;
+}
+
+/**
+ * Due annunci si uniscono solo con una prova che sono lo stesso immobile: via corrispondente, descrizione simile
+ * o stesso telefono. Zona, superficie e prezzo simili da soli non bastano: in un quartiere ci sono decine di
+ * appartamenti di 90 m² allo stesso prezzo.
+ */
+export function hasStrongEvidence(reasons: string[], samePhone: boolean): boolean {
+  return samePhone || reasons.includes('Indirizzo corrispondente') || reasons.includes('Descrizione simile');
+}
+
 export function computeDedupConfidence(a: DedupCandidateInput, b: DedupCandidateInput): {
   confidence: number;
   needsReview: boolean;
@@ -88,7 +103,9 @@ export function computeDedupConfidence(a: DedupCandidateInput, b: DedupCandidate
     }
   }
 
-  if (a.description && b.description) {
+  // descrizioni generate dal titolo o dagli avvisi email ("Appartamento di 90 m² · Annuncio ricevuto con l'avviso email…"):
+  // sono tutte uguali tra loro e non dicono niente sull'immobile
+  if (isRealDescription(a.description) && isRealDescription(b.description)) {
     const descSim = jaccardSimilarity(a.description, b.description);
     if (descSim >= 0.4) {
       score += 0.15;
