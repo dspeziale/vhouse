@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
-import { mandateGroups, type MandateGroup } from '@/lib/mandate';
+import { lastUnreliableCount, mandateGroups, type MandateGroup } from '@/lib/mandate';
 import { refreshSellerTypes } from '@/lib/seller-type';
 
 export const maxDuration = 120;
@@ -34,6 +34,7 @@ export async function GET(req: Request) {
       SEMI_ESCLUSIVA: inZone.filter((g) => g.mandate === 'SEMI_ESCLUSIVA').length,
       alsoPrivate: inZone.filter((g) => g.alsoPrivate).length,
       twins: inZone.filter((g) => g.properties.length > 1).length,
+      unreliable: zone ? 0 : lastUnreliableCount(),
     };
     const list = inZone
       .filter((g) => g.mandate === segment && (!alsoPrivate || g.alsoPrivate))

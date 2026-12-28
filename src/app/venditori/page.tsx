@@ -33,7 +33,7 @@ interface Group {
 }
 interface Data {
   key: string;
-  counts: { PRIVATO: number; ESCLUSIVA: number; SEMI_ESCLUSIVA: number; alsoPrivate: number; twins: number };
+  counts: { PRIVATO: number; ESCLUSIVA: number; SEMI_ESCLUSIVA: number; alsoPrivate: number; twins: number; unreliable: number };
   contacts: Record<string, number>;
   total: number;
   page: number;
@@ -122,6 +122,13 @@ export default function VenditoriPage() {
           <b className="text-slate-700">Come si riconosce lo stesso immobile.</b> Annunci già uniti dall&apos;app, oppure immobili con caratteristiche quasi identiche
           pubblicati da inserzionisti diversi: stessa zona OMI e contratto, stessi locali, superficie entro 3 m², prezzo entro l&apos;8%, stessa via o a meno di 400 m
           sulla mappa (e stesso piano, se indicato). Le foto non si confrontano automaticamente: sotto ogni gruppo trovi i motivi, aprili e controlla.
+          {c && c.unreliable > 0 && (
+            <>
+              {' '}
+              <b className="text-slate-700">Esclusi {c.unreliable.toLocaleString('it-IT')} immobili</b> che uniscono annunci di più di 6 agenzie: quasi sempre
+              annunci diversi uniti per errore, da verificare.
+            </>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

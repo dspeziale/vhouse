@@ -148,7 +148,15 @@ function twinReasons(a: Row, b: Row): string[] | null {
   return r;
 }
 
-let cache: { at: number; key: string; groups: MandateGroup[] } | null = null;
+let cache: { at: number; key: string; groups: MandateGroup[]; unreliable: number } | null = null;
+
+/** Più agenzie di così sullo stesso immobile = annunci diversi uniti per errore: il gruppo non si classifica. */
+const MAX_AGENCIES = 6;
+
+/** Immobili esclusi nell'ultimo calcolo perché uniscono annunci di troppe agenzie (da verificare). */
+export function lastUnreliableCount(): number {
+  return cache?.unreliable ?? 0;
+}
 
 /** Gruppi di immobili attivi con il loro tipo di incarico. Tenuto in memoria 30 minuti. */
 export async function mandateGroups(opts: { contract?: 'VENDITA' | 'AFFITTO'; force?: boolean } = {}): Promise<MandateGroup[]> {
@@ -212,6 +220,7 @@ export async function mandateGroups(opts: { contract?: 'VENDITA' | 'AFFITTO'; fo
     groups.get(k)!.push(r);
   }
   const out: MandateGroup[] = [];
+  let unreliable = 0;
   for (const [root, list] of groups) {
     const agencies = new Map<string, string>();
     let privateSide = false;
@@ -219,6 +228,10 @@ export async function mandateGroups(opts: { contract?: 'VENDITA' | 'AFFITTO'; fo
       const s = side.get(r.id)!;
       for (const [k, v] of s.agencies) if (!agencies.has(k)) agencies.set(k, v);
       privateSide ||= s.privateSide;
+    }
+    if (agencies.size > MAX_AGENCIES) {
+      unreliable += list.length;
+      continue;
     }
     // agenzia senza nome né telefono: conta comunque come una agenzia
     const agencyCount = agencies.size || (list.some((r) => r.advertiserType !== 'PRIVATO') ? 1 : 0);
@@ -250,7 +263,7 @@ export async function mandateGroups(opts: { contract?: 'VENDITA' | 'AFFITTO'; fo
       })),
     });
   }
-  cache = { at: Date.now(), key, groups: out };
+  cache = { at: Date.now(), key, groups: out, unreliable };
   return out;
 }
 
